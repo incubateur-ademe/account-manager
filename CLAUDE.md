@@ -171,8 +171,8 @@ plus aucun écran ne justifie le fait échouer aussi.
 
 **Huit règles de forme ne se tiennent que dans le navigateur**, et leurs plafonds vivent dans
 `e2e/seuils-visuels.json` : modales sans champ, modales au-delà de soixante mots par champ, modales
-qui ne s'ouvrent pas, écrans à plus d'un bouton primaire, lignes de tableau au-delà de 120 px,
-colonnes au contenu identique partout, contenus répétés dans un écran, écrans qui débordent en
+qui ne s'ouvrent pas, écrans à plus d'un bouton primaire, tableaux dont les lignes dépassent 120 px
+en moyenne, colonnes au contenu identique partout, contenus répétés dans un écran, écrans qui débordent en
 375 px. Un dépassement fait échouer le relevé visuel. `POSER_LES_PLAFONDS=1` les fige, et comme ceux
 de `pnpm cadre`, ils ne remontent jamais.
 
@@ -200,6 +200,12 @@ Ensuite `pnpm test:integration` et `pnpm test:e2e`. Les deux suivent `POSTGRES_P
 `docker-compose.yml`, et rien ici ne lit de fichier d'environnement : sur un poste où PostgreSQL
 n'écoute pas sur 5432, c'est `POSTGRES_PORT=5433 pnpm test:integration`. Une `DATABASE_URL` déjà
 posée l'emporte, et le refus du nom non dédié s'applique quand même.
+
+Sous Windows, pnpm lance ses scripts avec `cmd`, qui ne comprend pas la forme `VAR=valeur commande`
+de `db:deploy:test` et `test:integration`. Depuis un shell Bash, exporter `DATABASE_URL` vers la base
+`account_manager_test` et `NODE_ENV=test`, puis appeler l'outil lui-même :
+`pnpm exec prisma migrate deploy` ou `pnpm exec vitest run --project integration`. Le bout en bout
+n'est pas concerné, Playwright passant lui-même l'environnement au serveur.
 
 ## Invariants non négociables
 

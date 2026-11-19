@@ -16,8 +16,7 @@ provider Espace Membre beta.gouv, react-dsfr, Biome, Vitest. Node 24, pnpm.
 ```bash
 pnpm install
 cp .env.example .env                                # puis renseigner les valeurs
-cp config/accounts.exemple.yaml config/accounts.yaml
-cp config/config.exemple.yaml config/config.yaml
+cp config/config.exemple.yaml config/config.yaml    # facultatif, tout y a un défaut
 docker compose up -d                                # PostgreSQL et serveur de courriel local
 pnpm db:migrate
 pnpm dev
@@ -25,18 +24,20 @@ pnpm dev
 
 ## Configuration
 
-L'application lit deux fichiers YAML dans `config/`, absents de ce dépôt.
+L'application lit un seul fichier YAML, `config/config.yaml`, absent de ce dépôt. Il règle
+le périmètre, les seuils, les profils et les connecteurs. Tout y a un défaut, il est donc
+facultatif. Deux sources le complètent : l'environnement, sous un nom préfixé `CONFIG_`, et
+l'écran Configuration de l'outil, qui l'emporte. Voir
+[ADR-0001](docs/adr/0001-configuration-a-trois-niveaux.md). Les comptes de service se
+saisissent dans l'écran « Comptes de service ».
 
-**`accounts.yaml` nomme** : le périmètre suivi et les comptes de service, avec leurs
-propriétaires. Il est obligatoire, l'application refuse de servir sans lui.
-**`config.yaml` règle** : seuils, vocabulaire, catalogues. Tout y a un défaut, il est
-donc facultatif.
+Un `config/accounts.yaml` ne se lit plus, et sa présence fait refuser le démarrage : sa clé
+`scope` se verse dans `config.yaml`.
 
-Ce qui nomme ne vit pas avec le code. La politique de l'instance ADEME est dans un dépôt
-privé dédié, [account-manager-config](https://github.com/incubateur-ademe/account-manager-config),
-que le build va chercher au moment de fabriquer l'image. Ce dépôt-ci ne porte que les
-modèles `config/*.exemple.yaml`, à copier pour démarrer, et les schémas JSON qui les
-valident.
+La politique de l'instance ADEME est dans un dépôt privé dédié,
+[account-manager-config](https://github.com/incubateur-ademe/account-manager-config), que le
+build va chercher au moment de fabriquer l'image. Ce dépôt-ci ne porte que le modèle
+`config/config.exemple.yaml`, à copier pour démarrer, et le schéma JSON qui le valide.
 
 Les schémas sont **générés** depuis les schémas Zod de `src/core/policy.ts`, jamais
 écrits à la main. Chaque champ y porte sa description et un exemple, ce qui donne
