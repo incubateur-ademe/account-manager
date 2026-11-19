@@ -43,7 +43,13 @@ export function objetsDeLaFiche(
   );
 }
 
-export function SectionObjetsPossedes({ objets }: { objets: readonly ObjetDeLaFiche[] }) {
+export function SectionObjetsPossedes({
+  objets,
+  nomDuSysteme,
+}: {
+  objets: readonly ObjetDeLaFiche[];
+  nomDuSysteme: (provider: string) => string;
+}) {
   if (objets.length === 0) {
     return null;
   }
@@ -76,7 +82,7 @@ export function SectionObjetsPossedes({ objets }: { objets: readonly ObjetDeLaFi
                 objet.libelle
               ),
             },
-            { children: objet.provider },
+            { children: nomDuSysteme(objet.provider) },
             { children: objet.handle },
             {
               children: objet.aConfirmer ? (

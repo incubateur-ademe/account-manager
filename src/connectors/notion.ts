@@ -1,20 +1,21 @@
 import { z } from "zod";
 import { enKebab, fragmentDAdresse } from "@/core/compte-de-service";
-import type {
-  CollectError,
-  CollectResult,
-  Connector,
-  ConnectorContract,
-  Diagnosis,
-  NonEmptyArray,
-  ObservedAccess,
-  ObservedGrant,
-  ObservedIdentity,
-  PlannedStep,
-  PrecheckResult,
-  RunContext,
-  StepOutcome,
-  SubjectRef,
+import {
+  type CollectError,
+  type CollectResult,
+  type Connector,
+  type ConnectorContract,
+  type Diagnosis,
+  type NonEmptyArray,
+  nommerLesRoles,
+  type ObservedAccess,
+  type ObservedGrant,
+  type ObservedIdentity,
+  type PlannedStep,
+  type PrecheckResult,
+  type RunContext,
+  type StepOutcome,
+  type SubjectRef,
 } from "@/core/connector";
 import { lireChaque } from "@/core/lecture";
 import { env } from "@/lib/env";
@@ -477,6 +478,14 @@ const RANG_DES_ROLES: readonly string[] = [
   "restricted_member",
 ];
 
+const LIBELLE_DES_ROLES: Readonly<Record<string, string>> = {
+  owner: "Propriétaire",
+  membership_admin: "Administrateur des membres",
+  member: "Membre",
+  restricted_member: "Membre restreint",
+  [ROLE_NON_LU]: "Rôle non lu",
+};
+
 function plusEleve(a: string, b: string): boolean {
   const ra = RANG_DES_ROLES.indexOf(a);
   const rb = RANG_DES_ROLES.indexOf(b);
@@ -736,6 +745,7 @@ export const CONTRAT_NOTION: ConnectorContract = {
    * pas de la meme facon : un nom garde ses mots, une adresse perd son extension.
    */
   accountSlug: ({ handle }) => (handle.includes("@") ? fragmentDAdresse(handle) : enKebab(handle)),
+  libelleDuRole: nommerLesRoles(LIBELLE_DES_ROLES),
   credentials: [
     {
       id: CREDENTIAL,

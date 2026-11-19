@@ -5,9 +5,9 @@ import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import Link from "next/link";
 
 import { RetirerRattachement } from "@/app/personnes/[username]/RetirerRattachement";
+import type { ResumeDUnSysteme } from "@/core/acces";
 import type { MembreDeStartup, RattachementEchu } from "@/core/startups";
 import { LIBELLE_STATUT } from "@/core/statut";
-import type { MatchMethod } from "@/generated/prisma/enums";
 import { Absent } from "@/ui/Absent";
 import { dateFr } from "@/ui/dates";
 import { RATTACHEMENT_IDENTITE, SEVERITE_STATUT } from "@/ui/severites";
@@ -15,14 +15,8 @@ import { TableCustom } from "@/ui/TableCustom";
 
 import { type PersonneProposable, RattacherPersonne } from "./RattacherPersonne";
 
-export interface ComptesParFournisseur {
-  provider: string;
-  total: number;
-  incertains: readonly { methode: MatchMethod; nombre: number }[];
-}
-
 export interface LigneMembre extends MembreDeStartup {
-  comptes: readonly ComptesParFournisseur[];
+  acces: readonly ResumeDUnSysteme[];
   /**
    * Celui du rattachement manuel que le noyau a retenu pour cette ligne, seul champ
    * que `RattachementManuel` ne porte pas et sans lequel le retrait n'a pas de prise.
@@ -92,7 +86,7 @@ export function SectionMembres({
               { children: "Statut" },
               { children: "Échéance" },
               { children: "Origine" },
-              { children: "Comptes" },
+              { children: "Accès" },
               { children: "" },
             ]}
             body={membres.map((membre) => ({
@@ -120,6 +114,9 @@ export function SectionMembres({
                   children: membre.echeance ? dateFr.format(membre.echeance) : <Absent />,
                 },
                 {
+                  // Les cellules ne passent pas à la ligne par défaut : ses phrases poussaient
+                  // la colonne des accès hors du tableau.
+                  style: { whiteSpace: "normal" },
                   children: (
                     <span>
                       {membre.origine === "manuel" ? null : "Collecté"}
@@ -154,16 +151,23 @@ export function SectionMembres({
                   ),
                 },
                 {
+                  // Des rôles en toutes lettres tiennent rarement sur une ligne.
+                  style: { whiteSpace: "normal", minWidth: "22rem" },
                   children:
-                    membre.comptes.length === 0 ? (
+                    membre.acces.length === 0 ? (
                       <Absent mention="aucun" />
                     ) : (
                       <span>
-                        {membre.comptes.map((compte, rang) => (
-                          <span key={compte.provider}>
+                        {membre.acces.map((systeme, rang) => (
+                          <span key={systeme.systeme}>
                             {rang > 0 ? <br /> : null}
-                            {compte.provider} {compte.total}
-                            {compte.incertains.map((incertain) => (
+                            {systeme.systeme} :{" "}
+                            {systeme.roles.length === 0 ? (
+                              <Absent mention="aucun accès" />
+                            ) : (
+                              systeme.roles.join(", ")
+                            )}
+                            {systeme.incertains.map((incertain) => (
                               <span key={incertain.methode}>
                                 {" "}
                                 <Badge severity="warning" small noIcon>
@@ -188,14 +192,14 @@ export function SectionMembres({
           />
 
           <p className={fr.cx("fr-text--sm", "fr-mt-2w")}>
-            Les comptes qu'aucune collecte n'a encore datés disparus, repliés par système. Un compte
+            Les accès qu'aucune collecte n'a encore datés disparus, repliés par système. Un accès
             déjà fermé peut figurer ici. Un compte rattaché sur une ressemblance de nom, ou sans
             preuve, ne fera jamais couper d'accès.
           </p>
           <p className={fr.cx("fr-text--sm")}>
             Systèmes lus à ce jour :{" "}
             {systemesCollectes.length === 0 ? "aucun" : systemesCollectes.join(", ")}. Un système
-            absent n'a jamais été lu, et sa colonne vide ne dit pas qu'il n'y a pas de compte.
+            absent n'a jamais été lu, et sa colonne vide ne dit pas qu'il n'y a pas d'accès.
           </p>
         </>
       )}

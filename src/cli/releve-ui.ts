@@ -14,7 +14,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -74,7 +74,11 @@ function parcourir(racine: string, gardien: (chemin: string) => boolean): string
 function lire(chemins: readonly string[]): Source[] {
   return chemins.map((chemin) => {
     const contenu = readFileSync(chemin, "utf8");
-    return { chemin: relative(RACINE, chemin), contenu, lignes: contenu.split("\n") };
+    return {
+      chemin: relative(RACINE, chemin).split(sep).join("/"),
+      contenu,
+      lignes: contenu.split("\n"),
+    };
   });
 }
 
@@ -89,7 +93,7 @@ const estSourceDInterface = (chemin: string): boolean =>
   !chemin.includes(`${sep}cli${sep}`);
 
 const estEcran = (source: Source): boolean =>
-  source.chemin.endsWith(`${"page"}.tsx`) && source.chemin.startsWith(join("src", "app"));
+  source.chemin.endsWith(`${"page"}.tsx`) && source.chemin.startsWith(posix.join("src", "app"));
 
 /*
  * Une route qui se termine par un refus ne rend aucun écran : son composant est typé `Promise<never>`
@@ -121,7 +125,8 @@ const declareUnTitreDOnglet = (source: Source): boolean => {
   return /\btitle\s*:/.test(source.contenu.slice(declaration.index));
 };
 
-const estAccueil = (source: Source): boolean => source.chemin === join("src", "app", "page.tsx");
+const estAccueil = (source: Source): boolean =>
+  source.chemin === posix.join("src", "app", "page.tsx");
 
 // ---------------------------------------------------------------------------
 // Extraction des textes destinés à l'opérateur
@@ -607,9 +612,9 @@ const CLASSES_RACINES: readonly (readonly [string, string])[] = [["CallOut", "fr
  */
 function cheminImporte(source: Source, specificateur: string): string | null {
   const base = specificateur.startsWith("@/")
-    ? join("src", specificateur.slice(2))
+    ? posix.join("src", specificateur.slice(2))
     : specificateur.startsWith(".")
-      ? join(dirname(source.chemin), specificateur)
+      ? posix.join(posix.dirname(source.chemin), specificateur)
       : null;
   return base === null ? null : `${base}.tsx`;
 }
@@ -992,7 +997,7 @@ export const MESURES: readonly Mesure[] = [
     compter: (sources) => {
       const sites: Site[] = [];
       for (const source of sources) {
-        if (source.chemin === join("src", "ui", "Absent.tsx")) continue;
+        if (source.chemin === posix.join("src", "ui", "Absent.tsx")) continue;
         /* Une accolade n'importe où dans le contenu dit que le texte est calculé, donc pas écrit ici. */
         const motif = /<span[^>]*\bfr-hint-text\b[^>]*>([^<{}]+)<\/span>/g;
         let trouve = motif.exec(source.contenu);
@@ -1066,7 +1071,7 @@ export const MESURES: readonly Mesure[] = [
            * d'Ariane, quand la navigation appelle la même destination « Mon espace ». Un lien de
            * retour explicite y dit mieux où l'on va.
            */
-          .filter((source) => !source.chemin.startsWith(join("src", "app", "moi")))
+          .filter((source) => !source.chemin.startsWith(posix.join("src", "app", "moi")))
           .filter((source) => {
             const segments = source.chemin.split(/[\\/]/).slice(2, -1);
             return segments.length >= 2 && !horsCommentaire(source, /<Breadcrumb\b/);

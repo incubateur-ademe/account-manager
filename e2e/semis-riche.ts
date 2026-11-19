@@ -67,7 +67,11 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('res-gh-prototype', 'github', 'incubateur-ademe/104', 'Dépôt incubateur-ademe/prototype-sols', 'https://github.com/incubateur-ademe/prototype-sols', 'res-gh-org'),
       ('res-gh-scripts', 'github', 'incubateur-ademe/105', 'Dépôt incubateur-ademe/scripts-de-migration', 'https://github.com/incubateur-ademe/scripts-de-migration', 'res-gh-org'),
       ('res-nt-feuille', 'notion', 'page-feuille-de-route', 'Feuille de route 2026', NULL, 'res-notion'),
-      ('res-nt-comptes-rendus', 'notion', 'page-comptes-rendus', 'Comptes rendus d''équipe', NULL, 'res-notion')
+      ('res-nt-comptes-rendus', 'notion', 'page-comptes-rendus', 'Comptes rendus d''équipe', NULL, 'res-notion'),
+      ('res-gh-equipe', 'github', 'incubateur-ademe#7', 'Équipe friches', 'https://github.com/orgs/incubateur-ademe/teams/friches', 'res-gh-org'),
+      ('res-sca-projet', 'scalingo', 'projet-friches', 'Friches, osc-fr1', NULL, NULL),
+      ('res-sca-api', 'scalingo', 'app-api-friches', 'api-friches, osc-fr1', NULL, 'res-sca-projet'),
+      ('res-sca-front', 'scalingo', 'app-front-friches', 'front-friches, osc-fr1', NULL, 'res-sca-projet')
   `);
 
   /*
@@ -79,6 +83,8 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
     INSERT INTO "ExternalIdentity" (id, provider, "externalId", "idKind", handle, "personId", "serviceAccountId", "matchMethod", "firstSeenAt", "lastSeenAt", "vanishedAt")
     VALUES
       ('ext-noor-gh', 'github', 'gh-1', 'OPAQUE', 'noor-gh', 'per-noor', NULL, 'GITHUB_LOGIN', now() - interval '300 days', now(), NULL),
+      ('ext-noor-notion', 'notion', 'nt-2', 'EMAIL', 'noor@exemple.fr', 'per-noor', NULL, 'EMAIL_EXACT', now() - interval '280 days', now(), NULL),
+      ('ext-noor-sca', 'scalingo', 'sc-2', 'EMAIL', 'noor@exemple.fr', 'per-noor', NULL, 'EMAIL_EXACT', now() - interval '90 days', now(), NULL),
       ('ext-tao-notion', 'notion', 'nt-1', 'EMAIL', 'tao@exemple.fr', 'per-tao', NULL, 'EMAIL_EXACT', now() - interval '250 days', now(), NULL),
       ('ext-lou-sca', 'scalingo', 'sc-1', 'EMAIL', 'lou@exemple.fr', 'per-lou', NULL, 'EMAIL_EXACT', now() - interval '100 days', now(), NULL),
       ('ext-orphelin-1', 'github', 'gh-9', 'OPAQUE', 'ancien-stagiaire', NULL, NULL, 'NONE', now() - interval '150 days', now(), NULL),
@@ -92,7 +98,11 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
     VALUES
       ('gra-1', 'ext-noor-gh', 'res-gh-org', 'admin', now() - interval '2 days', now() - interval '300 days', now(), NULL),
       ('gra-2', 'ext-tao-notion', 'res-notion', 'member', now() - interval '200 days', now() - interval '250 days', now(), NULL),
-      ('gra-3', 'ext-orphelin-1', 'res-gh-org', 'member', NULL, now() - interval '150 days', now(), NULL)
+      ('gra-3', 'ext-orphelin-1', 'res-gh-org', 'member', NULL, now() - interval '150 days', now(), NULL),
+      ('gra-4', 'ext-noor-gh', 'res-gh-equipe', 'member', NULL, now() - interval '120 days', now(), NULL),
+      ('gra-5', 'ext-noor-notion', 'res-notion', 'member', NULL, now() - interval '280 days', now(), NULL),
+      ('gra-6', 'ext-noor-sca', 'res-sca-api', 'collaborator', NULL, now() - interval '90 days', now(), NULL),
+      ('gra-7', 'ext-noor-sca', 'res-sca-front', 'limited', NULL, now() - interval '30 days', now(), NULL)
   `);
 
   /*

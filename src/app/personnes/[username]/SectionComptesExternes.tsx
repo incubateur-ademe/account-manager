@@ -22,9 +22,11 @@ export interface CompteExterne {
 export function SectionComptesExternes({
   comptes,
   systemesCollectes,
+  nomDuSysteme,
 }: {
   comptes: readonly CompteExterne[];
   systemesCollectes: readonly string[];
+  nomDuSysteme: (provider: string) => string;
 }) {
   return (
     <section className={fr.cx("fr-mt-4w")}>
@@ -55,7 +57,7 @@ export function SectionComptesExternes({
               return {
                 key: identite.id,
                 row: [
-                  { children: identite.provider },
+                  { children: nomDuSysteme(identite.provider) },
                   {
                     children: (
                       <span>

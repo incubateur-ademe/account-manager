@@ -16,6 +16,7 @@ import {
   trier,
   type Vue,
 } from "@/core/tri-personnes";
+import { NOMMAGE } from "@/lib/acces";
 import { appartenanceDeLaLigne, phasesDesStartups } from "@/lib/appartenance";
 import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
@@ -69,37 +70,43 @@ export default async function PersonnesPage(props: {
         scopeOverride: {
           select: { decision: true, reason: true, createdBy: true, createdAt: true },
         },
+        identities: { where: { vanishedAt: null }, select: { provider: true } },
       },
     }),
     phasesDesStartups(),
   ]);
 
-  const avecStatut = personnes.map(({ startupAssignments, scopeOverride, ...personne }) => {
-    const echeance = echeanceEffective(personne.missionEnd, startupAssignments, today);
-    const appartenance = appartenanceDeLaLigne(
-      { ...personne, startupAssignments, scopeOverride },
-      phases,
-      reglesStartups.terminalPhases,
-      today,
-    );
-    return {
-      ...personne,
-      appartenance,
-      // Le tri et le filtre lisent `missionEnd` : c'est l'échéance effective qui doit
-      // s'y trouver, faute de quoi la liste classerait sur une date que la fiche
-      // contredit.
-      missionEnd: echeance,
-      prolongee:
-        echeance !== null &&
-        (personne.missionEnd === null || echeance.getTime() !== personne.missionEnd.getTime()),
-      startups: startupsEffectives(personne.startups, startupAssignments, today),
-      statut: statutDePersonne({ missionEnd: echeance, vanishedAt: personne.vanishedAt }, today, {
-        graceDays: thresholds.graceDays,
-        soonDays: thresholds.soonDays,
-        staleDays: thresholds.staleDays,
-      }),
-    };
-  });
+  const avecStatut = personnes.map(
+    ({ startupAssignments, scopeOverride, identities, ...personne }) => {
+      const echeance = echeanceEffective(personne.missionEnd, startupAssignments, today);
+      const appartenance = appartenanceDeLaLigne(
+        { ...personne, startupAssignments, scopeOverride },
+        phases,
+        reglesStartups.terminalPhases,
+        today,
+      );
+      return {
+        ...personne,
+        appartenance,
+        // Le tri et le filtre lisent `missionEnd` : c'est l'échéance effective qui doit
+        // s'y trouver, faute de quoi la liste classerait sur une date que la fiche
+        // contredit.
+        missionEnd: echeance,
+        prolongee:
+          echeance !== null &&
+          (personne.missionEnd === null || echeance.getTime() !== personne.missionEnd.getTime()),
+        startups: startupsEffectives(personne.startups, startupAssignments, today),
+        outils: [...new Set(identities.map(({ provider }) => NOMMAGE.systeme(provider)))].sort(
+          (a, b) => a.localeCompare(b, "fr"),
+        ),
+        statut: statutDePersonne({ missionEnd: echeance, vanishedAt: personne.vanishedAt }, today, {
+          graceDays: thresholds.graceDays,
+          soonDays: thresholds.soonDays,
+          staleDays: thresholds.staleDays,
+        }),
+      };
+    },
+  );
 
   const parametresConserves: Record<string, string> = { vue };
   if (recherche.length > 0) {
@@ -161,6 +168,7 @@ export default async function PersonnesPage(props: {
             },
             { children: "Appartenance" },
             { children: "Startups" },
+            { children: "Outils" },
           ]}
           body={visibles.map((personne) => ({
             key: personne.username,
@@ -200,6 +208,7 @@ export default async function PersonnesPage(props: {
               {
                 children: personne.startups.length > 0 ? personne.startups.join(", ") : "aucune",
               },
+              { children: personne.outils.length > 0 ? personne.outils.join(", ") : "aucun" },
             ],
           }))}
         />

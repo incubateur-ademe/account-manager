@@ -1,23 +1,24 @@
 import { z } from "zod";
 import { enKebab, fragmentDAdresse } from "@/core/compte-de-service";
-import type {
-  CollectError,
-  CollectResult,
-  Connector,
-  ConnectorContract,
-  ObservedAccess,
-  ObservedDetail,
-  ObservedGrant,
-  ObservedIdentity,
-  ObservedReference,
-  ObservedResource,
-  OwnedReference,
-  PlannedStep,
-  PrecheckResult,
-  RiskLevel,
-  RunContext,
-  StepOutcome,
-  SubjectRef,
+import {
+  type CollectError,
+  type CollectResult,
+  type Connector,
+  type ConnectorContract,
+  nommerLesRoles,
+  type ObservedAccess,
+  type ObservedDetail,
+  type ObservedGrant,
+  type ObservedIdentity,
+  type ObservedReference,
+  type ObservedResource,
+  type OwnedReference,
+  type PlannedStep,
+  type PrecheckResult,
+  type RiskLevel,
+  type RunContext,
+  type StepOutcome,
+  type SubjectRef,
 } from "@/core/connector";
 import type { ExamenDeScope } from "@/core/octroi";
 import { etapeDeReference } from "@/core/reference";
@@ -1387,6 +1388,17 @@ const ecrire: Ecriture = (chemin, corps) => appeler("PUT", chemin, env.GITHUB_AD
 
 const supprimer: Suppression = (chemin) => appeler("DELETE", chemin, env.GITHUB_ADMIN_TOKEN);
 
+const nommerUnSiege = nommerLesRoles({
+  admin: "Propriétaire de l'organisation",
+  member: "Membre",
+});
+
+function libelleDuRole(role: string): string {
+  return role.startsWith("invite:")
+    ? `Invitation en attente (${nommerUnSiege(roleDuSiege(role)).toLowerCase()})`
+    : nommerUnSiege(role);
+}
+
 export const CONTRAT_GITHUB: ConnectorContract = {
   key: "github",
   label: "GitHub",
@@ -1404,6 +1416,7 @@ export const CONTRAT_GITHUB: ConnectorContract = {
     }
     return handle.startsWith("invitation ") ? "" : enKebab(handle);
   },
+  libelleDuRole,
   credentials: [
     {
       id: CREDENTIAL,

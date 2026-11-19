@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { resumeParSysteme } from "@/core/acces";
 import { estPhaseTerminale } from "@/core/appartenance";
 import { FOURNISSEUR_PERIMETRE, fraicheurDe } from "@/core/collecte";
 import { ETATS_VIVANTS } from "@/core/dossier";
@@ -14,7 +15,7 @@ import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
 import { LIBELLE_PHASE } from "@/core/libelle-startup";
 import { type RattachementManuel, startupsEffectives } from "@/core/rattachement-startup";
 import { assemblerMembres, type MembreATraiter, repartirLeLot } from "@/core/startups";
-import type { MatchMethod } from "@/generated/prisma/enums";
+import { lireLesAcces, NOMMAGE } from "@/lib/acces";
 import { phasesDesStartups } from "@/lib/appartenance";
 import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
@@ -22,10 +23,9 @@ import { requireOperateur } from "@/lib/session";
 import { dernierPassageAbouti } from "@/lib/sync/perimetre";
 import { Absent } from "@/ui/Absent";
 import { dateFr } from "@/ui/dates";
-import { RATTACHEMENT_IDENTITE } from "@/ui/severites";
 
 import type { PersonneProposable } from "./RattacherPersonne";
-import { type ComptesParFournisseur, type LigneMembre, SectionMembres } from "./SectionMembres";
+import { type LigneMembre, SectionMembres } from "./SectionMembres";
 import { TraitementDuLot } from "./TraitementDuLot";
 
 export const dynamic = "force-dynamic";
@@ -61,32 +61,6 @@ function Champ({ libelle, children }: { libelle: string; children: ReactNode }) 
   );
 }
 
-function agregerComptes(
-  identites: readonly { provider: string; matchMethod: MatchMethod }[],
-): ComptesParFournisseur[] {
-  const parFournisseur = new Map<string, { total: number; incertains: Map<MatchMethod, number> }>();
-
-  for (const identite of identites) {
-    const compte = parFournisseur.get(identite.provider) ?? { total: 0, incertains: new Map() };
-    compte.total += 1;
-    if (!RATTACHEMENT_IDENTITE[identite.matchMethod].sur) {
-      compte.incertains.set(
-        identite.matchMethod,
-        (compte.incertains.get(identite.matchMethod) ?? 0) + 1,
-      );
-    }
-    parFournisseur.set(identite.provider, compte);
-  }
-
-  return [...parFournisseur]
-    .map(([provider, compte]) => ({
-      provider,
-      total: compte.total,
-      incertains: [...compte.incertains].map(([methode, nombre]) => ({ methode, nombre })),
-    }))
-    .sort((a, b) => a.provider.localeCompare(b.provider, "fr"));
-}
-
 export default async function FicheStartupPage({ params }: Props) {
   await requireOperateur();
 
@@ -108,9 +82,9 @@ export default async function FicheStartupPage({ params }: Props) {
       },
     }),
     dernierPassageAbouti(),
-    // La colonne des comptes affirme un nombre par système : sans savoir lesquels ont
+    // La colonne des accès affirme ce que chaque système porte : sans savoir lesquels ont
     // été lus, un système jamais collecté s'y lit exactement comme un système sans
-    // compte, et l'écran d'où l'on part couper des accès conclurait qu'il n'y a rien à
+    // accès, et l'écran d'où l'on part couper des accès conclurait qu'il n'y a rien à
     // couper.
     prisma.syncRun.findMany({
       where: { capability: "list", status: { in: ["OK", "PARTIAL"] } },
@@ -128,6 +102,7 @@ export default async function FicheStartupPage({ params }: Props) {
         ],
       },
       select: {
+        id: true,
         username: true,
         fullname: true,
         missionEnd: true,
@@ -137,10 +112,6 @@ export default async function FicheStartupPage({ params }: Props) {
         startupAssignments: {
           where: { endedAt: null },
           select: { id: true, startupGhid: true, until: true, endedAt: true },
-        },
-        identities: {
-          where: { vanishedAt: null },
-          select: { provider: true, matchMethod: true },
         },
         scopeOverride: { select: { decision: true } },
         // Un départ déjà ouvert désigne un geste en cours : la ligne reste cochable,
@@ -170,10 +141,15 @@ export default async function FicheStartupPage({ params }: Props) {
   const systemesCollectes = systemesLus
     .map((releve) => releve.provider)
     .filter((provider) => provider !== FOURNISSEUR_PERIMETRE)
+    .map((provider) => NOMMAGE.systeme(provider))
     .sort((a, b) => a.localeCompare(b, "fr"));
 
-  const comptesParPersonne = new Map(
-    personnes.map((personne) => [personne.username, agregerComptes(personne.identities)]),
+  const accesLus = await lireLesAcces(personnes.map((personne) => personne.id));
+  const accesParPersonne = new Map(
+    personnes.map((personne) => [
+      personne.username,
+      resumeParSysteme(accesLus.get(personne.id) ?? [], NOMMAGE),
+    ]),
   );
   // Le noyau rend le rattachement qu'on lui a passé et non une copie : son identité
   // d'objet relie la ligne à son identifiant sans redire ici la règle qui, de deux
@@ -189,7 +165,7 @@ export default async function FicheStartupPage({ params }: Props) {
   const { membres, echus } = assemblerMembres(ghid, rattachables, today, thresholds);
   const lignes: LigneMembre[] = membres.map((membre) => ({
     ...membre,
-    comptes: comptesParPersonne.get(membre.username) ?? [],
+    acces: accesParPersonne.get(membre.username) ?? [],
     idManuel: membre.manuel === null ? null : (identifiants.get(membre.manuel) ?? null),
   }));
 

@@ -1,30 +1,6 @@
-import type { ScopeCollaboration } from "@/connectors/scalingo";
+import { LIBELLE_ROLE_SCALINGO, type RoleScalingo } from "@/connectors/roles-scalingo";
 
-/**
- * Les rôles que la collecte écrit, dits en français.
- *
- * Les deux rôles qui s'accordent viennent du connecteur par son type, et non par une
- * copie : c'est lui qui décide ce qu'un octroi peut demander, et une copie resterait
- * muette le jour où il change. La propriété s'ajoute à la main parce qu'aucun octroi ne
- * la demande, Scalingo ne sachant pas l'accorder, alors que la collecte l'écrit.
- *
- * `import type` seul : ce module est chargé par un composant client, et le connecteur
- * porte `fetch`, Zod et un catalogue de chemins qui n'ont rien à faire dans un paquet
- * d'interface.
- */
-export type RoleScalingo = ScopeCollaboration["role"] | "owner";
-
-/**
- * La table est exhaustive et sa clé est l'union elle-même : sous `@tsconfig/strictest`,
- * une union de littéraux n'est pas une signature d'index, si bien qu'un rôle ajouté casse
- * le typecheck au lieu de tomber dans un repli qui afficherait `limited` à qui décide
- * d'une coupure.
- */
-export const LIBELLE_ROLE_SCALINGO: Record<RoleScalingo, string> = {
-  owner: "Propriétaire",
-  collaborator: "Collaborateur",
-  limited: "Collaborateur limité",
-};
+export { LIBELLE_ROLE_SCALINGO, type RoleScalingo };
 
 /** Les deux rôles qu'un geste peut demander, dans l'ordre du moindre pouvoir. */
 export const ROLES_DEMANDABLES: readonly Exclude<RoleScalingo, "owner">[] = [

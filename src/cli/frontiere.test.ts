@@ -1,10 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
 const RACINE = fileURLToPath(new URL("../..", import.meta.url));
+
+/** En `/` sous Windows aussi : les chemins que ce fichier compare sont écrits ainsi. */
+const relatif = (fichier: string): string => relative(RACINE, fichier).split(sep).join("/");
 
 /** Frontière du parcours : du code généré, gitignoré, et jamais de l'interface. */
 const GENERE = resolve(RACINE, "src/generated");
@@ -160,7 +163,7 @@ function referencesDe(fichier: string): Reference[] {
   // pas suivre : le dire vaut mieux que de rendre un graphe incomplet pour complet.
   if (dynamiques !== litteraux.length) {
     throw new Error(
-      `import dynamique non littéral dans ${relative(RACINE, fichier)} : le parcours de frontière ne peut pas suivre une cible calculée.`,
+      `import dynamique non littéral dans ${relatif(fichier)} : le parcours de frontière ne peut pas suivre une cible calculée.`,
     );
   }
 
@@ -217,7 +220,7 @@ function resoudre(specifier: string, depuis: string): Cible | undefined {
   }
 
   throw new Error(
-    `import non résolu : « ${specifier} » depuis ${relative(RACINE, depuis)}. Le parcours de frontière ne peut pas conclure sur un graphe qu'il n'a pas fini de lire.`,
+    `import non résolu : « ${specifier} » depuis ${relatif(depuis)}. Le parcours de frontière ne peut pas conclure sur un graphe qu'il n'a pas fini de lire.`,
   );
 }
 
@@ -262,7 +265,7 @@ function parcourir(entrees: readonly string[], suivreLesTypes: boolean): Parcour
 }
 
 function violations({ fichiers, externes }: Parcours): string[] {
-  const dedans = [...fichiers].map((fichier) => relative(RACINE, fichier));
+  const dedans = [...fichiers].map((fichier) => relatif(fichier));
 
   return [
     ...dedans.filter(
@@ -290,7 +293,7 @@ describe("la ligne de commande n'embarque aucune interface", () => {
 
     // Une contre-épreuve, sans quoi un parcours en panne rendrait la même liste vide
     // et ce test ne prouverait plus que sa propre inertie.
-    const atteints = [...parcours.fichiers].map((fichier) => relative(RACINE, fichier));
+    const atteints = [...parcours.fichiers].map((fichier) => relatif(fichier));
     expect(atteints).toContain("src/connectors/github.ts");
     expect(atteints).toContain("src/lib/sync/collecte.ts");
     expect(atteints).toContain("src/connectors/index.ts");
@@ -347,14 +350,12 @@ describe("la ligne de commande n'embarque aucune interface", () => {
 
   it("laisse l'interface connaître les connecteurs, jamais l'inverse", () => {
     const registre = parcourir(["src/ui/connecteurs/registre.ts"], true);
-    const atteintsParLInterface = [...registre.fichiers].map((fichier) =>
-      relative(RACINE, fichier),
-    );
+    const atteintsParLInterface = [...registre.fichiers].map((fichier) => relatif(fichier));
     expect(atteintsParLInterface).toContain("src/core/connector.ts");
 
     const depuisLesConnecteurs = parcourir(["src/connectors/index.ts"], true);
     const remontees = [...depuisLesConnecteurs.fichiers]
-      .map((fichier) => relative(RACINE, fichier))
+      .map((fichier) => relatif(fichier))
       .filter((chemin) => chemin.startsWith("src/ui/") || chemin.startsWith("src/app/"));
 
     expect(remontees).toEqual([]);

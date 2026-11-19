@@ -312,6 +312,7 @@ describe("la fiche d'une personne et ses deux modales", () => {
           },
         ]}
         systemesCollectes={["github", "notion", "ovh"]}
+        nomDuSysteme={(provider) => provider}
       />,
     );
 
@@ -359,6 +360,7 @@ describe("la fiche d'une personne et ses deux modales", () => {
           },
         ]}
         systemesCollectes={["github", "notion"]}
+        nomDuSysteme={(provider) => provider}
       />,
     );
 
@@ -414,6 +416,7 @@ describe("la fiche d'une personne et ses deux modales", () => {
           },
         ]}
         systemesCollectes={["github", "notion"]}
+        nomDuSysteme={(provider) => provider}
       />,
     );
 

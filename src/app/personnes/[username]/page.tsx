@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PorteurDeRemises } from "@/app/dossiers/[id]/PorteurDeRemises";
 import { connecteur } from "@/connectors";
+import { lignesDAcces } from "@/core/acces";
 import {
   estPhaseTerminale,
   LIBELLE_APPARTENANCE,
@@ -28,6 +29,7 @@ import { ficheEditable, RAISON_NON_EDITABLE } from "@/core/fiche-manuelle";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
 import { echeanceEffective, enCours, startupsEffectives } from "@/core/rattachement-startup";
 import { LIBELLE_STATUT, statutDePersonne } from "@/core/statut";
+import { lireLesAcces, NOMMAGE } from "@/lib/acces";
 import { precisionsDesAccesEchus } from "@/lib/acces-echus";
 import { appartenanceDeLaLigne } from "@/lib/appartenance";
 import { profilsOfferts } from "@/lib/arrivee";
@@ -49,6 +51,7 @@ import { gesteEnAttente } from "./geste-en-attente";
 import { gestesConfirmes } from "./gestes-confirmes";
 import { expliquerStatut, SEVERITE_APPARTENANCE, SOURCE, STATUT_A_TRAITER } from "./libelles";
 import { motifsDAction } from "./motifs";
+import { SectionAcces } from "./SectionAcces";
 import { SectionComptesExternes } from "./SectionComptesExternes";
 import { SectionGeste } from "./SectionGeste";
 import { GestesSoldes, SectionGesteEnCours } from "./SectionGestesConfirmes";
@@ -300,6 +303,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
   const systemesCollectes = collectes
     .map((collecte) => collecte.provider)
     .filter((provider) => provider !== FOURNISSEUR_PERIMETRE)
+    .map((provider) => NOMMAGE.systeme(provider))
     .sort((a, b) => a.localeCompare(b, "fr"));
 
   // Dit ici plutôt que laissé au départ : c'est sur cette fiche qu'on décide d'ouvrir un
@@ -311,6 +315,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
     tolere: tolerance(couverts, identite),
   }));
   const objets = objetsDeLaFiche(personne.identities);
+  const acces = lignesDAcces((await lireLesAcces([personne.id])).get(personne.id) ?? [], NOMMAGE);
 
   // Un titre d'appartenance qui ne passe par aucune startup : la même exception que
   // celle du calcul des constats, sans quoi l'écran lèverait ici ce que la file
@@ -571,9 +576,15 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
         ))}
       </PorteurDeRemises>
 
-      <SectionComptesExternes comptes={comptes} systemesCollectes={systemesCollectes} />
+      <SectionComptesExternes
+        comptes={comptes}
+        systemesCollectes={systemesCollectes}
+        nomDuSysteme={NOMMAGE.systeme}
+      />
 
-      <SectionObjetsPossedes objets={objets} />
+      <SectionAcces lignes={acces} />
+
+      <SectionObjetsPossedes objets={objets} nomDuSysteme={NOMMAGE.systeme} />
 
       {fermes.length > 0 ? (
         <Accordion

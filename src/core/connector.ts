@@ -122,6 +122,20 @@ export interface ConnectorContract {
    * pire, la clé étant ce sur quoi un rattachement se fait ensuite.
    */
   accountSlug: (compte: { handle: string; externalId: string }) => string;
+  /**
+   * Le rôle d'un accès tel que la collecte l'écrit, dit pour qui le lit. Absent, ou muet sur
+   * un rôle, l'écran montre le rôle brut : un rôle que personne n'a nommé reste visible.
+   */
+  libelleDuRole?: (role: string) => string;
+}
+
+/**
+ * Le `libelleDuRole` d'un connecteur dont les rôles tiennent dans une table fermée.
+ * `Object.hasOwn` et non un accès direct : un rôle nommé « constructor » rendrait un membre
+ * du prototype.
+ */
+export function nommerLesRoles(table: Readonly<Record<string, string>>): (role: string) => string {
+  return (role) => (Object.hasOwn(table, role) ? (table[role] ?? role) : role);
 }
 
 // ---------------------------------------------------------------------------

@@ -980,6 +980,10 @@ l'arrivée de quelqu'un il faut faire telle chose, avec le lien, le critère de
 complétion et, quand cocher ne dit pas ce qui a été fait, la valeur que le pointage
 réclame. Elle se fige avec la marche à suivre et reste hors de l'empreinte.
 
+**Ce qu'un rôle veut dire.** Un connecteur peut nommer ses rôles par `libelleDuRole`, que
+son contrat déclare. Sans lui, l'écran affiche le rôle tel que la collecte l'a lu. Le nom
+vit dans le contrat et non dans l'écran, qui reste sans rien de propre à un système.
+
 **Ce qu'un sujet porte.** `ConnectorContract` ne change pas quand un connecteur a
 besoin d'en savoir plus sur la personne, c'est `SubjectRef` qui s'élargit. Son bras
 `person` porte, pour un départ, les engagements ouverts sur le système interrogé, que

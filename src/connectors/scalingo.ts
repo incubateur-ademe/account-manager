@@ -1,26 +1,28 @@
 import { z } from "zod";
 import { cleProposee, fragmentDAdresse } from "@/core/compte-de-service";
-import type {
-  CollectError,
-  CollectResult,
-  Connector,
-  ConnectorContract,
-  NonEmptyArray,
-  ObservedGrant,
-  ObservedIdentity,
-  ObservedResource,
-  OpenEngagement,
-  PlannedStep,
-  PrecheckResult,
-  RunContext,
-  StepOutcome,
-  SubjectRef,
+import {
+  type CollectError,
+  type CollectResult,
+  type Connector,
+  type ConnectorContract,
+  type NonEmptyArray,
+  nommerLesRoles,
+  type ObservedGrant,
+  type ObservedIdentity,
+  type ObservedResource,
+  type OpenEngagement,
+  type PlannedStep,
+  type PrecheckResult,
+  type RunContext,
+  type StepOutcome,
+  type SubjectRef,
 } from "@/core/connector";
 import { lireChaque } from "@/core/lecture";
 import type { ExamenDeScope } from "@/core/octroi";
 import { jourDeParis } from "@/core/statut";
 import { env } from "@/lib/env";
 import { type EmissionDeJeton, ErreurFgp, emettreUnJeton, type JetonEmis } from "@/lib/fgp";
+import { LIBELLE_ROLE_SCALINGO } from "./roles-scalingo";
 
 /**
  * Le jeton ne s'emploie pas tel quel : il s'échange contre un porteur valable une
@@ -1943,6 +1945,7 @@ export const CONTRAT_SCALINGO: ConnectorContract = {
    * symetrie inventerait un cas que l'API ne produit pas.
    */
   accountSlug: ({ handle }) => fragmentDAdresse(handle),
+  libelleDuRole: nommerLesRoles(LIBELLE_ROLE_SCALINGO),
   credentials: [
     {
       id: CREDENTIAL,

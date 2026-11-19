@@ -1,0 +1,3 @@
+# Biome refuse les fins de ligne CRLF : un poste Windows réglé en core.autocrlf=true
+# échouait sur chaque fichier sans qu'aucun défaut du code soit en cause.
+* text=auto eol=lf

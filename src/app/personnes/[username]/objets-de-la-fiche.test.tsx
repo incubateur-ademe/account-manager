@@ -34,7 +34,7 @@ describe("les objets possédés sur la fiche d'une personne", () => {
     ]);
 
     // When la section se rend
-    render(<SectionObjetsPossedes objets={objets} />);
+    render(<SectionObjetsPossedes objets={objets} nomDuSysteme={(provider) => provider} />);
     const lignes = screen
       .getAllByRole("row")
       .slice(1)
