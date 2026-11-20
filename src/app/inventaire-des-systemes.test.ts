@@ -101,6 +101,9 @@ vi.mock("@/lib/policy", () => ({
 vi.mock("@/connectors", () => ({
   CONNECTEURS: base.connecteurs,
   catalogueDOctroi: () => [],
+  lisLesComptes: (cle: string) =>
+    base.connecteurs.find(({ contract }) => contract.key === cle)?.contract.accesNonLus ===
+    undefined,
 }));
 
 const FOURNISSEUR_PERIMETRE = "espace-membre";

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { lisLesComptes } from "@/connectors";
 import { resumeParSysteme } from "@/core/acces";
 import { estPhaseTerminale } from "@/core/appartenance";
 import { FOURNISSEUR_PERIMETRE, fraicheurDe } from "@/core/collecte";
@@ -155,7 +156,7 @@ export default async function FicheStartupPage({ params }: Props) {
 
   const systemesCollectes = systemesLus
     .map((releve) => releve.provider)
-    .filter((provider) => provider !== FOURNISSEUR_PERIMETRE)
+    .filter((provider) => provider !== FOURNISSEUR_PERIMETRE && lisLesComptes(provider))
     .map((provider) => NOMMAGE.systeme(provider))
     .sort((a, b) => a.localeCompare(b, "fr"));
 

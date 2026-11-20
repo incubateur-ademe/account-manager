@@ -74,7 +74,7 @@ function dossierDe(id: string): DossierEnBase | undefined {
  */
 vi.mock("@/lib/policy", () => ({ policy: () => ({ thresholds: { collectStaleHours: 24 } }) }));
 
-vi.mock("@/connectors", () => ({ CONNECTEURS: [] }));
+vi.mock("@/connectors", () => ({ CONNECTEURS: [], lisLesComptes: () => true }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {

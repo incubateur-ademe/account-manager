@@ -998,6 +998,14 @@ le socle a retrouvés sur les étapes qui les ont ouverts. Il porte aussi les ob
 personne possède sur ce système, quand leur destin n'est pas `KEEP` et que le rattachement
 de leur compte autorise un geste.
 
+**Ce que la collecte ne lit pas.** Un connecteur qui lit les ressources de son système
+sans pouvoir lire qui y a accès le déclare par `accesNonLus`, une phrase que les écrans
+affichent à la place des accès. Un tel système ne compte jamais parmi les systèmes lus pour
+les comptes, ni sur la fiche d'une personne, ni sur celle d'une startup, ni dans
+l'inventaire : sa collecte réussie ne dit pas qu'une personne n'y a aucun compte.
+`lisLesComptes`, dans le registre, tient cette règle pour tous les écrans. Le champ se
+retire le jour où le système expose ses accès et que le connecteur les collecte.
+
 L'invariant de collecte est porté par le type de retour, pas par la discipline de
 chaque implémentation : `status: "ok"` implique l'absence d'erreurs.
 
@@ -1114,6 +1122,7 @@ l'offboarding complet au lieu de partiel.
 | `email-list` | alias et redirections, implémentation OVH | à établir |
 | `vaultwarden` | collections et accès | à établir |
 | `scalingo` | collaborations par application, rôle compris, et jetons restreints | `auto` |
+| `monservicesecurise` | services de l'ADEME, sans leurs contributeurs | `auto`, lecture seule |
 | `grafana` | comptes de l'instance auto-hébergée | à établir |
 | `sentry` | organisation, sur l'instance de beta.gouv | à établir |
 | `teams-o365` | appartenance Teams et compte `.ext@ademe.fr` | en attente |
@@ -1161,7 +1170,7 @@ de départ.
 
 ### 5.9 Premiers connecteurs implémentés
 
-Trois connecteurs sont implémentés, `github`, `notion` et `scalingo`. Ceux que décrit
+Quatre connecteurs sont implémentés, `github`, `notion`, `scalingo` et `monservicesecurise`. Ceux que décrit
 cette section éprouvent le contrat chacun autrement : de part et d'autre de la ligne
 `auto` contre `manual` pour `notion` et `notion-trombi`, sur ce que le contrat ne savait
 pas encore dire pour `scalingo`.
@@ -1238,6 +1247,14 @@ jours, une révocation dessus n'a pas de sens, et les garder noierait la file de
 Et faute d'un total annoncé ou d'une pagination sur la moindre de ses routes, la collecte
 se recoupe elle-même, un relevé par application contre une vue consolidée, une divergence
 valant erreur unitaire. Cela prouve la cohérence et non l'exhaustivité.
+
+**`monservicesecurise`**, tier `auto` en lecture seule : les services que voit la clé du
+référent des services de l'ADEME. Son API publique rend chaque service avec son nombre de
+contributeurs, jamais leur liste. La collecte en tire des ressources, qu'un opérateur
+rattache aux startups comme les autres (ADR-0004), et aucun compte ni aucun accès. C'est le
+premier connecteur à déclarer `accesNonLus`, pour qu'aucun écran ne lise ce vide comme un
+service sans contributeur. Sa clé est nominative : elle se demande depuis le compte d'une
+personne et meurt avec lui. Il ne déclare ni octroi ni retrait, l'API n'en offrant aucun.
 
 ---
 
