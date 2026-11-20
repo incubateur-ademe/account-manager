@@ -15,6 +15,8 @@ const LIBELLE_ACTION: Record<string, string> = {
   "finding.close": "Fermeture d'un constat",
   "service-account.review": "Revue d'un compte de service",
   "sync.lancement": "Collecte lancée à la main",
+  "sync.debut": "Début d'une collecte",
+  "sync.fin": "Fin d'une collecte",
   "dossier.ouverture": "Ouverture d'un dossier d'accès",
   "dossier.confirmation": "Confirmation d'un plan",
   "dossier.pointage": "Pointage d'une étape",

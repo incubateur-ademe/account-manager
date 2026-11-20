@@ -1,6 +1,7 @@
 import { CONNECTEURS } from "@/connectors";
 import { resolveCapability } from "@/core/connector";
 import { autoriseUneRevocation } from "@/core/rapprochement";
+import { auditAttendu } from "@/lib/audit";
 import { verifierConfigurations } from "@/lib/configuration-connecteur";
 import { prisma } from "@/lib/db";
 import { derogationsApplicables } from "@/lib/derogation";
@@ -33,6 +34,30 @@ export async function executerSync(
   journal: (ligne: string) => void,
 ): Promise<CompteRenduSync> {
   journal(`[sync] démarrage ${correlationId}`);
+  // Attendu, et avant toute lecture : c'est ce qui permet à l'écran des collectes de
+  // suivre celle-ci, ses relevés portant tous `now` pour date de début.
+  await auditAttendu({
+    actorKind: "SYSTEM",
+    action: "sync.debut",
+    targetType: "collecte",
+    targetId: correlationId,
+    correlationId,
+    after: { debut: now.toISOString() },
+    result: "SUCCESS",
+  });
+  const finir = async (echec: boolean): Promise<CompteRenduSync> => {
+    await auditAttendu({
+      actorKind: "SYSTEM",
+      action: "sync.fin",
+      targetType: "collecte",
+      targetId: correlationId,
+      correlationId,
+      after: { debut: now.toISOString(), echec },
+      result: echec ? "FAILURE" : "SUCCESS",
+    });
+    return { correlationId, echec };
+  };
+
   if (!env.ACTIONS_ENABLED) {
     journal("[sync] ACTIONS_ENABLED est faux, aucune écriture sur un système cible");
   }
@@ -46,7 +71,7 @@ export async function executerSync(
     verifierConfigurations(CONNECTEURS.map((connecteur) => connecteur.contract));
   } catch (error: unknown) {
     journal(`[sync] ${error instanceof Error ? error.message : String(error)}`);
-    return { correlationId, echec: true };
+    return finir(true);
   }
 
   const perimetre = await syncPerimetre(now, correlationId);
@@ -307,7 +332,7 @@ export async function executerSync(
     startups.erreur !== null ||
     systemesEnEchec.length > 0;
 
-  return { correlationId, echec };
+  return finir(echec);
 }
 
 /**
@@ -316,7 +341,7 @@ export async function executerSync(
  * redémarré en cours de route laisse donc une trace ouverte pour toujours, et sans
  * cette péremption elle interdirait toute nouvelle collecte.
  */
-const PEREMPTION_MINUTES = 30;
+export const PEREMPTION_MINUTES = 30;
 
 export interface CollecteEnCours {
   provider: string;

@@ -144,7 +144,8 @@ et **jamais dans la vérification continue**. **Ce qui s'y tient est ce qu'aucun
 tenir**, et rien d'autre. Quatre choses aujourd'hui : qu'un cookie signé franchisse la barrière de
 `src/proxy.ts` et soit décodé, que le même serveur traite deux identités différemment quand seul le
 nom change, qu'un écran s'hydrate au lieu de seulement se rendre, et qu'une collecte lancée depuis
-l'écran remplisse les écrans qui en rendent compte. Un scénario instable s'y supprime, il ne se
+l'écran se suive jusqu'à sa fin sans recharger la page et remplisse les écrans qui en rendent
+compte. Un scénario instable s'y supprime, il ne se
 rejoue pas : `retries` vaut zéro. Le cookie s'y forge plutôt que de passer par le lien de connexion,
 si bien qu'une connexion à la main avant une livraison reste nécessaire.
 
