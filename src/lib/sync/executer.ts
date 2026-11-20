@@ -1,4 +1,4 @@
-import { CONNECTEURS } from "@/connectors";
+import { CONNECTEURS, lisLesComptes } from "@/connectors";
 import { resolveCapability } from "@/core/connector";
 import { autoriseUneRevocation } from "@/core/rapprochement";
 import { auditAttendu } from "@/lib/audit";
@@ -166,7 +166,7 @@ export async function executerSync(
       systemesEnEchec.push(cle);
     }
     journal(
-      `[sync] ${cle} ${collecte.status} : ${collecte.itemsSeen} comptes, ` +
+      `[sync] ${cle} ${collecte.status} : ${collecte.itemsSeen} ${lisLesComptes(cle) ? "comptes" : "ressources"}, ` +
         `${collecte.identites.creees} nouveaux, ${collecte.identites.disparues} disparus, ` +
         `${collecte.acces.crees + collecte.acces.revus} accès` +
         (collecte.references

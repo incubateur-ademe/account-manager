@@ -71,11 +71,12 @@ function contratDe(key: string): ConnectorContract {
 
 describe("ce que les contrats du registre promettent", () => {
   it("ne promet aucune action qu'un credential absent ferait disparaître", () => {
-    // Given le registre tel qu'il est, deux connecteurs et non un seul
+    // Given le registre tel qu'il est, dont un connecteur en lecture seule
     expect(CONNECTEURS.map(({ contract }) => contract.key)).toEqual([
       "github",
       "notion",
       "scalingo",
+      "monservicesecurise",
     ]);
 
     // Then les deux gestes du socle sont déclarés quelque part dans le registre. La
@@ -188,9 +189,10 @@ describe("ce que les contrats du registre promettent", () => {
       expect(systeme.scopeSchema).toBe(contrat.scopeSchema);
     }
 
-    // Then les deux déclarent l'octroi aujourd'hui : un profil qui les vise ne se
-    // fait plus renvoyer vers un connecteur qui ne saurait pas donner.
-    expect(catalogue.map(({ octroiDeclare }) => octroiDeclare)).toEqual([true, true, true]);
+    // Then les trois premiers déclarent l'octroi : un profil qui les vise ne se fait plus
+    // renvoyer vers un connecteur qui ne saurait pas donner. MonServiceSécurisé n'en
+    // déclare aucun, son API étant en lecture seule.
+    expect(catalogue.map(({ octroiDeclare }) => octroiDeclare)).toEqual([true, true, true, false]);
   });
 });
 
@@ -332,7 +334,7 @@ describe("l'examen de scope que le registre attache à son connecteur", () => {
 
 describe("la clé qu'un connecteur propose pour un compte machine", () => {
   it("réduit chaque forme de handle selon ce que son système produit, sans jamais inventer", () => {
-    // Given les trois natures de handle que ce dépôt relève réellement.
+    // Given les natures de handle que ce dépôt relève réellement.
     const github = contratDe("github");
     const notion = contratDe("notion");
     const scalingo = contratDe("scalingo");
@@ -367,6 +369,14 @@ describe("la clé qu'un connecteur propose pour un compte machine", () => {
     expect(scalingo.accountSlug({ handle: "deploy@incubateur.ademe.fr", externalId: "us-9" })).toBe(
       "deploy-incubateur-ademe",
     );
+
+    // Then MonServiceSécurisé ne collecte aucun compte aujourd'hui. Une adresse se réduirait
+    // comme ailleurs, et rien d'autre ne donne de clé.
+    const mss = contratDe("monservicesecurise");
+    expect(mss.accountSlug({ handle: "referent@ademe.fr", externalId: "u-1" })).toBe(
+      "referent-ademe",
+    );
+    expect(mss.accountSlug({ handle: "Référent", externalId: "u-2" })).toBe("");
   });
 
   it("est promise par tous les contrats du registre, sans exception tolérée", () => {

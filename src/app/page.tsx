@@ -3,7 +3,7 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Table } from "@codegouvfr/react-dsfr/Table";
 import { Tile } from "@codegouvfr/react-dsfr/Tile";
 
-import { CONNECTEURS } from "@/connectors";
+import { CONNECTEURS, lisLesComptes } from "@/connectors";
 import { FOURNISSEUR_PERIMETRE, fraicheurDe, refusDArrivees, systemesMuets } from "@/core/collecte";
 import type { LigneDInventaire } from "@/core/inventaire";
 import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
@@ -142,7 +142,9 @@ export default async function AccueilPage() {
   const inventaire = await chargerInventaire(today, {
     phasesTerminales: startups.terminalPhases,
     ghidsPeuples,
-    attendus,
+    // Le tableau compte des comptes : un système qui n'en lit aucun n'y aurait qu'une
+    // ligne de zéros « lue dans les délais ». Sa fraîcheur reste comptée plus haut.
+    attendus: attendus.filter(lisLesComptes),
     releves: relevesSystemes,
     muets,
   });

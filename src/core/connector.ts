@@ -127,6 +127,14 @@ export interface ConnectorContract {
    * un rôle, l'écran montre le rôle brut : un rôle que personne n'a nommé reste visible.
    */
   libelleDuRole?: (role: string) => string;
+  /**
+   * Présent quand la collecte lit les ressources du système sans pouvoir lire qui y a
+   * accès. La phrase s'affiche à la place des accès, que l'écran montrerait sinon vides :
+   * zéro accès lu n'y voudrait pas dire zéro accès.
+   *
+   * À retirer le jour où le système expose ses accès et que le connecteur les collecte.
+   */
+  accesNonLus?: string;
 }
 
 /**

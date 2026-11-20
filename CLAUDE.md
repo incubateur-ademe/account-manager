@@ -151,7 +151,7 @@ si bien qu'une connexion à la main avant une livraison reste nécessaire.
 
 **Une collecte s'y déroule pour de vrai, et c'est le référentiel des personnes qui la rend possible.**
 `ESPACE_MEMBRE_URL` est la seule adresse amont que ce dépôt sait pointer ailleurs sans toucher au code
-de production, et `e2e/faux-espace-membre.ts` la sert en local. Les trois connecteurs portent leur
+de production, et `e2e/faux-espace-membre.ts` la sert en local. Les quatre connecteurs portent leur
 hôte en dur, restent sans credential et se résolvent au tier `none` : ce qui se prouve ainsi est le
 périmètre, les startups et les constats, jamais le transport d'un connecteur, qui appartient à son
 test de contrat. La politique posée par la configuration est l'exemple privé de ses profils, dont le

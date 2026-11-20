@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PorteurDeRemises } from "@/app/dossiers/[id]/PorteurDeRemises";
-import { connecteur } from "@/connectors";
+import { connecteur, lisLesComptes } from "@/connectors";
 import { lignesDAcces } from "@/core/acces";
 import {
   estPhaseTerminale,
@@ -302,7 +302,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
   const fermes = personne.findings.filter((constat) => constat.closedAt !== null);
   const systemesCollectes = collectes
     .map((collecte) => collecte.provider)
-    .filter((provider) => provider !== FOURNISSEUR_PERIMETRE)
+    .filter((provider) => provider !== FOURNISSEUR_PERIMETRE && lisLesComptes(provider))
     .map((provider) => NOMMAGE.systeme(provider))
     .sort((a, b) => a.localeCompare(b, "fr"));
 

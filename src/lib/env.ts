@@ -70,6 +70,13 @@ const coreSchema = z
     SCALINGO_API_TOKEN: jetonFacultatif,
 
     /**
+     * Facultative pour la même raison. Clé personnelle d'un référent MonServiceSécurisé,
+     * en lecture seule : elle ne voit que les services dont son titulaire est contributeur,
+     * et meurt avec son compte.
+     */
+    MSS_API_KEY: jetonFacultatif,
+
+    /**
      * Facultative, et pour la raison qui rend `SCALINGO_API_TOKEN` facultatif : son absence
      * dégrade l'émission de jetons en manuel, elle n'empêche ni le démarrage ni la collecte.
      *

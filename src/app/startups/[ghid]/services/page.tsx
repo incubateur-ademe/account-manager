@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-
+import { connecteur } from "@/connectors";
 import {
   assemblerLesServices,
   type LigneDAccesDeStartup,
@@ -227,6 +227,7 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
 
       {services.map((service) => {
         const passage = dernierPassage.get(service.provider);
+        const accesNonLus = connecteur(service.provider)?.contract.accesNonLus;
         return (
           <section key={service.provider} className={fr.cx("fr-mt-4w")}>
             <h2 className={fr.cx("fr-h5", "fr-mb-1v")}>{service.systeme}</h2>
@@ -237,7 +238,9 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
                 <Absent mention="jamais collecté" />
               )}
             </p>
-            {service.acces.length === 0 ? (
+            {accesNonLus ? (
+              <p>{accesNonLus}</p>
+            ) : service.acces.length === 0 ? (
               <p>Aucun accès constaté sur ses ressources rattachées.</p>
             ) : (
               <TableCustom

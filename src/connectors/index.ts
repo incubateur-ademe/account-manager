@@ -3,6 +3,7 @@ import type { ExamenDeScope, SystemeOffrantOctroi } from "@/core/octroi";
 import { configurationDe } from "@/lib/configuration-connecteur";
 
 import { CONTRAT_GITHUB, type ConfigGithub, creerGithub, examinerScopeGithub } from "./github";
+import { monservicesecurise } from "./monservicesecurise";
 import { notion } from "./notion";
 import { examinerScopeScalingo, scalingo } from "./scalingo";
 
@@ -16,7 +17,12 @@ const configGithub = () => configurationDe<ConfigGithub>(CONTRAT_GITHUB);
  * C'est aussi ici que chacun reçoit sa configuration, sous une forme paresseuse :
  * la politique n'est lue qu'au premier connecteur qui s'en sert.
  */
-export const CONNECTEURS: readonly Connector[] = [creerGithub(configGithub), notion, scalingo];
+export const CONNECTEURS: readonly Connector[] = [
+  creerGithub(configGithub),
+  notion,
+  scalingo,
+  monservicesecurise,
+];
 
 /**
  * Ce que chaque connecteur sait des scopes qu'un profil lui adresse et qui ne tient
@@ -48,6 +54,15 @@ export function catalogueDOctroi(): readonly SystemeOffrantOctroi[] {
 
 export function connecteur(key: string): Connector | undefined {
   return CONNECTEURS.find((candidat) => candidat.contract.key === key);
+}
+
+/**
+ * Faux pour un système dont le contrat déclare `accesNonLus` : sa collecte réussie ne dit
+ * rien des comptes, et le ranger parmi les systèmes lus ferait lire son silence comme
+ * « aucun compte ». Vrai pour une clé hors du registre, qui garde le sens qu'elle avait.
+ */
+export function lisLesComptes(key: string): boolean {
+  return connecteur(key)?.contract.accesNonLus === undefined;
 }
 
 /**

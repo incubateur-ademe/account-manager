@@ -129,6 +129,7 @@ const ENVIRONNEMENT = {
   GITHUB_ADMIN_TOKEN: "",
   NOTION_SCIM_TOKEN: "",
   SCALINGO_API_TOKEN: "",
+  MSS_API_KEY: "",
   FGP_URL: "",
 };
 

@@ -65,7 +65,12 @@ vi.mock("@/lib/policy", () => ({
   policy: () => ({ thresholds: { collectStaleHours: base.seuilHeures } }),
 }));
 
-vi.mock("@/connectors", () => ({ CONNECTEURS: base.connecteurs }));
+vi.mock("@/connectors", () => ({
+  CONNECTEURS: base.connecteurs,
+  lisLesComptes: (cle: string) =>
+    base.connecteurs.find(({ contract }) => contract.key === cle)?.contract.accesNonLus ===
+    undefined,
+}));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
