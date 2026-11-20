@@ -66,6 +66,7 @@ const ECRANS = [
   { nom: "26-configuration", chemin: "/configuration" },
   { nom: "27-non-trouve", chemin: "/personnes/personne.inconnue" },
   { nom: "28-objets-possedes", chemin: "/objets-possedes" },
+  { nom: "31-startup-services", chemin: `/startups/${STARTUP_ACTIVE}/services` },
 ];
 
 const ESPACE_PERSONNEL = [

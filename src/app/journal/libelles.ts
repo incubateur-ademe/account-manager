@@ -59,6 +59,8 @@ const LIBELLE_ACTION: Record<string, string> = {
   "rattachement.retrait": "Retrait d'un rattachement manuel",
   "derogation.pose": "Tolérance posée sur un écart",
   "derogation.levee": "Tolérance levée avant son terme",
+  "ressource.rattachement": "Rattachement d'une ressource à une startup",
+  "ressource.detachement": "Détachement d'une ressource d'une startup",
   "retirer-de-l-organisation": "Retrait d'une organisation",
 };
 
@@ -74,6 +76,7 @@ const LIBELLE_CIBLE: Record<string, string> = {
   etape: "Étape",
   participation: "Droit de participation",
   modele: "Modèle de plan",
+  ressource: "Ressource",
 };
 
 const SEVERITE_RESULTAT: Record<string, "success" | "error" | "info"> = {

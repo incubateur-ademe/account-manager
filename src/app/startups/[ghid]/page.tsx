@@ -14,11 +14,13 @@ import { ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
 import { LIBELLE_PHASE } from "@/core/libelle-startup";
 import { type RattachementManuel, startupsEffectives } from "@/core/rattachement-startup";
+import { assemblerLesServices } from "@/core/services-startup";
 import { assemblerMembres, type MembreATraiter, repartirLeLot } from "@/core/startups";
 import { lireLesAcces, NOMMAGE } from "@/lib/acces";
 import { phasesDesStartups } from "@/lib/appartenance";
 import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
+import { lireLesServicesDeLaStartup } from "@/lib/services-startup";
 import { requireOperateur } from "@/lib/session";
 import { dernierPassageAbouti } from "@/lib/sync/perimetre";
 import { Absent } from "@/ui/Absent";
@@ -68,75 +70,88 @@ export default async function FicheStartupPage({ params }: Props) {
   const { thresholds, startups: reglesStartups } = policy();
   const today = new Date();
 
-  const [startup, dernierePasse, systemesLus, personnes, proposables, phases] = await Promise.all([
-    prisma.startup.findUnique({
-      where: { ghid },
-      select: {
-        ghid: true,
-        name: true,
-        currentPhase: true,
-        phaseStart: true,
-        firstSeenAt: true,
-        lastSeenAt: true,
-        vanishedAt: true,
-      },
-    }),
-    dernierPassageAbouti(),
-    // La colonne des accès affirme ce que chaque système porte : sans savoir lesquels ont
-    // été lus, un système jamais collecté s'y lit exactement comme un système sans
-    // accès, et l'écran d'où l'on part couper des accès conclurait qu'il n'y a rien à
-    // couper.
-    prisma.syncRun.findMany({
-      where: { capability: "list", status: { in: ["OK", "PARTIAL"] } },
-      distinct: ["provider"],
-      select: { provider: true },
-    }),
-    // Ni `until` ni la date du jour ne bornent cette lecture : les rattachements
-    // qu'une échéance a rattrapés sont précisément ceux dont le noyau tire la liste
-    // des expirés, et les écarter ici la viderait sans que rien ne le dise.
-    prisma.person.findMany({
-      where: {
-        OR: [
-          { startups: { has: ghid } },
-          { startupAssignments: { some: { startupGhid: ghid, endedAt: null } } },
-        ],
-      },
-      select: {
-        id: true,
-        username: true,
-        fullname: true,
-        missionEnd: true,
-        vanishedAt: true,
-        attachment: true,
-        startups: true,
-        startupAssignments: {
-          where: { endedAt: null },
-          select: { id: true, startupGhid: true, until: true, endedAt: true },
+  const [startup, dernierePasse, systemesLus, personnes, proposables, phases, servicesLus] =
+    await Promise.all([
+      prisma.startup.findUnique({
+        where: { ghid },
+        select: {
+          ghid: true,
+          name: true,
+          currentPhase: true,
+          phaseStart: true,
+          firstSeenAt: true,
+          lastSeenAt: true,
+          vanishedAt: true,
         },
-        scopeOverride: { select: { decision: true } },
-        // Un départ déjà ouvert désigne un geste en cours : la ligne reste cochable,
-        // mais elle n'est pas proposée d'avance. Borné au départ : le motif qui la
-        // consomme annonce un départ en cours, et une arrivée remontée ici le ferait
-        // mentir.
-        accessCases: {
-          where: { kind: "OFFBOARDING", state: { in: [...ETATS_VIVANTS] } },
-          select: { id: true },
+      }),
+      dernierPassageAbouti(),
+      // La colonne des accès affirme ce que chaque système porte : sans savoir lesquels ont
+      // été lus, un système jamais collecté s'y lit exactement comme un système sans
+      // accès, et l'écran d'où l'on part couper des accès conclurait qu'il n'y a rien à
+      // couper.
+      prisma.syncRun.findMany({
+        where: { capability: "list", status: { in: ["OK", "PARTIAL"] } },
+        distinct: ["provider"],
+        select: { provider: true },
+      }),
+      // Ni `until` ni la date du jour ne bornent cette lecture : les rattachements
+      // qu'une échéance a rattrapés sont précisément ceux dont le noyau tire la liste
+      // des expirés, et les écarter ici la viderait sans que rien ne le dise.
+      prisma.person.findMany({
+        where: {
+          OR: [
+            { startups: { has: ghid } },
+            { startupAssignments: { some: { startupGhid: ghid, endedAt: null } } },
+          ],
         },
-      },
-    }),
-    // Quatre-vingt-quinze personnes : une lecture complète coûte moins qu'une
-    // recherche par frappe, et le champ propose alors les mêmes que l'écran des
-    // personnes, y compris celles qui ne sont pas encore rattachées ici.
-    prisma.person.findMany({
-      select: { username: true, fullname: true, missionEnd: true, vanishedAt: true },
-      orderBy: { fullname: "asc" },
-    }),
-    phasesDesStartups(),
-  ]);
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          missionEnd: true,
+          vanishedAt: true,
+          attachment: true,
+          startups: true,
+          startupAssignments: {
+            where: { endedAt: null },
+            select: { id: true, startupGhid: true, until: true, endedAt: true },
+          },
+          scopeOverride: { select: { decision: true } },
+          // Un départ déjà ouvert désigne un geste en cours : la ligne reste cochable,
+          // mais elle n'est pas proposée d'avance. Borné au départ : le motif qui la
+          // consomme annonce un départ en cours, et une arrivée remontée ici le ferait
+          // mentir.
+          accessCases: {
+            where: { kind: "OFFBOARDING", state: { in: [...ETATS_VIVANTS] } },
+            select: { id: true },
+          },
+        },
+      }),
+      // Quatre-vingt-quinze personnes : une lecture complète coûte moins qu'une
+      // recherche par frappe, et le champ propose alors les mêmes que l'écran des
+      // personnes, y compris celles qui ne sont pas encore rattachées ici.
+      prisma.person.findMany({
+        select: { username: true, fullname: true, missionEnd: true, vanishedAt: true },
+        orderBy: { fullname: "asc" },
+      }),
+      phasesDesStartups(),
+      lireLesServicesDeLaStartup(ghid),
+    ]);
 
   if (!startup) {
     notFound();
   }
+
+  const services = assemblerLesServices({
+    ghid: startup.ghid,
+    ...servicesLus,
+    aujourdHui: today,
+    nommage: NOMMAGE,
+  });
+  const rattachees = services.reduce((total, service) => total + service.rattachees.length, 0);
+  const accesAuxServices = services
+    .flatMap((service) => service.acces)
+    .reduce((total, ligne) => total + ligne.ressources.length, 0);
 
   const systemesCollectes = systemesLus
     .map((releve) => releve.provider)
@@ -307,6 +322,19 @@ export default async function FicheStartupPage({ params }: Props) {
             <Champ libelle="Disparition constatée le">{dateFr.format(startup.vanishedAt)}</Champ>
           ) : null}
         </dl>
+
+        <p className={fr.cx("fr-mb-0")}>
+          <Link
+            className={fr.cx("fr-link")}
+            href={`/startups/${encodeURIComponent(startup.ghid)}/services`}
+          >
+            Ses services et leurs accès
+          </Link>
+        </p>
+        <p className={fr.cx("fr-text--sm")}>
+          {rattachees} ressource{rattachees > 1 ? "s" : ""} rattachée{rattachees > 1 ? "s" : ""},{" "}
+          {accesAuxServices} accès constaté{accesAuxServices > 1 ? "s" : ""}.
+        </p>
 
         <p className={fr.cx("fr-mb-0")}>
           <Link

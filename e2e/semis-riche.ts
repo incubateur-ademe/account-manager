@@ -102,7 +102,21 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('gra-4', 'ext-noor-gh', 'res-gh-equipe', 'member', NULL, now() - interval '120 days', now(), NULL),
       ('gra-5', 'ext-noor-notion', 'res-notion', 'member', NULL, now() - interval '280 days', now(), NULL),
       ('gra-6', 'ext-noor-sca', 'res-sca-api', 'collaborator', NULL, now() - interval '90 days', now(), NULL),
-      ('gra-7', 'ext-noor-sca', 'res-sca-front', 'limited', NULL, now() - interval '30 days', now(), NULL)
+      ('gra-7', 'ext-noor-sca', 'res-sca-front', 'limited', NULL, now() - interval '30 days', now(), NULL),
+      ('gra-8', 'ext-sacha-gh', 'res-gh-equipe', 'member', NULL, now() - interval '100 days', now(), NULL),
+      ('gra-9', 'ext-orphelin-1', 'res-gh-equipe', 'member', NULL, now() - interval '140 days', now(), NULL)
+  `);
+
+  /*
+   * La startup active a rattaché son équipe GitHub et son projet Scalingo, qui couvre ses deux
+   * applications. Sur l'équipe, une personne d'une autre startup et un compte sans fiche. Les
+   * dépôts de l'organisation qui reprennent son nom restent à rattacher, en suggestions.
+   */
+  await client.query(`
+    INSERT INTO "ResourceAssignment" (id, "resourceId", "startupGhid", "createdBy", "createdAt")
+    VALUES
+      ('rat-friche-equipe', 'res-gh-equipe', '${STARTUP_ACTIVE}', 'operatrice.exemple', now() - interval '10 days'),
+      ('rat-friche-projet', 'res-sca-projet', '${STARTUP_ACTIVE}', 'operatrice.exemple', now() - interval '10 days')
   `);
 
   /*
