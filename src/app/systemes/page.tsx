@@ -6,7 +6,7 @@ import { Table } from "@codegouvfr/react-dsfr/Table";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { CONNECTEURS, catalogueDOctroi } from "@/connectors";
+import { CONNECTEURS, catalogueDOctroi, lisLesComptes } from "@/connectors";
 import { type Capability, resolveCapability } from "@/core/connector";
 import { LIBELLE_ETAT_COLLECTE, LIBELLE_TIER } from "@/core/lexique";
 import { verifierProfils } from "@/core/octroi";
@@ -224,6 +224,9 @@ export default async function SystemesPage() {
         scope: scopeAttendu(contrat.scopeSchema),
         capacites: CAPACITES.map((capacite) => ({
           ...capacite,
+          ...(capacite.cle === "list" && contrat.accesNonLus !== undefined
+            ? { quoi: "relever les ressources, sans leurs accès" }
+            : {}),
           resolue: resolveCapability(
             capacite.cle,
             contrat.capabilities[capacite.cle],
@@ -267,9 +270,12 @@ export default async function SystemesPage() {
 
           <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
             {dernierReleve
-              ? `Dernière lecture le ${dateFr.format(dernierReleve.startedAt)}, collecte ${LIBELLE_ETAT_COLLECTE[dernierReleve.status].libelle}, ${dernierReleve.itemsSeen} comptes.`
+              ? `Dernière lecture le ${dateFr.format(dernierReleve.startedAt)}, collecte ${LIBELLE_ETAT_COLLECTE[dernierReleve.status].libelle}, ${dernierReleve.itemsSeen} ${lisLesComptes(contrat.key) ? "comptes" : "ressources"}.`
               : "Jamais lu."}
           </p>
+          {contrat.accesNonLus ? (
+            <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>{contrat.accesNonLus}</p>
+          ) : null}
 
           {/* Le détail du contrat se replie : ce qu'un opérateur vient voir ici est l'état des
               lectures, et cette référence se lit une fois, le jour où l'on branche le système.

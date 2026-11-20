@@ -1,4 +1,4 @@
-import { CONNECTEURS } from "@/connectors";
+import { CONNECTEURS, lisLesComptes } from "@/connectors";
 import { FOURNISSEUR_PERIMETRE, type Fraicheur, fraicheurDe, systemesMuets } from "@/core/collecte";
 import type { MatchMethod } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
@@ -71,7 +71,7 @@ export async function chargerMesComptes(
   maintenant: Date,
 ): Promise<MesComptes> {
   const { thresholds } = policy();
-  const attendus = CONNECTEURS.map(({ contract }) => contract.key);
+  const attendus = CONNECTEURS.map(({ contract }) => contract.key).filter(lisLesComptes);
   const nomDuSysteme = new Map(
     CONNECTEURS.map(({ contract }) => [contract.key, contract.label] as const),
   );

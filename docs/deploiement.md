@@ -519,6 +519,7 @@ ressource Coolify :
 | `GITHUB_ADMIN_TOKEN` | jeton fine-grained, mêmes organisations, écriture sur les membres, créé depuis un compte propriétaire |
 | `NOTION_SCIM_TOKEN` | jeton SCIM du workspace Notion, sans portée restreinte, créé depuis le compte de service propriétaire de l'organisation |
 | `SCALINGO_API_TOKEN` | jeton d'API du compte propriétaire des applications, à portée compte entier |
+| `MSS_API_KEY` | clé d'API personnelle du référent MonServiceSécurisé (`mss_live_…`), lecture seule, nominative |
 | `FGP_URL` | `https://<hôte-du-proxy>`, sans chemin ni jeton : la route d'émission n'en demande aucun |
 
 `NODE_ENV`, `PORT` et `HOSTNAME` sont posés par l'image, ne pas les redéfinir.
