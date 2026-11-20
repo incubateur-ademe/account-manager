@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CONNECTEURS } from "@/connectors";
-import type { Avancement } from "@/core/avancement-collecte";
+import { type Avancement, dureesDesReleves } from "@/core/avancement-collecte";
 import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
 import { lireAvancementDeCollecte } from "@/lib/avancement-collecte";
 import { prisma } from "@/lib/db";
@@ -33,11 +33,11 @@ const dateFr = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-function duree(debut: Date, fin: Date | null): string {
-  if (!fin) {
+function duree(millisecondes: number | null | undefined): string {
+  if (millisecondes === null || millisecondes === undefined) {
     return "en cours";
   }
-  const secondes = Math.round((fin.getTime() - debut.getTime()) / 1000);
+  const secondes = Math.round(millisecondes / 1000);
   return secondes < 60 ? `${secondes} s` : `${Math.floor(secondes / 60)} min ${secondes % 60} s`;
 }
 
@@ -134,6 +134,7 @@ export default async function CollectesPage() {
     lireAvancementDeCollecte(maintenant),
   ]);
   const enCours = avancement.etat === "en-cours";
+  const durees = dureesDesReleves(runs);
 
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
@@ -174,7 +175,7 @@ export default async function CollectesPage() {
               <strong key="s">{run.provider}</strong>
             ),
             dateFr.format(run.startedAt),
-            duree(run.startedAt, run.finishedAt),
+            duree(durees.get(run.id)),
             <Badge key="e" severity={LIBELLE_ETAT_COLLECTE[run.status].severite} small noIcon>
               {LIBELLE_ETAT_COLLECTE[run.status].libelle}
             </Badge>,

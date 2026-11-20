@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Avancement,
   avancementDeCollecte,
+  dureesDesReleves,
   type EtapePrevue,
   type ReleveLu,
 } from "./avancement-collecte";
@@ -134,5 +135,34 @@ describe("l'avancement d'une collecte, tiré de ses traces", () => {
         maintenant: aSecondes(40 * 60),
       }),
     ).toEqual({ etat: "interrompue", depuis: DEBUT });
+  });
+
+  it("compte chaque relevé depuis la fin du précédent de la même collecte, et jamais d'une collecte à l'autre", () => {
+    // Given deux collectes : celle de la nuit, close, et celle de l'après-midi, dont le
+    // référentiel a pris quarante secondes, GitHub vingt, et Notion encore en lecture. Les
+    // relevés d'une collecte portent tous sa date de début, et arrivent dans le désordre
+    const VEILLE = new Date("2026-11-19T02:00:00.000Z");
+    const durees = dureesDesReleves([
+      { id: "notion", startedAt: DEBUT, finishedAt: null },
+      { id: "github", startedAt: DEBUT, finishedAt: aSecondes(60) },
+      { id: "referentiel", startedAt: DEBUT, finishedAt: aSecondes(40) },
+      { id: "nuit-github", startedAt: VEILLE, finishedAt: new Date(VEILLE.getTime() + 90_000) },
+      {
+        id: "nuit-referentiel",
+        startedAt: VEILLE,
+        finishedAt: new Date(VEILLE.getTime() + 30_000),
+      },
+    ]);
+
+    // Then le premier relevé compte depuis le début de sa collecte, chacun des suivants
+    // depuis la fin du précédent, un relevé ouvert n'a pas encore de durée, et la nuit se
+    // compte à part
+    expect(Object.fromEntries(durees)).toEqual({
+      referentiel: 40_000,
+      github: 20_000,
+      notion: null,
+      "nuit-referentiel": 30_000,
+      "nuit-github": 60_000,
+    });
   });
 });

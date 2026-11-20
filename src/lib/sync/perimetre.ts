@@ -506,7 +506,7 @@ export async function syncPerimetre(
       errors,
       startups,
     };
-    await closeRun(run.id, now, failed);
+    await closeRun(run.id, failed);
     return failed;
   }
 
@@ -669,7 +669,7 @@ export async function syncPerimetre(
     errors,
     startups,
   };
-  await closeRun(run.id, now, result);
+  await closeRun(run.id, result);
   audit({
     actorKind: "SYSTEM",
     action: "sync.perimetre",
@@ -971,7 +971,7 @@ async function ageDuReleveLaisse(
   };
 }
 
-async function closeRun(id: string, now: Date, result: PerimetreSyncResult): Promise<void> {
+async function closeRun(id: string, result: PerimetreSyncResult): Promise<void> {
   // Ce qu'un passage a dit, et non ce qui l'a dégradé : ni une fiche retenue ni un
   // retour non daté ne sont des lectures ratées, ce sont des conclusions qu'on s'est
   // refusées sur quelqu'un de nommé. Les compter dans `errors` basculerait le run en
@@ -1079,7 +1079,9 @@ async function closeRun(id: string, now: Date, result: PerimetreSyncResult): Pro
   await prisma.syncRun.update({
     where: { id },
     data: {
-      finishedAt: now,
+      // L'heure réelle et non `now`, comme pour les systèmes : `startedAt` porte le
+      // début de la collecte, et c'est la fin qui seule dit quand le référentiel a été lu.
+      finishedAt: new Date(),
       status: result.status,
       itemsSeen: effectifTenu(result.seen, [...result.retenues, ...result.retenuesSansReponse]),
       error: dits.length > 0 ? trace : undefined,

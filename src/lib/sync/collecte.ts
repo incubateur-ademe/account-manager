@@ -494,7 +494,7 @@ export async function executerCollecte(
 
   if (lu.status === "failed") {
     const echec: ResultatCollecte = { ...vide, status: "FAILED", erreurs };
-    await cloreRun(run.id, now, echec);
+    await cloreRun(run.id, echec);
     tracer(provider, correlationId, echec);
     return echec;
   }
@@ -686,7 +686,7 @@ export async function executerCollecte(
     refus,
   };
 
-  await cloreRun(run.id, now, resultat);
+  await cloreRun(run.id, resultat);
   tracer(provider, correlationId, resultat);
   return resultat;
 }
@@ -733,7 +733,7 @@ export async function noterSystemeNonLu(
       capability: "list",
       status: "SKIPPED",
       startedAt: now,
-      finishedAt: now,
+      finishedAt: new Date(),
       // Le champ s'appelle error, il porte ici la raison de n'avoir rien lu : ce
       // n'est pas une panne, mais ca se lit au meme endroit.
       error: { messages: [raison] },
@@ -744,11 +744,13 @@ export async function noterSystemeNonLu(
   return resultat;
 }
 
-async function cloreRun(id: string, now: Date, resultat: ResultatCollecte): Promise<void> {
+async function cloreRun(id: string, resultat: ResultatCollecte): Promise<void> {
   await prisma.syncRun.update({
     where: { id },
     data: {
-      finishedAt: now,
+      // L'heure réelle et non `now` : `startedAt` porte le début de la collecte, partagé
+      // par tous ses relevés, et c'est la fin qui seule dit quand ce système a été lu.
+      finishedAt: new Date(),
       status: resultat.status,
       itemsSeen: resultat.itemsSeen,
       error:

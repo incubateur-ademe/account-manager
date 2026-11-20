@@ -128,3 +128,46 @@ export function avancementDeCollecte(entree: {
     suivant: libelles[rang] ?? null,
   };
 }
+
+export interface ReleveDate {
+  id: string;
+  startedAt: Date;
+  finishedAt: Date | null;
+}
+
+/**
+ * La durée de chaque relevé, en millisecondes, ou `null` pour un relevé encore ouvert.
+ *
+ * Les relevés d'une collecte portent tous sa date de début, et se lisent l'un après l'autre :
+ * un relevé commence quand le précédent de la même collecte finit, et le premier au début de
+ * la collecte. Le temps passé entre deux lectures, sur les startups ou les sondes, est donc
+ * compté au relevé qui suit.
+ *
+ * Un relevé dont le précédent n'est pas dans la liste, coupée par la pagination, est compté
+ * depuis le début de la collecte, ce qui le surestime.
+ */
+export function dureesDesReleves(releves: readonly ReleveDate[]): Map<string, number | null> {
+  const parCollecte = new Map<number, ReleveDate[]>();
+  for (const releve of releves) {
+    const cle = releve.startedAt.getTime();
+    parCollecte.set(cle, [...(parCollecte.get(cle) ?? []), releve]);
+  }
+
+  const durees = new Map<string, number | null>();
+  for (const [debut, groupe] of parCollecte) {
+    const clos = groupe
+      .filter((releve): releve is ReleveDate & { finishedAt: Date } => releve.finishedAt !== null)
+      .sort((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime());
+    let depuis = debut;
+    for (const releve of clos) {
+      durees.set(releve.id, Math.max(0, releve.finishedAt.getTime() - depuis));
+      depuis = releve.finishedAt.getTime();
+    }
+    for (const releve of groupe) {
+      if (releve.finishedAt === null) {
+        durees.set(releve.id, null);
+      }
+    }
+  }
+  return durees;
+}
