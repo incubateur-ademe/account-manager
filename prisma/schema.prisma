@@ -323,11 +323,41 @@ model Resource {
   parent   Resource?  @relation("Contenance", fields: [parentId], references: [id], onDelete: SetNull)
   contenus Resource[] @relation("Contenance")
 
-  grants     AccessGrant[]
-  references Reference[]
+  grants      AccessGrant[]
+  references  Reference[]
+  assignments ResourceAssignment[]
 
   @@unique([provider, externalId])
   @@index([parentId])
+}
+
+/// Le rattachement d'une ressource collectée à une startup. Décidé par un opérateur et
+/// non constaté : aucun des systèmes lus ne dit à quelle startup appartient une
+/// application ou une équipe. Il vit donc hors de `Resource`, que la collecte réécrit,
+/// comme `StartupAssignment` vit hors de `Person.startups`.
+///
+/// Un contenant rattaché couvre ses contenus, y compris ceux que la collecte n'a pas
+/// encore vus : rattacher un projet Scalingo suffit pour ses applications à venir.
+model ResourceAssignment {
+  id String @id @default(cuid())
+
+  resourceId String
+
+  /// Identifiant et non clé étrangère, comme StartupAssignment.startupGhid.
+  startupGhid String
+
+  createdBy String
+  createdAt DateTime @default(now())
+
+  /// Un détachement ferme, il ne supprime pas : la ligne dit jusqu'à quand la
+  /// ressource était comptée dans la startup.
+  endedAt DateTime?
+  endedBy String?
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([startupGhid, endedAt])
+  @@index([resourceId, endedAt])
 }
 
 model AccessGrant {

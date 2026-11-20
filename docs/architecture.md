@@ -501,12 +501,19 @@ des credentials du parc.
 ### 3.3 Décidé (PostgreSQL, immuable)
 
 **`AccessCase`**, **`Plan`**, **`PlanStep`**, **`CaseParticipation`**, **`Finding`**,
-**`Derogation`**, **`StartupAssignment`**, **`ScopeOverride`**, **`AuditEvent`**.
+**`Derogation`**, **`StartupAssignment`**, **`ResourceAssignment`**, **`ScopeOverride`**,
+**`AuditEvent`**.
 
 Un rattachement manuel à une startup ne vit pas dans `Person.startups`, que la collecte
 réécrit sans condition à chaque passage : c'est un objet daté, avec son auteur, et il se
 ferme au lieu de se supprimer. Une surcharge d'appartenance ne vit pas davantage sur
 `Person` : ce serait mêler du décidé à une table de constaté.
+
+Le rattachement d'une ressource à une startup suit la même règle, hors de `Resource`. Aucun
+système lu ne dit à quelle startup appartient une application ou une équipe : un opérateur
+le décide, sur des suggestions tirées du nom de la startup qu'il confirme. Un
+contenant rattaché couvre ses contenus, y compris ceux que la collecte verra plus tard. Voir
+ADR-0004.
 
 Les champs d'une étape de plan sont **dénormalisés et figés à la création**. On
 stocke la photo, pas une clé étrangère : ce qui a été approuvé doit rester lisible
@@ -702,8 +709,8 @@ qu'aucune collecte ne redevinera, là où le fichier, lui, se retrouvait dans so
 journal. Rattacher un compte à quelqu'un, l'en détacher, nommer une personne que
 l'espace-membre ne connaît pas, corriger l'identifiant qu'on lui a fabriqué, fusionner
 sa fiche avec celle qui porte le bon, la rattacher à une startup pour un temps donné,
-forcer ou retirer son appartenance à l'incubateur : aucune collecte ne redevinera ces
-gestes, mais
+forcer ou retirer son appartenance à l'incubateur, rattacher une ressource à une startup :
+aucune collecte ne redevinera ces gestes, mais
 chacun y laisse une trace nominative qui suffit à les reconstituer. C'est ce qui
 dispense de les déclarer dans le YAML : la politique dit les règles, la base porte
 les faits et les décisions, et le journal garantit qu'on peut les retrouver.
