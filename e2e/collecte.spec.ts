@@ -13,26 +13,25 @@ import { ouvrirUneSession, semer } from "./session";
  * lui, ouvre des ecrans deja peuples par un semis, jamais par une collecte.
  *
  * La lecture du referentiel est jouee par `e2e/faux-espace-membre.ts`, seul systeme amont que
- * ce depot sait pointer ailleurs. Les trois connecteurs restent sans credential, donc au tier
+ * ce depot sait pointer ailleurs. Les connecteurs restent sans credential, donc au tier
  * `none`, et la collecte les saute en le disant. Ce scenario porte donc le passage du
  * perimetre, celui des startups et celui des constats, et rien du transport des connecteurs,
  * qui appartient a leurs tests de contrat.
  */
 
 /**
- * Une collecte part en arriere-plan, et la page ne se rafraichit pas d'elle-meme.
+ * Une collecte part en arriere-plan, et l'ecran la suit de lui-meme : l'attente ne recharge
+ * jamais la page. C'est ce qui prouve que l'ecran s'hydrate et se relit seul, ce qu'aucun
+ * etage plus bas ne sait voir.
  *
- * L'attente vise l'etat terminal du passage sur le referentiel, et pas la seule presence
- * de sa ligne : celle-ci s'affiche des le debut du passage, si bien que tout ce qui suit
- * courrait contre une collecte encore en train d'ecrire. Le badge se lit en entier,
- * « incomplete » contenant « complete ».
+ * L'attente vise la fin de la collecte, rapprochement et constats compris, et pas le seul
+ * passage sur le referentiel : tout ce qui suit courrait sinon contre une collecte encore en
+ * train d'ecrire ses constats.
  */
 async function attendreLaFin(vue: Page): Promise<void> {
-  const ligne = vue.getByRole("row").filter({ hasText: "espace-membre" });
-  await expect(async () => {
-    await vue.reload();
-    await expect(ligne.getByText("complète", { exact: true })).toBeVisible();
-  }).toPass({ timeout: 60_000 });
+  await expect(vue.getByRole("heading", { name: /^Collecte terminée le / })).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 test("une collecte lancee depuis l'ecran peuple le perimetre et leve ses constats", async ({

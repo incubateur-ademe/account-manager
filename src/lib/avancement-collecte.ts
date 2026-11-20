@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+import { CONNECTEURS } from "@/connectors";
+import {
+  type Avancement,
+  avancementDeCollecte,
+  type EtapePrevue,
+} from "@/core/avancement-collecte";
+import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
+import { prisma } from "@/lib/db";
+import { PEREMPTION_MINUTES } from "@/lib/sync/executer";
+
+const debutSchema = z.object({ debut: z.iso.datetime() });
+const finSchema = z.object({ echec: z.boolean() });
+
+/** Dans l'ordre où `executerSync` les lit : le référentiel des personnes d'abord. */
+function etapesPrevues(): EtapePrevue[] {
+  return [
+    {
+      cle: FOURNISSEUR_PERIMETRE,
+      nom: "Référentiel des personnes",
+      titre: "Lecture du référentiel des personnes",
+    },
+    ...CONNECTEURS.map(({ contract }) => ({
+      cle: contract.key,
+      nom: contract.label,
+      titre: `Lecture de ${contract.label}`,
+    })),
+  ];
+}
+
+/**
+ * Les traces de la dernière collecte : son lancement, son début et sa fin dans le journal,
+ * et ses relevés, qui portent tous pour date de début celle que le début annonce.
+ */
+export async function lireAvancementDeCollecte(maintenant: Date): Promise<Avancement> {
+  const [lancement, debut] = await Promise.all([
+    prisma.auditEvent.findFirst({
+      where: { action: "sync.lancement" },
+      orderBy: { at: "desc" },
+      select: { targetId: true, at: true },
+    }),
+    prisma.auditEvent.findFirst({
+      where: { action: "sync.debut" },
+      orderBy: { at: "desc" },
+      select: { correlationId: true, at: true, after: true },
+    }),
+  ]);
+
+  // Un lancement que le début n'a pas encore suivi : sa clé de corrélation n'est pas celle
+  // du dernier début, et il est plus récent que lui.
+  const lancementEnAttente =
+    lancement !== null &&
+    lancement.targetId !== debut?.correlationId &&
+    (debut === null || lancement.at > debut.at)
+      ? lancement.at
+      : null;
+
+  const lu = debut === null ? null : debutSchema.safeParse(debut.after);
+  const dateDeDebut = lu?.success ? new Date(lu.data.debut) : null;
+
+  const [releves, fin] =
+    debut?.correlationId && dateDeDebut
+      ? await Promise.all([
+          prisma.syncRun.findMany({
+            where: { capability: "list", startedAt: dateDeDebut },
+            select: { provider: true, finishedAt: true, status: true },
+          }),
+          prisma.auditEvent.findFirst({
+            where: { action: "sync.fin", correlationId: debut.correlationId },
+            select: { at: true, after: true },
+          }),
+        ])
+      : [[], null];
+
+  const finLue = fin === null ? null : finSchema.safeParse(fin.after);
+
+  return avancementDeCollecte({
+    etapes: etapesPrevues(),
+    lancementEnAttente,
+    debut: dateDeDebut,
+    releves: releves.map(({ provider, finishedAt, status }) => ({
+      provider,
+      termine: finishedAt !== null,
+      statut: status,
+    })),
+    fin: fin !== null && finLue?.success ? { le: fin.at, echec: finLue.data.echec } : null,
+    maintenant,
+    peremptionMinutes: PEREMPTION_MINUTES,
+  });
+}

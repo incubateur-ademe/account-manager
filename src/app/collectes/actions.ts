@@ -78,7 +78,7 @@ export async function lancerCollecte(): Promise<EtatLancement> {
     },
   });
 
-  return { message: "Collecte lancée. Rafraîchissez dans une minute." };
+  return { message: "Collecte lancée." };
 }
 
 export type EtatAutorisation = { erreur: string } | null;

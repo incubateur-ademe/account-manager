@@ -9,12 +9,8 @@ function toJson(value: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 }
 
-/**
- * Volontairement sans await : une panne d'écriture du journal ne doit jamais
- * faire échouer l'action métier qu'il est censé documenter.
- */
-export function audit(input: AuditInput): void {
-  void prisma.auditEvent
+function ecrire(input: AuditInput): Promise<void> {
+  return prisma.auditEvent
     .create({
       data: {
         actorKind: input.actorKind,
@@ -28,6 +24,7 @@ export function audit(input: AuditInput): void {
         result: input.result,
       },
     })
+    .then(() => undefined)
     .catch((error: unknown) => {
       console.error("[audit] écriture du journal impossible", {
         action: input.action,
@@ -35,4 +32,21 @@ export function audit(input: AuditInput): void {
         error,
       });
     });
+}
+
+/**
+ * Volontairement sans await : une panne d'écriture du journal ne doit jamais
+ * faire échouer l'action métier qu'il est censé documenter.
+ */
+export function audit(input: AuditInput): void {
+  void ecrire(input);
+}
+
+/**
+ * La même écriture, attendue, pour une trace posée juste avant que le processus ne ferme
+ * sa connexion : la fin d'une collecte, que la ligne de commande suit d'une déconnexion
+ * qui l'emporterait. Une panne reste avalée, pour la même raison qu'au-dessus.
+ */
+export function auditAttendu(input: AuditInput): Promise<void> {
+  return ecrire(input);
 }

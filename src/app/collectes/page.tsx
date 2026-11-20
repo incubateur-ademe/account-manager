@@ -1,19 +1,22 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
+import { Stepper } from "@codegouvfr/react-dsfr/Stepper";
 import { Table } from "@codegouvfr/react-dsfr/Table";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CONNECTEURS } from "@/connectors";
+import { type Avancement, dureesDesReleves } from "@/core/avancement-collecte";
 import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
+import { lireAvancementDeCollecte } from "@/lib/avancement-collecte";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
-import { collecteEnCours } from "@/lib/sync/executer";
 import { aUnePage } from "@/ui/connecteurs/registre";
 import { BoutonCollecte } from "./BoutonCollecte";
 import { blocagesDuMoment, PASSAGES_AFFICHES } from "./blocages";
 import { GardeFouBloque } from "./GardeFouBloque";
+import { SuiviDeCollecte } from "./SuiviDeCollecte";
 
 export const metadata: Metadata = { title: "Collectes" };
 
@@ -30,12 +33,69 @@ const dateFr = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-function duree(debut: Date, fin: Date | null): string {
-  if (!fin) {
+function duree(millisecondes: number | null | undefined): string {
+  if (millisecondes === null || millisecondes === undefined) {
     return "en cours";
   }
-  const secondes = Math.round((fin.getTime() - debut.getTime()) / 1000);
+  const secondes = Math.round(millisecondes / 1000);
   return secondes < 60 ? `${secondes} s` : `${Math.floor(secondes / 60)} min ${secondes % 60} s`;
+}
+
+function enumerer(noms: readonly string[], singulier: string, pluriel: string): string {
+  return `${noms.length} ${noms.length > 1 ? pluriel : singulier} : ${noms.join(", ")}`;
+}
+
+function bilan(avancement: Extract<Avancement, { etat: "terminee" }>): string {
+  const { lus, partiels, enEchec, nonLus } = avancement;
+  const parties = [
+    `${lus} système${lus > 1 ? "s" : ""} lu${lus > 1 ? "s" : ""}`,
+    ...(partiels.length > 0 ? [`dont ${enumerer(partiels, "incomplet", "incomplets")}`] : []),
+    ...(enEchec.length > 0 ? [enumerer(enEchec, "en échec", "en échec")] : []),
+    ...(nonLus.length > 0 ? [enumerer(nonLus, "non lu", "non lus")] : []),
+  ];
+  return `${parties.join(", ")}.`;
+}
+
+function SuiviAffiche({ avancement }: { avancement: Avancement }) {
+  switch (avancement.etat) {
+    case "aucune":
+      return null;
+    case "en-cours":
+      return (
+        <div className={fr.cx("fr-mb-3w")}>
+          <Stepper
+            currentStep={avancement.rang}
+            stepCount={avancement.total}
+            title={avancement.titre}
+            {...(avancement.suivant ? { nextTitle: avancement.suivant } : {})}
+          />
+          <p className={fr.cx("fr-text--sm")}>Démarrée le {dateFr.format(avancement.depuis)}.</p>
+        </div>
+      );
+    case "terminee": {
+      const reserve =
+        avancement.echec || avancement.partiels.length > 0 || avancement.enEchec.length > 0;
+      return (
+        <Alert
+          as="h2"
+          severity={reserve ? "warning" : "success"}
+          className={fr.cx("fr-mb-3w")}
+          title={`Collecte terminée le ${dateFr.format(avancement.le)}`}
+          description={bilan(avancement)}
+        />
+      );
+    }
+    case "interrompue":
+      return (
+        <Alert
+          as="h2"
+          severity="warning"
+          className={fr.cx("fr-mb-3w")}
+          title={`La collecte démarrée le ${dateFr.format(avancement.depuis)} ne s'est pas terminée`}
+          description="Lancez-en une nouvelle."
+        />
+      );
+  }
 }
 
 function messages(error: unknown): string[] {
@@ -50,7 +110,7 @@ export default async function CollectesPage() {
   await requireOperateur();
 
   const maintenant = new Date();
-  const [runs, blocages, enCours] = await Promise.all([
+  const [runs, blocages, avancement] = await Promise.all([
     prisma.syncRun.findMany({
       orderBy: { startedAt: "desc" },
       take: PASSAGES_AFFICHES,
@@ -71,8 +131,10 @@ export default async function CollectesPage() {
     // qu'on affiche ici. Un garde-fou qui refuse toujours la même chose ne se lit pas
     // dans une ligne de journal parmi soixante, il se dit en tête d'écran.
     blocagesDuMoment(),
-    collecteEnCours(maintenant),
+    lireAvancementDeCollecte(maintenant),
   ]);
+  const enCours = avancement.etat === "en-cours";
+  const durees = dureesDesReleves(runs);
 
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
@@ -88,18 +150,11 @@ export default async function CollectesPage() {
         <GardeFouBloque key={`${blocage.provider}:${blocage.famille}`} blocage={blocage} />
       ))}
 
-      {enCours ? (
-        <Alert
-          as="h2"
-          severity="info"
-          className={fr.cx("fr-mb-3w")}
-          title="Une collecte est en cours"
-          description={`Démarrée à ${dateFr.format(enCours.depuis)} sur ${enCours.provider}. Rafraîchissez cette page pour voir où elle en est.`}
-        />
-      ) : null}
+      <SuiviAffiche avancement={avancement} />
+      <SuiviDeCollecte actif={enCours} />
 
       <div className={fr.cx("fr-mb-4w")}>
-        <BoutonCollecte enCours={enCours !== null} />
+        <BoutonCollecte enCours={enCours} />
       </div>
 
       {runs.length === 0 ? (
@@ -120,7 +175,7 @@ export default async function CollectesPage() {
               <strong key="s">{run.provider}</strong>
             ),
             dateFr.format(run.startedAt),
-            duree(run.startedAt, run.finishedAt),
+            duree(durees.get(run.id)),
             <Badge key="e" severity={LIBELLE_ETAT_COLLECTE[run.status].severite} small noIcon>
               {LIBELLE_ETAT_COLLECTE[run.status].libelle}
             </Badge>,
