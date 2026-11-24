@@ -1,5 +1,5 @@
 import type { Nommage } from "@/core/acces";
-import type { MethodeRapprochement } from "@/core/rapprochement";
+import { autoriseUneRevocation, type MethodeRapprochement } from "@/core/rapprochement";
 import { type RattachementManuel, startupsEffectives } from "@/core/rattachement-startup";
 
 export interface RessourceLue {
@@ -204,6 +204,129 @@ export function assemblerLesServices(entree: {
         ),
     }))
     .sort((a, b) => comparer(a.systeme, b.systeme));
+}
+
+export interface AccesDUnMembre {
+  /** Ce qu'il tient sur les ressources de la startup, un système par ligne. */
+  ici: readonly {
+    systeme: string;
+    roles: readonly string[];
+    /** Les méthodes sans preuve par lesquelles ses comptes d'ici lui sont rattachés. */
+    incertains: readonly MethodeRapprochement[];
+  }[];
+  /** Les autres systèmes où il garde un compte vivant, sans rien y tenir pour la startup. */
+  ailleurs: readonly string[];
+}
+
+/**
+ * Ce que chaque personne tient pour la startup, et les systèmes où elle garde un compte
+ * sans rien y tenir pour elle.
+ *
+ * `comptesVivants` porte, par identifiant, le nom de chaque système où la personne a un
+ * compte vivant, sous le même nommage que `services`. Un système présent des deux côtés
+ * ne se lit qu'ici : la ligne dit ce qu'elle tient pour la startup, pas qu'elle ne tient
+ * rien d'autre sur ce système.
+ */
+export function accesDesMembres(
+  services: readonly ServicesDUnSysteme[],
+  comptesVivants: ReadonlyMap<string, readonly string[]>,
+): Map<string, AccesDUnMembre> {
+  type Ligne = { systeme: string; roles: Set<string>; incertains: Set<MethodeRapprochement> };
+  const ici = new Map<string, Map<string, Ligne>>();
+
+  for (const service of services) {
+    for (const ligne of service.acces) {
+      if (ligne.titulaire.type !== "personne") {
+        continue;
+      }
+      const parSysteme = ici.get(ligne.titulaire.username) ?? new Map<string, Ligne>();
+      const cumul = parSysteme.get(service.systeme) ?? {
+        systeme: service.systeme,
+        roles: new Set<string>(),
+        incertains: new Set<MethodeRapprochement>(),
+      };
+      cumul.roles.add(ligne.role);
+      if (!autoriseUneRevocation(ligne.rattachement)) {
+        cumul.incertains.add(ligne.rattachement);
+      }
+      parSysteme.set(service.systeme, cumul);
+      ici.set(ligne.titulaire.username, parSysteme);
+    }
+  }
+
+  const resultat = new Map<string, AccesDUnMembre>();
+  for (const username of new Set([...ici.keys(), ...comptesVivants.keys()])) {
+    const tenus = ici.get(username) ?? new Map<string, Ligne>();
+    resultat.set(username, {
+      ici: [...tenus.values()]
+        .map(({ systeme, roles, incertains }) => ({
+          systeme,
+          roles: [...roles].sort(comparer),
+          incertains: [...incertains].sort(comparer),
+        }))
+        .sort((a, b) => comparer(a.systeme, b.systeme)),
+      ailleurs: [...new Set(comptesVivants.get(username) ?? [])]
+        .filter((systeme) => !tenus.has(systeme))
+        .sort(comparer),
+    });
+  }
+  return resultat;
+}
+
+const horsDeLEquipe = ({ titulaire }: LigneDAccesDeStartup): boolean =>
+  titulaire.type === "isole" || (titulaire.type === "personne" && titulaire.horsEquipe);
+
+export interface AccesAVerifier extends LigneDAccesDeStartup {
+  systeme: string;
+}
+
+/**
+ * Les accès d'une startup en deux lots : ceux que tient quelqu'un qui n'est pas de son
+ * équipe, personne rattachée ailleurs ou compte que personne ne porte, puis les autres,
+ * système par système.
+ *
+ * Une ligne ne figure que dans un lot. Un système dont tous les accès sont à vérifier
+ * reste dans le second, vide : il porte encore ses ressources rattachées et la date de
+ * sa collecte, et le retirer le ferait passer pour un système que la startup n'a pas.
+ */
+export function repartirLesAcces(services: readonly ServicesDUnSysteme[]): {
+  aVerifier: AccesAVerifier[];
+  parSysteme: ServicesDUnSysteme[];
+} {
+  return {
+    aVerifier: services.flatMap((service) =>
+      service.acces.filter(horsDeLEquipe).map((ligne) => ({ ...ligne, systeme: service.systeme })),
+    ),
+    parSysteme: services.map((service) => ({
+      ...service,
+      acces: service.acces.filter((ligne) => !horsDeLEquipe(ligne)),
+    })),
+  };
+}
+
+/**
+ * Qui tient un accès aux ressources de la startup sans être de son équipe : les
+ * personnes rattachées ailleurs, et les comptes que personne ne porte.
+ */
+export function signauxDesServices(services: readonly ServicesDUnSysteme[]): {
+  horsEquipe: number;
+  isoles: number;
+} {
+  const horsEquipe = new Set<string>();
+  const isoles = new Set<string>();
+
+  for (const service of services) {
+    for (const { titulaire, compte } of service.acces) {
+      if (titulaire.type === "personne" && titulaire.horsEquipe) {
+        horsEquipe.add(titulaire.username);
+      }
+      if (titulaire.type === "isole") {
+        isoles.add(`${service.provider}|${compte}`);
+      }
+    }
+  }
+
+  return { horsEquipe: horsEquipe.size, isoles: isoles.size };
 }
 
 const LONGUEUR_MINIMALE = 4;

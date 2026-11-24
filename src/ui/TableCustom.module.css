@@ -2,8 +2,11 @@
   overflow: auto;
 }
 
+/* Le même retrait horizontal que l'en-tête, sans quoi une colonne et son titre ne
+   tombent pas l'un sous l'autre. En hauteur, de quoi séparer deux lignes sans retrouver
+   les 80 pixels du tableau ordinaire. */
 .tableCompact tbody tr td {
-  padding: 0.1rem 0.25rem;
+  padding: 0.5rem;
 }
 
 .table table {

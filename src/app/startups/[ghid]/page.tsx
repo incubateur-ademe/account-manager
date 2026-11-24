@@ -1,21 +1,24 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
-import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Breadcrumb } from "@codegouvfr/react-dsfr/Breadcrumb";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
 import { resumeParSysteme } from "@/core/acces";
 import { estPhaseTerminale } from "@/core/appartenance";
 import { fraicheurDe } from "@/core/collecte";
 import { ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
-import { LIBELLE_PHASE } from "@/core/libelle-startup";
 import { type RattachementManuel, startupsEffectives } from "@/core/rattachement-startup";
-import { assemblerLesServices } from "@/core/services-startup";
-import { assemblerMembres, type MembreATraiter, repartirLeLot } from "@/core/startups";
+import { accesDesMembres, assemblerLesServices, signauxDesServices } from "@/core/services-startup";
+import {
+  assemblerMembres,
+  type MembreATraiter,
+  phaseNonRelue,
+  repartirLeLot,
+  repartirLesMembres,
+} from "@/core/startups";
 import { lireLesAcces, NOMMAGE } from "@/lib/acces";
 import { phasesDesStartups } from "@/lib/appartenance";
 import { prisma } from "@/lib/db";
@@ -23,11 +26,13 @@ import { policy } from "@/lib/policy";
 import { lireLesServicesDeLaStartup } from "@/lib/services-startup";
 import { requireOperateur } from "@/lib/session";
 import { dernierPassageAbouti } from "@/lib/sync/perimetre";
-import { Absent } from "@/ui/Absent";
 import { dateFr } from "@/ui/dates";
 
+import { CeQuIlYAAFaire } from "./CeQuIlYAAFaire";
+import { EnTeteDeStartup, SELECTION_EN_TETE } from "./EnTete";
+import { motifsDeLaStartup } from "./motifs";
 import type { PersonneProposable } from "./RattacherPersonne";
-import { type LigneMembre, SectionMembres } from "./SectionMembres";
+import { gardeUnAcces, type LigneMembre, SectionMembres } from "./SectionMembres";
 import { TraitementDuLot } from "./TraitementDuLot";
 
 export const dynamic = "force-dynamic";
@@ -54,15 +59,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: startup ? startup.name : "Startup introuvable" };
 }
 
-function Champ({ libelle, children }: { libelle: string; children: ReactNode }) {
-  return (
-    <div className={fr.cx("fr-col-12", "fr-col-md-3")}>
-      <dt className={fr.cx("fr-text--sm", "fr-mb-0")}>{libelle}</dt>
-      <dd className={fr.cx("fr-text--bold", "fr-ml-0")}>{children}</dd>
-    </div>
-  );
-}
-
 export default async function FicheStartupPage({ params }: Props) {
   await requireOperateur();
 
@@ -73,15 +69,7 @@ export default async function FicheStartupPage({ params }: Props) {
   const [startup, dernierePasse, personnes, proposables, phases, servicesLus] = await Promise.all([
     prisma.startup.findUnique({
       where: { ghid },
-      select: {
-        ghid: true,
-        name: true,
-        currentPhase: true,
-        phaseStart: true,
-        firstSeenAt: true,
-        lastSeenAt: true,
-        vanishedAt: true,
-      },
+      select: { ...SELECTION_EN_TETE, lastSeenAt: true },
     }),
     dernierPassageAbouti(),
     // Ni `until` ni la date du jour ne bornent cette lecture : les rattachements
@@ -138,18 +126,19 @@ export default async function FicheStartupPage({ params }: Props) {
     aujourdHui: today,
     nommage: NOMMAGE,
   });
-  const rattachees = services.reduce((total, service) => total + service.rattachees.length, 0);
-  const accesAuxServices = services
-    .flatMap((service) => service.acces)
-    .reduce((total, ligne) => total + ligne.ressources.length, 0);
 
   const accesLus = await lireLesAcces(personnes.map((personne) => personne.id));
-  const accesParPersonne = new Map(
+  const resumes = new Map(
     personnes.map((personne) => [
       personne.username,
       resumeParSysteme(accesLus.get(personne.id) ?? [], NOMMAGE),
     ]),
   );
+  const accesParMembre = accesDesMembres(
+    services,
+    new Map([...resumes].map(([username, resume]) => [username, resume.map((r) => r.systeme)])),
+  );
+
   // Le noyau rend le rattachement qu'on lui a passé et non une copie : son identité
   // d'objet relie la ligne à son identifiant sans redire ici la règle qui, de deux
   // rattachements ouverts sur le même couple, désigne celui qui s'affiche.
@@ -164,9 +153,10 @@ export default async function FicheStartupPage({ params }: Props) {
   const { membres, echus } = assemblerMembres(ghid, rattachables, today, thresholds);
   const lignes: LigneMembre[] = membres.map((membre) => ({
     ...membre,
-    acces: accesParPersonne.get(membre.username) ?? [],
+    acces: accesParMembre.get(membre.username) ?? { ici: [], ailleurs: [] },
     idManuel: membre.manuel === null ? null : (identifiants.get(membre.manuel) ?? null),
   }));
+  const groupes = repartirLesMembres(lignes, gardeUnAcces);
 
   const personnesProposables: PersonneProposable[] = proposables.map((personne) => ({
     username: personne.username,
@@ -184,6 +174,7 @@ export default async function FicheStartupPage({ params }: Props) {
           select: {
             id: true,
             kind: true,
+            severity: true,
             dedupKey: true,
             person: { select: { username: true } },
           },
@@ -218,16 +209,33 @@ export default async function FicheStartupPage({ params }: Props) {
   for (const constat of constats) {
     parType.set(constat.kind, (parType.get(constat.kind) ?? 0) + 1);
   }
-  const typesDeConstat = [...parType]
-    .map(([kind, nombre]) => ({ titre: TITRE_CONSTAT.get(kind) ?? kind, nombre }))
-    .sort((a, b) => b.nombre - a.nombre || a.titre.localeCompare(b.titre, "fr"));
-  const personnesConstatees = new Set(
-    constats.flatMap((constat) => (constat.person ? [constat.person.username] : [])),
-  ).size;
 
-  const phase = startup.currentPhase;
-  const libellePhase = phase === null ? null : (LIBELLE_PHASE[phase] ?? phase);
-  const terminale = estPhaseTerminale(phase, new Set(reglesStartups.terminalPhases));
+  const motifs = motifsDeLaStartup({
+    ghid: startup.ghid,
+    ...signauxDesServices(services),
+    anciensAvecAcces: groupes.anciensAvecAcces.length,
+    constats: {
+      personnes: new Set(
+        constats.flatMap((constat) => (constat.person ? [constat.person.username] : [])),
+      ).size,
+      types: [...parType]
+        .map(([kind, nombre]) => ({ titre: TITRE_CONSTAT.get(kind) ?? kind, nombre }))
+        .sort((a, b) => b.nombre - a.nombre || a.titre.localeCompare(b.titre, "fr")),
+      gravites: constats.map((constat) => constat.severity),
+    },
+    incertains: membres.reduce(
+      (total, membre) =>
+        total +
+        (resumes.get(membre.username) ?? []).reduce(
+          (somme, systeme) =>
+            somme + systeme.incertains.reduce((n, incertain) => n + incertain.nombre, 0),
+          0,
+        ),
+      0,
+    ),
+  });
+
+  const terminale = estPhaseTerminale(startup.currentPhase, new Set(reglesStartups.terminalPhases));
   const fraicheur = fraicheurDe(dernierePasse, today, thresholds.collectStaleHours);
 
   return (
@@ -238,27 +246,12 @@ export default async function FicheStartupPage({ params }: Props) {
         segments={[{ label: "Startups", linkProps: { href: "/startups" } }]}
       />
 
-      <h1 className={fr.cx("fr-mb-1v")}>{startup.name}</h1>
-      <p className={fr.cx("fr-text--sm", "fr-mb-1w")}>{startup.ghid}</p>
-      {libellePhase === null ? (
-        <Badge severity="info" noIcon>
-          Phase inconnue
-        </Badge>
-      ) : (
-        <Badge severity={terminale ? "error" : "success"} noIcon>
-          {libellePhase}
-        </Badge>
-      )}
-      {startup.vanishedAt ? (
-        <Badge className={fr.cx("fr-ml-1w")} severity="warning" noIcon>
-          Sortie de l'incubateur
-        </Badge>
-      ) : null}
+      <EnTeteDeStartup startup={startup} onglet="membres" />
 
       {fraicheur.perimee ? (
         <Alert
           as="h2"
-          className={fr.cx("fr-mt-3w")}
+          className={fr.cx("fr-mb-3w")}
           severity="warning"
           title="Ce que montre cet écran n'est plus à jour"
           description={
@@ -271,74 +264,48 @@ export default async function FicheStartupPage({ params }: Props) {
 
       {/* La collecte des startups est enveloppée dans un try/catch qui ne dégrade pas
           le run du périmètre : elle peut échouer toutes les nuits pendant que
-          l'indicateur de fraîcheur reste au vert. Cette date est le seul endroit d'où
+          l'indicateur de fraîcheur reste au vert. Cette alerte est le seul endroit d'où
           le trou se voit. */}
-      <p className={fr.cx("fr-text--sm", "fr-mt-3w")}>
-        Sa phase a été constatée le {dateFr.format(startup.lastSeenAt)}, la dernière fois que la
-        liste de l'incubateur a rendu cette startup. Si cette date n'avance plus alors que le reste
-        de l'écran paraît frais, comparez-la à celle des autres startups.
-      </p>
-
-      {startup.vanishedAt ? (
+      {dernierePasse !== null && phaseNonRelue(startup, dernierePasse) ? (
         <Alert
           as="h2"
-          className={fr.cx("fr-mt-2w")}
+          className={fr.cx("fr-mb-3w")}
           severity="warning"
-          title="Cette startup n'est plus rendue par l'incubateur"
-          description={`La phase affichée est la dernière connue, pas un fait d'aujourd'hui. Une co-incubation retirée, un identifiant renommé et un abandon donnent ici le même symptôme.${lignes.length > 0 ? " Les personnes ci-dessous gardent leurs accès." : ""}`}
+          title="La dernière collecte n'a pas relu cette startup"
+          description={
+            <>
+              Sa phase a été constatée le {dateFr.format(startup.lastSeenAt)}. Le passage du{" "}
+              {dateFr.format(dernierePasse)} ne l'a ni revue ni déclarée sortie.{" "}
+              <Link className={fr.cx("fr-link")} href="/collectes">
+                Voir les collectes
+              </Link>
+            </>
+          }
         />
       ) : null}
 
-      <section className={fr.cx("fr-mt-4w")}>
-        <h2 className={fr.cx("fr-h5")}>Situation</h2>
-        <dl className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
-          <Champ libelle="Phase">{libellePhase ?? <Absent mention="inconnue" />}</Champ>
-          <Champ libelle="Depuis">
-            {startup.phaseStart ? dateFr.format(startup.phaseStart) : <Absent mention="inconnue" />}
-          </Champ>
-          <Champ libelle="Première observation">{dateFr.format(startup.firstSeenAt)}</Champ>
-          <Champ libelle="Dernière observation">{dateFr.format(startup.lastSeenAt)}</Champ>
-          {/* Deux dates et non une : la disparition se constate au passage qui ne revoit
-              plus la startup, et une collecte partielle interdit de la dater, si bien que
-              le constat peut tomber des mois après le fait. Les confondre ferait croire
-              que les accès ne survivent que depuis le jour du constat. */}
-          {startup.vanishedAt ? (
-            <Champ libelle="Disparition constatée le">{dateFr.format(startup.vanishedAt)}</Champ>
-          ) : null}
-        </dl>
+      {/* Deux dates et non une : la disparition se constate au passage qui ne revoit
+          plus la startup, et une collecte partielle interdit de la dater, si bien que
+          le constat peut tomber des mois après le fait. Les confondre ferait croire
+          que les accès ne survivent que depuis le jour du constat. */}
+      {startup.vanishedAt ? (
+        <Alert
+          as="h2"
+          className={fr.cx("fr-mb-3w")}
+          severity="warning"
+          title="Cette startup n'est plus rendue par l'incubateur"
+          description={`Dernière observation le ${dateFr.format(startup.lastSeenAt)}, disparition constatée le ${dateFr.format(startup.vanishedAt)}. La phase affichée est la dernière connue, pas un fait d'aujourd'hui. Une co-incubation retirée, un identifiant renommé et un abandon donnent ici le même symptôme.${lignes.length > 0 ? " Les personnes ci-dessous gardent leurs accès." : ""}`}
+        />
+      ) : null}
 
-        <p className={fr.cx("fr-mb-0")}>
-          <Link
-            className={fr.cx("fr-link")}
-            href={`/startups/${encodeURIComponent(startup.ghid)}/services`}
-          >
-            Ses services et leurs accès
-          </Link>
-        </p>
-        <p className={fr.cx("fr-text--sm")}>
-          {rattachees} ressource{rattachees > 1 ? "s" : ""} rattachée{rattachees > 1 ? "s" : ""},{" "}
-          {accesAuxServices} accès constaté{accesAuxServices > 1 ? "s" : ""}.
-        </p>
-
-        <p className={fr.cx("fr-mb-0")}>
-          <Link
-            className={fr.cx("fr-link")}
-            href={`/modeles/startup/${encodeURIComponent(startup.ghid)}`}
-          >
-            Le modèle de plan de cette startup
-          </Link>
-        </p>
-        <p className={fr.cx("fr-text--sm")}>
-          Ce qu'elle demande en propre à l'arrivée et au départ de ses membres, en plus de ce que
-          l'incubateur demande à tout le monde.
-        </p>
-      </section>
+      <CeQuIlYAAFaire motifs={motifs} />
 
       <SectionMembres
         ghid={startup.ghid}
         nomStartup={startup.name}
-        membres={lignes}
+        groupes={groupes}
         echus={echus}
+        sansRessource={services.length === 0}
         collecteJamaisFaite={dernierePasse === null}
         sortieLe={startup.vanishedAt}
         personnesProposables={personnesProposables}
@@ -350,46 +317,6 @@ export default async function FicheStartupPage({ params }: Props) {
       {(terminale || startup.vanishedAt !== null) && candidats.length > 0 ? (
         <TraitementDuLot ghid={startup.ghid} nomStartup={startup.name} candidats={candidats} />
       ) : null}
-
-      {/* Rien à dire quand il n'y a rien à faire : un titre suivi d'une phrase qui
-          annonce le vide s'afficherait sur toutes les startups saines. Le cas sans
-          membre, lui, se dit, parce qu'aucune requête n'a été émise et qu'un silence
-          passerait alors pour un résultat. */}
-      {constats.length === 0 && lignes.length > 0 ? null : (
-        <section className={fr.cx("fr-mt-4w")}>
-          <h2 className={fr.cx("fr-h5")}>Constats ouverts sur ses membres</h2>
-
-          {lignes.length === 0 ? (
-            <p>
-              Aucun membre à interroger. La question n'a pas été posée, donc aucun constat n'a pu
-              naître.{" "}
-              <Link className={fr.cx("fr-link")} href="/constats">
-                Voir la file des constats
-              </Link>
-            </p>
-          ) : (
-            <>
-              <p>
-                {constats.length} constat{constats.length > 1 ? "s" : ""} ouvert
-                {constats.length > 1 ? "s" : ""} sur {personnesConstatees} de ses membres.
-              </p>
-              <ul>
-                {typesDeConstat.map((type) => (
-                  <li key={type.titre}>
-                    {type.titre} ({type.nombre})
-                  </li>
-                ))}
-              </ul>
-              {/* Cet écran ne fait que lire : le geste, lui, vit dans la file. */}
-              <p>
-                <Link className={fr.cx("fr-link")} href="/constats">
-                  Les traiter dans la file des constats
-                </Link>
-              </p>
-            </>
-          )}
-        </section>
-      )}
     </main>
   );
 }

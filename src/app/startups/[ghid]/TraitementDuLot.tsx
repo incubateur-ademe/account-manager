@@ -219,7 +219,7 @@ export function TraitementDuLot({
               },
               {
                 children: (
-                  <Badge severity={SEVERITE_STATUT[candidat.statut]} noIcon>
+                  <Badge as="span" severity={SEVERITE_STATUT[candidat.statut]} small noIcon>
                     {LIBELLE_STATUT[candidat.statut]}
                   </Badge>
                 ),

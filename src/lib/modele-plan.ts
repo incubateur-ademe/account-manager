@@ -8,7 +8,7 @@ import {
   modeleDuPlan,
 } from "@/core/modele-plan";
 import { startupsEffectives } from "@/core/rattachement-startup";
-import type { PlanKind, RiskLevel, StepActor } from "@/generated/prisma/enums";
+import type { PlanKind, RiskLevel, StepActor, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 
 /**
@@ -91,6 +91,36 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
       }),
     ),
   };
+}
+
+/**
+ * Ce que les modèles demandent à qui rejoint ou quitte cette startup, hors de toute
+ * personne : le modèle de l'incubateur et le sien, pour chaque moment.
+ *
+ * Le même passage par le cœur que pour un dossier, sur une seule startup. L'écran de son
+ * modèle s'en sert pour dire ce qui, de ce qu'elle déclare, n'entrerait dans aucun plan,
+ * sans redire la règle qui en décide.
+ */
+export async function etapesDeclareesPourLaStartup(
+  ghid: string,
+): Promise<Record<TemplateKind, EtapesDeModeles>> {
+  const lignes = await prisma.planTemplate.findMany({
+    where: { ownerKey: { in: [CLE_INCUBATEUR, ghid] } },
+    select: {
+      ownerKey: true,
+      kind: true,
+      startupsMayExtend: true,
+      steps: { select: SELECTION_ETAPE },
+    },
+  });
+
+  const pour = (moment: TemplateKind): EtapesDeModeles =>
+    etapesDepuisModeles({
+      modeles: lignes.filter((ligne) => ligne.kind === moment).map(modeleDeLaLigne),
+      moment,
+    });
+
+  return { ONBOARDING: pour("ONBOARDING"), OFFBOARDING: pour("OFFBOARDING") };
 }
 
 const AUCUNE_ETAPE: EtapesDeModeles = { origines: [], ecartees: [] };

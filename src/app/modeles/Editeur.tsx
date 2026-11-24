@@ -24,6 +24,7 @@ import {
   modifierEtapeDuModele,
   retirerEtapeDuModele,
 } from "./actions";
+import { EtapeDeclaree } from "./EtapeDeclaree";
 import type { EtapeAffichee } from "./lecture";
 import { MODELE } from "./redaction";
 
@@ -505,30 +506,7 @@ export function Editeur({
         <ol className={fr.cx("fr-mb-4w")}>
           {etapes.map((etape) => (
             <li key={etape.id} className={fr.cx("fr-mb-2w")}>
-              <strong>{etape.titre}</strong>{" "}
-              {etape.risque === "HIGH" ? (
-                <Badge severity="error" small noIcon>
-                  risque élevé
-                </Badge>
-              ) : null}{" "}
-              {etape.saisie ? (
-                <Badge severity="info" small noIcon>
-                  {etape.saisie.obligatoire ? "valeur exigée" : "valeur demandée"}
-                </Badge>
-              ) : null}{" "}
-              {etape.acteur === "OPERATOR" ? null : (
-                <Badge severity="info" small noIcon>
-                  à {LIBELLE_ACTEUR[etape.acteur]}
-                </Badge>
-              )}{" "}
-              {etape.controleur ? (
-                <Badge severity="new" small noIcon>
-                  relue par {LIBELLE_ACTEUR[etape.controleur]}
-                </Badge>
-              ) : null}
-              <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
-                <em>C'est fait quand : {etape.critere}</em>
-              </p>
+              <EtapeDeclaree etape={etape} />
               {etape.saisieIllisible ? (
                 <Alert
                   className={fr.cx("fr-my-1w")}
