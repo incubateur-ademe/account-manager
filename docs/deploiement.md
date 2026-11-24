@@ -522,12 +522,20 @@ ressource Coolify :
 | `MSS_API_KEY` | clé d'API personnelle du référent MonServiceSécurisé (`mss_live_…`), lecture seule, nominative |
 | `SCALEWAY_API_SECRET_KEY` | clé API Scaleway, avec les droits nécessaires à la lecture des comptes et des groupes de l'organisation |
 | `SCALEWAY_ORGANIZATION_ID` | identifiant de l'organisation Scaleway interrogée |
+| `GRAFANA_URL` | `https://<hôte-de-grafana>`, l'adresse de l'instance interrogée |
+| `GRAFANA_TOKEN` | jeton d'un compte de service Grafana, avec les droits nécessaires à la lecture des comptes et des équipes de l'organisation |
+| `VAULTWARDEN_URL` | `https://<hôte-du-coffre>`, l'adresse de l'instance interrogée |
+| `VAULTWARDEN_CLIENT_ID` | identifiant client de la clé d'API d'un compte dédié de Vaultwarden, de forme `user.<uuid>` |
+| `VAULTWARDEN_CLIENT_SECRET` | secret de cette clé d'API, avec les droits nécessaires à la lecture des membres de l'organisation |
+| `VAULTWARDEN_ORGANIZATION_ID` | identifiant de l'organisation Vaultwarden interrogée |
+| `TEAMS_BOT_URL` | `https://<hôte-du-bot>`, l'adresse du bot Teams de l'incubateur, sans chemin |
+| `TEAMS_BOT_TOKEN` | jeton d'appelant du bot Teams, avec les droits nécessaires à la lecture du relevé de l'équipe |
 | `FGP_URL` | `https://<hôte-du-proxy>`, sans chemin ni jeton : la route d'émission n'en demande aucun |
 
 `NODE_ENV`, `PORT` et `HOSTNAME` sont posés par l'image, ne pas les redéfinir.
 `ESPACE_MEMBRE_URL` a une valeur par défaut correcte.
 
-Les jetons de systèmes cibles et `FGP_URL` sont facultatifs : leur absence dégrade en
+Les jetons et les adresses de systèmes cibles, comme `FGP_URL`, sont facultatifs : leur absence dégrade en
 manuel les capacités qui en dépendent, elle n'empêche ni le démarrage ni la collecte.
 
 ### Deux pièges des variables Coolify

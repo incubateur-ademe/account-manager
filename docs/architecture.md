@@ -1029,7 +1029,7 @@ cible, les scopes et le terme.
 Mixte, décidé système par système.
 
 `fgp` pour tout credential à portée large que le fournisseur ne sait pas
-cloisonner. Le triplet OVH en est le cas d'école. Il porte le compte entier, et le
+cloisonner. Il porte le compte entier, et le
 cloisonnement reposerait sinon sur le fait que notre code ne se trompe pas. Derrière
 fine-grained-proxy, l'allowlist s'applique côté proxy et les appels sont journalisés
 au même endroit. Le dispositif rétrécit ce que peut faire le porteur d'un blob, jamais
@@ -1109,8 +1109,8 @@ production, une suite de tests n'a pas sa place dans un environnement d'exécuti
 
 ### 5.8 Catalogue
 
-Tous les systèmes du catalogue apparaissent dans les écrans, quel que soit leur tier.
-Un système en `manual` ne coûte qu'une entrée de configuration et un runbook, et rend
+Un système du catalogue apparaît dans les écrans dès que son connecteur est écrit, quel
+que soit son tier. Un système en `manual` ne coûte qu'une entrée de configuration et un runbook, et rend
 l'offboarding complet au lieu de partiel.
 
 | Système | Objet | Tier visé |
@@ -1119,14 +1119,12 @@ l'offboarding complet au lieu de partiel.
 | `notion-trombi` | page trombinoscope d'une personne | `manual` |
 | `espace-membre` | adresse `beta.gouv.fr` et son statut | `auto`, lecture seule |
 | `github` | organisations déclarées sous `connectors.github.organisations` | `auto` |
-| `email-list` | alias et redirections, implémentation OVH | à établir |
-| `vaultwarden` | collections et accès | à établir |
+| `vaultwarden` | membres de l'organisation, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
 | `scalingo` | collaborations par application, rôle compris, et jetons restreints | `auto` |
 | `monservicesecurise` | services de l'ADEME, sans leurs contributeurs | `auto`, lecture seule |
 | `scaleway` | comptes de l'organisation et appartenance aux groupes | `auto`, lecture seule |
-| `grafana` | comptes de l'instance auto-hébergée | à établir |
-| `sentry` | organisation, sur l'instance de beta.gouv | à établir |
-| `teams-o365` | appartenance Teams et compte `.ext@ademe.fr` | en attente |
+| `grafana` | comptes de l'organisation et appartenance aux équipes, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
+| `teams-o365` | appartenance à l'équipe Teams de l'incubateur, lue par son bot | `auto` en lecture, retrait `manual` |
 
 `github` vise `auto` : c'est le seul dont le fournisseur sait émettre un credential
 nativement restreint à une organisation, sans proxy. C'est aussi l'accès le plus critique
@@ -1148,22 +1146,14 @@ restreindre : c'est le cas d'école inverse de `github`, et la seule raison pour
 il n'en porte qu'un seul jeton là où `github` en porte deux. Le second credential qu'il
 déclare est l'adresse de ce proxy, et non un second jeton.
 
-`email-list` n'est pas un connecteur OVH générique : son objet est le rattachement
-d'une personne à un alias. Un alias a plusieurs destinataires, donc retirer une
-personne c'est retirer une destination. Cas à traiter explicitement : retirer la
-dernière destination rend l'alias silencieusement inopérant, ce qui en fait une action
-à risque élevé sous une apparence anodine.
-
-`sentry` tourne sur l'instance de beta.gouv, seul cas d'instance partagée. Ce que le
-connecteur peut faire dépend des droits de l'incubateur sur sa propre organisation.
-
-`teams-o365` figure par anticipation et dépendra de `teams-auto`, qui porte l'accès à
-Graph, le compte de service et le certificat. L'application appellera cette brique
-sans jamais détenir les credentials Microsoft. teams-auto lui expose, sous
+`teams-o365` passe par `teams-bot-incubateur`, le bot Teams de l'incubateur, qui porte l'accès à
+Graph, le compte de service et le certificat. L'application appelle cette brique
+sans jamais détenir les credentials Microsoft. Le bot lui expose, sous
 `/account-manager`, le relevé de l'équipe (`/snapshot`), l'octroi et le retrait (`PUT` et
 `DELETE` sur `/grants/{identité}/{ressource}`) et l'historique des retraits (`/removals`).
+Seul le relevé est lu aujourd'hui.
 Une adresse en `@ademe.fr`, `.ext@ademe.fr` compris, entre dans l'équipe comme membre.
-Toute autre adresse y est invitée, ce qui crée un compte invité dans l'annuaire. teams-auto
+Toute autre adresse y est invitée, ce qui crée un compte invité dans l'annuaire. Le bot
 ne supprime jamais rien de l'annuaire. Retirer quelqu'un de l'équipe laisse son compte en
 place, et seuls les invités retirés sont signalés aux responsables techniques. La
 suppression d'un compte, `.ext@ademe.fr` ou invité, sera donc une étape manuelle du plan
@@ -1171,7 +1161,7 @@ de départ.
 
 ### 5.9 Premiers connecteurs implémentés
 
-Cinq connecteurs sont implémentés, `github`, `notion`, `scalingo`, `monservicesecurise` et `scaleway`. Ceux que décrit
+Huit connecteurs sont implémentés, `github`, `notion`, `scalingo`, `monservicesecurise`, `scaleway`, `grafana`, `vaultwarden` et `teams-o365`. Ceux que décrit
 cette section éprouvent le contrat chacun autrement : de part et d'autre de la ligne
 `auto` contre `manual` pour `notion` et `notion-trombi`, sur ce que le contrat ne savait
 pas encore dire pour `scalingo`.
@@ -1267,6 +1257,46 @@ l'appartenance d'une application IAM à un groupe est ignorée. Un compte verrou
 avec cette information, puisqu'un déverrouillage lui rend tout. Chaque liste annonce son total, et
 une lecture qui ne le retrouve pas rend le passage partiel. Sa clé est nominative. Il ne déclare ni
 octroi ni retrait.
+
+**`grafana`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation de l'instance Grafana et
+leur appartenance aux équipes. C'est le premier connecteur dont l'adresse se règle, l'instance étant
+auto-hébergée : `GRAFANA_URL` vit en environnement, comme tout branchement (ADR-0001). Chaque compte
+porte un accès à l'organisation, sous le rôle que Grafana rend, et chaque appartenance à une équipe un
+accès à cette équipe. Le rôle d'administration s'écrit `admin`, pour entrer dans le compte du §3.2. Ce
+qu'une équipe ouvre n'est pas lu, et une équipe se rattache à sa startup comme toute ressource
+(ADR-0004). Un compte désactivé reste relevé, avec cette information. La liste des comptes n'annonce
+aucun total, celle des équipes annonce le sien. Les administrateurs de l'instance entière ne se
+distinguent pas, l'API de l'organisation ne les désignant pas. Son jeton est celui d'un compte de
+service. Un départ reçoit une étape de retrait à la main, que le compte soit relevé ou non. Il ne
+déclare aucun octroi. Il a été écrit depuis la documentation de l'API, sans
+instance sous la main : son test de contrat reste à lancer le jour où le jeton existe.
+
+**`vaultwarden`**, tier `auto` en lecture et `manual` au retrait : les membres de l'organisation du
+coffre de mots de passe. Vaultwarden ne sert pas l'API publique de Bitwarden. La collecte lit donc celle
+de son client, sous la clé d'API d'un compte dédié, gestionnaire de l'organisation, et sa capacité
+`list` se déclare `fragile`. Chaque membre porte un accès à l'organisation sous son type, `owner`,
+`admin`, `manager` ou `user`. Un type que le connecteur ne connaît pas n'est rangé sous aucun rôle : le
+membre est écarté et le passage devient partiel. Une invitation qui n'est pas confirmée porte le
+préfixe `invite:`. Un membre révoqué reste relevé, avec cette information, et chaque compte dit si sa
+double authentification est activée. Ce qu'un membre voit, collections et groupes, n'est pas lu : la
+question posée est qui a accès au coffre. La liste n'annonce aucun total. Un départ reçoit une étape de
+retrait à la main, que le compte soit relevé ou non, et sa marche à suivre rappelle de renouveler les
+secrets que la personne voyait. Il ne déclare aucun octroi. Il a été écrit depuis le code source du
+serveur, sans instance sous la main.
+
+**`teams-o365`**, tier `auto` en lecture et `manual` au retrait : les membres de l'équipe Teams de l'incubateur, tels que
+son bot les relève. Le connecteur ne parle pas à Microsoft. Il lit une seule route du bot,
+`/account-manager/snapshot`, sous un jeton d'appelant, et le bot garde seul l'accès à Graph. Chaque
+membre porte un accès à l'équipe, de rôle `owner`, `member` ou `guest`, et un invité qui n'a pas encore
+accepté le porte sous le préfixe `invite:`. Les canaux standards que le bot rend ne deviennent pas des
+ressources, un canal standard étant ouvert à tous les membres de l'équipe. Les canaux privés et
+partagés ne sont pas lus par le bot. Le relevé porte un numéro de version, que le bot incrémente à
+chaque rupture de forme : une autre version que celle que le connecteur lit fait échouer la collecte
+au lieu de la laisser conclure. Ce que le bot dit n'avoir pas lu en entier rend le passage partiel, et
+le nombre de membres qu'il annonce se compare à ceux qu'il rend. Le compte `.ext@ademe.fr` d'une
+personne n'est pas relevé, le bot ne lisant pas l'annuaire. Un départ reçoit une étape de retrait à la
+main, que le compte soit relevé ou non, bien que le bot sache retirer un membre. Il ne déclare aucun
+octroi. Il a été écrit depuis le code source du bot, sans jeton sous la main.
 
 ---
 
@@ -1468,8 +1498,6 @@ secondaire d'un membre inactif, chacune retombant sur l'autre quand elle manque.
 
 ## 8. Ce qui reste à trancher
 
-- Droits réels de l'incubateur sur son organisation Sentry, hébergée chez beta.gouv.
-- Ce que l'API de l'instance Vaultwarden expose réellement, avant de fixer son tier.
 - Un modèle de plan sait nommer un contrôleur, aucun n'en nomme sur ce déploiement, et
   les profils n'en posent pas. Un seul connecteur en pose un : `scalingo`, sur la reprise
   d'un jeton émis (`reprisesDesJetons`, `src/connectors/scalingo.ts`). Hors de cette
@@ -1478,4 +1506,3 @@ secondaire d'un membre inactif, chacune retombant sur l'autre quand elle manque.
   pose ce contrôleur sur les étapes de départ qu'il juge sensibles, et ce geste n'est pas
   une livraison. L'écran des modèles avertit tant qu'aucune étape de départ n'attend de
   second regard, et se tait dès qu'une l'attend.
-- Rotation du triplet OVH avant toute mise en service d'un chemin d'écriture.

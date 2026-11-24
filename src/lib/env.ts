@@ -21,6 +21,15 @@ const jetonFacultatif = z
   .optional()
   .transform((valeur) => (valeur === "" ? undefined : valeur));
 
+const adresseFacultative = jetonFacultatif.pipe(z.url().optional());
+
+/**
+ * Les adresses des instances auto-hébergées qu'un connecteur interroge. Sans valeur par
+ * défaut, chacune étant propre à son déploiement, et en https en production : le jeton du
+ * connecteur voyage dans chaque requête.
+ */
+const ADRESSES_D_INSTANCE = ["GRAFANA_URL", "VAULTWARDEN_URL", "TEAMS_BOT_URL"] as const;
+
 const coreSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -88,6 +97,37 @@ const coreSchema = z
      */
     SCALEWAY_ORGANIZATION_ID: jetonFacultatif.pipe(z.guid().optional()),
 
+    /** L'instance Grafana que la collecte interroge. Un branchement, comme la précédente. */
+    GRAFANA_URL: adresseFacultative,
+
+    /**
+     * Facultatif pour la même raison. Jeton d'un compte de service Grafana, avec les droits
+     * nécessaires à la lecture des comptes et des équipes de l'organisation.
+     */
+    GRAFANA_TOKEN: jetonFacultatif,
+
+    /** L'instance Vaultwarden que la collecte interroge. Un branchement, comme les précédentes. */
+    VAULTWARDEN_URL: adresseFacultative,
+
+    /**
+     * Facultatifs pour la même raison. La clé d'API d'un compte dédié de Vaultwarden, en deux
+     * moitiés : elle s'échange contre un porteur à chaque collecte.
+     */
+    VAULTWARDEN_CLIENT_ID: jetonFacultatif,
+    VAULTWARDEN_CLIENT_SECRET: jetonFacultatif,
+
+    /** L'organisation que la clé interroge. Un branchement, comme celle de Scaleway. */
+    VAULTWARDEN_ORGANIZATION_ID: jetonFacultatif.pipe(z.guid().optional()),
+
+    /** Le bot Teams de l'incubateur, que la collecte interroge. Un branchement, là encore. */
+    TEAMS_BOT_URL: adresseFacultative,
+
+    /**
+     * Facultatif pour la même raison. Jeton d'appelant du bot Teams, qui détient seul l'accès
+     * à Microsoft : cet outil ne porte aucun credential de l'annuaire.
+     */
+    TEAMS_BOT_TOKEN: jetonFacultatif,
+
     /**
      * Facultative, et pour la raison qui rend `SCALINGO_API_TOKEN` facultatif : son absence
      * dégrade l'émission de jetons en manuel, elle n'empêche ni le démarrage ni la collecte.
@@ -97,9 +137,24 @@ const coreSchema = z
      * fait sortir un appel réel d'un test ayant oublié de doubler son transport, et l'oubli
      * coûterait ici une émission que rien ne saurait reprendre.
      */
-    FGP_URL: jetonFacultatif.pipe(z.url().optional()),
+    FGP_URL: adresseFacultative,
   })
   .superRefine((valeurs, ctx) => {
+    for (const nom of ADRESSES_D_INSTANCE) {
+      const adresse = valeurs[nom];
+      if (
+        valeurs.NODE_ENV === "production" &&
+        adresse !== undefined &&
+        !adresse.startsWith("https://")
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: [nom],
+          message: "https obligatoire en production, le jeton voyageant dans chaque requête",
+        });
+      }
+    }
+
     // L'émission poste le jeton de compte Scalingo, à portée compte entier, dans le corps
     // de la requête : en clair sur une adresse http. La documentation de déploiement
     // prescrit déjà https, mais c'est ce schéma qui fait foi sur l'environnement. Aucune

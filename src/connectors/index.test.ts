@@ -78,6 +78,9 @@ describe("ce que les contrats du registre promettent", () => {
       "scalingo",
       "monservicesecurise",
       "scaleway",
+      "grafana",
+      "vaultwarden",
+      "teams-o365",
     ]);
 
     // Then les deux gestes du socle sont déclarés quelque part dans le registre. La
@@ -192,12 +195,15 @@ describe("ce que les contrats du registre promettent", () => {
 
     // Then les trois premiers déclarent l'octroi : un profil qui les vise ne se fait plus
     // renvoyer vers un connecteur qui ne saurait pas donner. MonServiceSécurisé n'en
-    // déclare aucun, son API étant en lecture seule, et Scaleway non plus, son connecteur
-    // ne faisant que lire.
+    // déclare aucun, son API étant en lecture seule, et Scaleway, Grafana, Vaultwarden et
+    // Teams non plus, aucun de leurs connecteurs ne sachant donner.
     expect(catalogue.map(({ octroiDeclare }) => octroiDeclare)).toEqual([
       true,
       true,
       true,
+      false,
+      false,
+      false,
       false,
       false,
     ]);
@@ -391,6 +397,30 @@ describe("la clé qu'un connecteur propose pour un compte machine", () => {
     expect(scaleway.accountSlug({ handle: "incubateur@exemple.gouv.fr", externalId: "u-3" })).toBe(
       "incubateur-exemple-gouv",
     );
+
+    // Then Grafana rend un login, qui est tantôt un identifiant court, tantôt une adresse.
+    const grafana = contratDe("grafana");
+    expect(grafana.accountSlug({ handle: "c.rivet", externalId: "7" })).toBe("c-rivet");
+    expect(grafana.accountSlug({ handle: "bot@incubateur.ademe.fr", externalId: "8" })).toBe(
+      "bot-incubateur-ademe",
+    );
+
+    // Then Vaultwarden rend toujours une adresse, membre confirmé comme invité.
+    const vaultwarden = contratDe("vaultwarden");
+    expect(
+      vaultwarden.accountSlug({ handle: "coffre@incubateur.ademe.fr", externalId: "u-4" }),
+    ).toBe("coffre-incubateur-ademe");
+
+    // Then Teams rend une adresse, sinon un nom d'affichage. Un compte que seul son
+    // identifiant désigne ne donne aucune clé.
+    const teams = contratDe("teams-o365");
+    expect(teams.accountSlug({ handle: "bot.incubateur@ademe.fr", externalId: "u-5" })).toBe(
+      "bot-incubateur-ademe",
+    );
+    expect(teams.accountSlug({ handle: "Bot Incubateur", externalId: "u-6" })).toBe(
+      "bot-incubateur",
+    );
+    expect(teams.accountSlug({ handle: "u-7", externalId: "u-7" })).toBe("");
   });
 
   it("est promise par tous les contrats du registre, sans exception tolérée", () => {

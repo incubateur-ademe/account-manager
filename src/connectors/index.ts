@@ -3,10 +3,13 @@ import type { ExamenDeScope, SystemeOffrantOctroi } from "@/core/octroi";
 import { configurationDe } from "@/lib/configuration-connecteur";
 
 import { CONTRAT_GITHUB, type ConfigGithub, creerGithub, examinerScopeGithub } from "./github";
+import { grafana } from "./grafana";
 import { monservicesecurise } from "./monservicesecurise";
 import { notion } from "./notion";
 import { scaleway } from "./scaleway";
 import { examinerScopeScalingo, scalingo } from "./scalingo";
+import { teams } from "./teams";
+import { vaultwarden } from "./vaultwarden";
 
 const configGithub = () => configurationDe<ConfigGithub>(CONTRAT_GITHUB);
 
@@ -24,6 +27,9 @@ export const CONNECTEURS: readonly Connector[] = [
   scalingo,
   monservicesecurise,
   scaleway,
+  grafana,
+  vaultwarden,
+  teams,
 ];
 
 /**
