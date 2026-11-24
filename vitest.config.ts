@@ -43,6 +43,8 @@ const ADRESSES_MORTES = {
   NOTION_SCIM_TOKEN: "",
   SCALINGO_API_TOKEN: "",
   MSS_API_KEY: "",
+  SCALEWAY_API_SECRET_KEY: "",
+  SCALEWAY_ORGANIZATION_ID: "",
   GITHUB_TOKEN: "",
   GITHUB_ADMIN_TOKEN: "",
   // Vidée pour la même raison, et l'oubli coûterait ici davantage qu'un appel de lecture :

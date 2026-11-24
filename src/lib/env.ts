@@ -77,6 +77,18 @@ const coreSchema = z
     MSS_API_KEY: jetonFacultatif,
 
     /**
+     * Facultative pour la même raison. Clé API Scaleway, avec les droits nécessaires à la
+     * lecture des comptes et des groupes de l'organisation.
+     */
+    SCALEWAY_API_SECRET_KEY: jetonFacultatif,
+
+    /**
+     * L'organisation que la clé interroge. Un branchement et non une règle métier, d'où
+     * l'environnement plutôt que la politique (ADR-0001).
+     */
+    SCALEWAY_ORGANIZATION_ID: jetonFacultatif.pipe(z.guid().optional()),
+
+    /**
      * Facultative, et pour la raison qui rend `SCALINGO_API_TOKEN` facultatif : son absence
      * dégrade l'émission de jetons en manuel, elle n'empêche ni le démarrage ni la collecte.
      *

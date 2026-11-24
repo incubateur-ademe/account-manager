@@ -5,6 +5,7 @@ import { configurationDe } from "@/lib/configuration-connecteur";
 import { CONTRAT_GITHUB, type ConfigGithub, creerGithub, examinerScopeGithub } from "./github";
 import { monservicesecurise } from "./monservicesecurise";
 import { notion } from "./notion";
+import { scaleway } from "./scaleway";
 import { examinerScopeScalingo, scalingo } from "./scalingo";
 
 const configGithub = () => configurationDe<ConfigGithub>(CONTRAT_GITHUB);
@@ -22,6 +23,7 @@ export const CONNECTEURS: readonly Connector[] = [
   notion,
   scalingo,
   monservicesecurise,
+  scaleway,
 ];
 
 /**
