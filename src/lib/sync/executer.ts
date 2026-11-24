@@ -12,6 +12,7 @@ import { comptesEnRetardDeRevue } from "@/lib/sync/comptes-service";
 import { syncConstats, syncStartups } from "@/lib/sync/constats";
 import { noterRefusDArrivees, syncPerimetre } from "@/lib/sync/perimetre";
 import { rapprocherIdentites } from "@/lib/sync/rapprochement";
+import { seuilDePeremption } from "@/lib/sync/releves-ouverts";
 
 /**
  * Une collecte complète, indépendante de qui la déclenche.
@@ -335,23 +336,14 @@ export async function executerSync(
   return finir(echec);
 }
 
-/**
- * Depuis combien de temps une collecte peut rester ouverte avant qu'on la tienne
- * pour morte. Un run s'ouvre en échec et n'est promu qu'à la fin : un conteneur
- * redémarré en cours de route laisse donc une trace ouverte pour toujours, et sans
- * cette péremption elle interdirait toute nouvelle collecte.
- */
-export const PEREMPTION_MINUTES = 30;
-
 export interface CollecteEnCours {
   provider: string;
   depuis: Date;
 }
 
 export async function collecteEnCours(maintenant: Date): Promise<CollecteEnCours | null> {
-  const seuil = new Date(maintenant.getTime() - PEREMPTION_MINUTES * 60_000);
   const ouvert = await prisma.syncRun.findFirst({
-    where: { finishedAt: null, startedAt: { gte: seuil } },
+    where: { finishedAt: null, startedAt: { gte: seuilDePeremption(maintenant) } },
     orderBy: { startedAt: "desc" },
     select: { provider: true, startedAt: true },
   });

@@ -8,6 +8,7 @@ import { Fragment } from "react";
 import { connecteur } from "@/connectors";
 import {
   assemblerLesServices,
+  type GroupeDeRessources,
   type LigneDAccesDeStartup,
   type RessourceTenue,
   suggererRessources,
@@ -17,16 +18,11 @@ import { prisma } from "@/lib/db";
 import { lireLesRessourcesRattachables, lireLesServicesDeLaStartup } from "@/lib/services-startup";
 import { requireOperateur } from "@/lib/session";
 import { Absent } from "@/ui/Absent";
-import { dateFr } from "@/ui/dates";
+import { dateCourte, dateFr } from "@/ui/dates";
 import { RATTACHEMENT_IDENTITE } from "@/ui/severites";
 import { TableCustom } from "@/ui/TableCustom";
 
-import {
-  BoutonDetacher,
-  BoutonRattacher,
-  ChoisirUneRessource,
-  type GroupeDeRessources,
-} from "./Rattachement";
+import { BoutonDetacher, BoutonRattacher, ChoisirUneRessource } from "./Rattachement";
 
 export const dynamic = "force-dynamic";
 
@@ -276,7 +272,6 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
             header={[
               { children: "Système" },
               { children: "Ressource" },
-              { children: "Contenus" },
               { children: "Rattachée le" },
               { children: "" },
             ]}
@@ -285,13 +280,7 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
               row: [
                 { children: ressource.systeme },
                 { children: <Ressource libelle={ressource.libelle} url={ressource.url} /> },
-                {
-                  children:
-                    ressource.contenus === 0 ? <Absent mention="aucun" /> : ressource.contenus,
-                },
-                {
-                  children: `${dateFr.format(ressource.rattacheeLe)}, par ${ressource.rattacheePar}`,
-                },
+                { children: dateCourte.format(ressource.rattacheeLe) },
                 { children: <BoutonDetacher rattachementId={ressource.rattachementId} /> },
               ],
             }))}

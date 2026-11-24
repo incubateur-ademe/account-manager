@@ -18,6 +18,12 @@ export const dateLocale = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
+/** Le jour seul en chiffres, JJ/MM/AAAA, pour une colonne de tableau. */
+export const dateCourte = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "short",
+  timeZone: "Europe/Paris",
+});
+
 /** Avec l'heure, pour un horodatage que la date seule ne dirait pas assez. */
 export const instantLocal = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "long",

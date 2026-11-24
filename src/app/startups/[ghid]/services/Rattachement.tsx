@@ -2,8 +2,11 @@
 
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button } from "@codegouvfr/react-dsfr/Button";
+import { Input } from "@codegouvfr/react-dsfr/Input";
 import { Select } from "@codegouvfr/react-dsfr/Select";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+
+import { filtrerLesRessources, type GroupeDeRessources } from "@/core/services-startup";
 
 import { detacherRessource, type EtatRattachement, rattacherDesRessources } from "./actions";
 
@@ -50,11 +53,6 @@ export function BoutonRattacher({
   );
 }
 
-export interface GroupeDeRessources {
-  systeme: string;
-  ressources: readonly { id: string; libelle: string }[];
-}
-
 export function ChoisirUneRessource({
   ghid,
   groupes,
@@ -66,21 +64,57 @@ export function ChoisirUneRessource({
     rattacherDesRessources,
     null,
   );
+  const [systeme, setSysteme] = useState("");
+  const [recherche, setRecherche] = useState("");
+  const [choisie, setChoisie] = useState("");
+
+  const visibles = filtrerLesRessources(groupes, { systeme, recherche });
+  // Une ressource que le filtre vient de masquer ne reste pas choisie en silence : le
+  // bouton rattacherait sinon ce que la liste ne montre plus.
+  const choix = visibles.some(({ ressources }) => ressources.some(({ id }) => id === choisie))
+    ? choisie
+    : "";
 
   return (
     <form action={action}>
       <input type="hidden" name="ghid" value={ghid} />
+      <Select
+        label="Système"
+        nativeSelectProps={{
+          value: systeme,
+          onChange: (evenement) => setSysteme(evenement.target.value),
+        }}
+      >
+        <option value="">Tous les systèmes</option>
+        {groupes.map((groupe) => (
+          <option key={groupe.systeme} value={groupe.systeme}>
+            {groupe.systeme}
+          </option>
+        ))}
+      </Select>
+      <Input
+        label="Nom de la ressource"
+        nativeInputProps={{
+          type: "search",
+          value: recherche,
+          onChange: (evenement) => setRecherche(evenement.target.value),
+        }}
+      />
       {/* Sans option pré-sélectionnée : la première ressource de la liste n'a aucune
           raison d'être la bonne. */}
       <Select
-        label="Une autre ressource"
-        hint="Un contenant rattaché couvre aussi ses contenus"
-        nativeSelectProps={{ name: "resourceId", required: true, defaultValue: "" }}
+        label="Autre ressource"
+        nativeSelectProps={{
+          name: "resourceId",
+          required: true,
+          value: choix,
+          onChange: (evenement) => setChoisie(evenement.target.value),
+        }}
       >
         <option value="" disabled>
-          Choisir une ressource
+          {visibles.length === 0 ? "Aucune ressource ne correspond" : "Choisir une ressource"}
         </option>
-        {groupes.map((groupe) => (
+        {visibles.map((groupe) => (
           <optgroup key={groupe.systeme} label={groupe.systeme}>
             {groupe.ressources.map((ressource) => (
               <option key={ressource.id} value={ressource.id}>

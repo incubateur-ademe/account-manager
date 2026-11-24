@@ -77,6 +77,7 @@ describe("ce que les contrats du registre promettent", () => {
       "notion",
       "scalingo",
       "monservicesecurise",
+      "scaleway",
     ]);
 
     // Then les deux gestes du socle sont déclarés quelque part dans le registre. La
@@ -191,8 +192,15 @@ describe("ce que les contrats du registre promettent", () => {
 
     // Then les trois premiers déclarent l'octroi : un profil qui les vise ne se fait plus
     // renvoyer vers un connecteur qui ne saurait pas donner. MonServiceSécurisé n'en
-    // déclare aucun, son API étant en lecture seule.
-    expect(catalogue.map(({ octroiDeclare }) => octroiDeclare)).toEqual([true, true, true, false]);
+    // déclare aucun, son API étant en lecture seule, et Scaleway non plus, son connecteur
+    // ne faisant que lire.
+    expect(catalogue.map(({ octroiDeclare }) => octroiDeclare)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -377,6 +385,12 @@ describe("la clé qu'un connecteur propose pour un compte machine", () => {
       "referent-ademe",
     );
     expect(mss.accountSlug({ handle: "Référent", externalId: "u-2" })).toBe("");
+
+    // Then Scaleway rend toujours une adresse, propriétaire comme membre.
+    const scaleway = contratDe("scaleway");
+    expect(scaleway.accountSlug({ handle: "incubateur@exemple.gouv.fr", externalId: "u-3" })).toBe(
+      "incubateur-exemple-gouv",
+    );
   });
 
   it("est promise par tous les contrats du registre, sans exception tolérée", () => {

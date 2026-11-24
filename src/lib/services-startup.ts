@@ -19,7 +19,7 @@ const RESSOURCE = { id: true, provider: true, label: true, url: true, parentId: 
 export async function lireLesServicesDeLaStartup(ghid: string): Promise<ServicesLus> {
   const rattachements = await prisma.resourceAssignment.findMany({
     where: { startupGhid: ghid, endedAt: null },
-    select: { id: true, resourceId: true, createdBy: true, createdAt: true },
+    select: { id: true, resourceId: true, createdAt: true },
   });
   const rattachees = rattachements.map((rattachement) => rattachement.resourceId);
 

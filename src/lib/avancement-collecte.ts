@@ -8,7 +8,7 @@ import {
 } from "@/core/avancement-collecte";
 import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
 import { prisma } from "@/lib/db";
-import { PEREMPTION_MINUTES } from "@/lib/sync/executer";
+import { PEREMPTION_MINUTES } from "@/lib/sync/releves-ouverts";
 
 const debutSchema = z.object({ debut: z.iso.datetime() });
 const finSchema = z.object({ echec: z.boolean() });

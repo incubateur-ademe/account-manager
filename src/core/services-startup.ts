@@ -13,7 +13,6 @@ export interface RessourceLue {
 export interface RattachementLu {
   id: string;
   resourceId: string;
-  createdBy: string;
   createdAt: Date;
 }
 
@@ -61,9 +60,7 @@ export interface RessourceRattachee {
   rattachementId: string;
   libelle: string;
   url: string | null;
-  contenus: number;
   rattacheeLe: Date;
-  rattacheePar: string;
 }
 
 export interface ServicesDUnSysteme {
@@ -142,9 +139,7 @@ export function assemblerLesServices(entree: {
       rattachementId: rattachement.id,
       libelle: ressource.label,
       url: ressource.url,
-      contenus: ressources.filter((autre) => autre.parentId === ressource.id).length,
       rattacheeLe: rattachement.createdAt,
-      rattacheePar: rattachement.createdBy,
     });
   }
 
@@ -213,13 +208,43 @@ export function assemblerLesServices(entree: {
 
 const LONGUEUR_MINIMALE = 4;
 
-function mots(texte: string): string[] {
+function sansAccents(texte: string): string {
   return texte
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
+    .toLowerCase();
+}
+
+function mots(texte: string): string[] {
+  return sansAccents(texte)
     .split(/[^a-z0-9]+/u)
     .filter((mot) => mot.length > 0);
+}
+
+export interface GroupeDeRessources {
+  systeme: string;
+  ressources: readonly { id: string; libelle: string }[];
+}
+
+/**
+ * Les ressources restreintes au système choisi et aux libellés qui contiennent le texte
+ * saisi, n'importe où : un groupe Scaleway commence toujours par « Groupe », et la saisie
+ * au clavier d'une liste déroulante, qui ne regarde que le début, ne le retrouve pas.
+ *
+ * Un système vide vaut tous les systèmes. Un groupe sans résultat disparaît.
+ */
+export function filtrerLesRessources(
+  groupes: readonly GroupeDeRessources[],
+  filtre: { systeme: string; recherche: string },
+): GroupeDeRessources[] {
+  const cherche = sansAccents(filtre.recherche.trim());
+  return groupes
+    .filter(({ systeme }) => filtre.systeme === "" || systeme === filtre.systeme)
+    .map((groupe) => ({
+      ...groupe,
+      ressources: groupe.ressources.filter(({ libelle }) => sansAccents(libelle).includes(cherche)),
+    }))
+    .filter(({ ressources }) => ressources.length > 0);
 }
 
 /**

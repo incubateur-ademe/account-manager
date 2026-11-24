@@ -96,13 +96,11 @@ describe("les services d'une startup, tirés de la collecte", () => {
       {
         id: "r-projet",
         resourceId: "projet-tacct",
-        createdBy: "antoine.conegero",
         createdAt: RATTACHEMENT,
       },
       {
         id: "r-equipe",
         resourceId: "equipe-tacct",
-        createdBy: "antoine.conegero",
         createdAt: RATTACHEMENT,
       },
     ];
@@ -145,8 +143,7 @@ describe("les services d'une startup, tirés de la collecte", () => {
       nommage: NOMMAGE,
     });
 
-    // Then chaque système vient sous son nom, avec ce qu'on lui a rattaché et ce que cela
-    // couvre : le projet compte ses deux applications, l'équipe n'en contient aucune
+    // Then chaque système vient sous son nom, avec ce qu'on lui a rattaché
     expect(services.map(({ systeme }) => systeme)).toEqual(["GitHub", "Scalingo"]);
     const [github, scalingo] = services;
     expect(github?.rattachees).toEqual([
@@ -154,14 +151,10 @@ describe("les services d'une startup, tirés de la collecte", () => {
         rattachementId: "r-equipe",
         libelle: "Équipe TACCT",
         url: null,
-        contenus: 0,
         rattacheeLe: RATTACHEMENT,
-        rattacheePar: "antoine.conegero",
       },
     ]);
-    expect(scalingo?.rattachees.map(({ libelle, contenus }) => [libelle, contenus])).toEqual([
-      ["tacct", 2],
-    ]);
+    expect(scalingo?.rattachees.map(({ libelle }) => libelle)).toEqual(["tacct"]);
 
     // Then les applications du projet sont couvertes sans avoir été rattachées une à une,
     // celle apparue après le rattachement comprise, et rien d'un autre projet n'y entre.

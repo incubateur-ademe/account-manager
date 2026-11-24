@@ -31,8 +31,9 @@ auteur, et non une suppression. Notion par connexion interne suit dans #149, fau
 
 ### Étendre la couverture au-delà de GitHub, Notion et Scalingo
 La valeur de l'outil est proportionnelle au nombre de systèmes couverts, pas à la finesse avec
-laquelle on en traite un. Quatre connecteurs existent, `github`, `notion` par SCIM, `scalingo` et `monservicesecurise`, ce
-dernier en lecture seule et sans les contributeurs, que son API ne liste pas.
+laquelle on en traite un. Cinq connecteurs existent, `github`, `notion` par SCIM, `scalingo`, `monservicesecurise`, en
+lecture seule et sans les contributeurs, que son API ne liste pas, et `scaleway`, en lecture seule sur les comptes de
+l'organisation et leurs groupes.
 Restent OVH (`email-list`) via fine-grained-proxy et Notion par jeton de session, dont
 `.env.example` porte déjà les variables, puis `notion-trombi`, `vaultwarden`, `grafana`, `sentry` et
 `teams-o365`, au catalogue de `docs/architecture.md` §5.8. Un système entièrement manuel est un

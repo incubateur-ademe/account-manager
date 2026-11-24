@@ -13,6 +13,7 @@ import { verifierProfils } from "@/core/octroi";
 import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
+import { horsLecturesEnCours } from "@/lib/sync/releves-ouverts";
 import { aUnePage } from "@/ui/connecteurs/registre";
 import { type ScopeAttendu, scopeAttendu } from "@/ui/connecteurs/scope-attendu";
 
@@ -210,6 +211,7 @@ export default async function SystemesPage() {
   await requireOperateur();
 
   const profils = profilsDeclares();
+  const maintenant = new Date();
 
   const systemes = await Promise.all(
     CONNECTEURS.map(async (connecteur) => {
@@ -235,7 +237,7 @@ export default async function SystemesPage() {
           ),
         })),
         dernierReleve: await prisma.syncRun.findFirst({
-          where: { provider: contrat.key, capability: "list" },
+          where: { provider: contrat.key, capability: "list", ...horsLecturesEnCours(maintenant) },
           orderBy: { startedAt: "desc" },
           select: { startedAt: true, status: true, itemsSeen: true },
         }),
