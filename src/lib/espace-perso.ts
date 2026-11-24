@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
 import type { Utilisateur } from "@/lib/session";
 import { dernierPassageAbouti } from "@/lib/sync/perimetre";
+import { horsLecturesEnCours } from "@/lib/sync/releves-ouverts";
 
 export interface CompteConnu {
   id: string;
@@ -92,7 +93,11 @@ export async function chargerMesComptes(
         }),
     dernierPassageAbouti(),
     prisma.syncRun.findMany({
-      where: { capability: "list", provider: { not: FOURNISSEUR_PERIMETRE } },
+      where: {
+        capability: "list",
+        provider: { not: FOURNISSEUR_PERIMETRE },
+        ...horsLecturesEnCours(maintenant),
+      },
       distinct: ["provider"],
       orderBy: { startedAt: "desc" },
       select: { provider: true, startedAt: true, status: true },

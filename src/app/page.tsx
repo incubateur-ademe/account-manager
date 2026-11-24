@@ -14,6 +14,7 @@ import { chargerInventaire, FENETRE_JOURNAL_JOURS } from "@/lib/inventaire";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
 import { dernierPassageAbouti } from "@/lib/sync/perimetre";
+import { horsLecturesEnCours } from "@/lib/sync/releves-ouverts";
 import { TuilesDeConnecteurs } from "@/ui/connecteurs/Tuiles";
 import { dateFr } from "@/ui/dates";
 
@@ -74,7 +75,7 @@ export default async function AccueilPage() {
       },
     }),
     prisma.syncRun.findFirst({
-      where: { provider: FOURNISSEUR_PERIMETRE },
+      where: { provider: FOURNISSEUR_PERIMETRE, ...horsLecturesEnCours(today) },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true, status: true, itemsSeen: true, error: true },
     }),
@@ -83,7 +84,11 @@ export default async function AccueilPage() {
     prisma.finding.count({ where: { closedAt: null, kind: "SCOPE_EXIT" } }),
     prisma.finding.count({ where: { closedAt: null, kind: "SCOPE_ENTRY" } }),
     prisma.syncRun.findMany({
-      where: { capability: "list", provider: { not: FOURNISSEUR_PERIMETRE } },
+      where: {
+        capability: "list",
+        provider: { not: FOURNISSEUR_PERIMETRE },
+        ...horsLecturesEnCours(today),
+      },
       distinct: ["provider"],
       orderBy: { startedAt: "desc" },
       select: { provider: true, startedAt: true, status: true },

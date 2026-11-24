@@ -48,6 +48,16 @@ export const LIBELLE_ETAT_COLLECTE: Record<
 };
 
 /**
+ * Un relevé dont la lecture n'est pas finie. Il porte un statut d'échec depuis son
+ * ouverture, pour qu'un arrêt en route reste un échec, et ce statut ne conclut encore rien.
+ */
+export const LIBELLE_LECTURE_EN_COURS = {
+  libelle: "en cours",
+  explication: "Rien n'est encore conclu.",
+  severite: "info",
+} as const;
+
+/**
  * Ce qu'un système sait faire d'une étape, dit en français.
  *
  * Deux écrans le disaient et pas dans les mêmes mots : « manuel » et « indisponible »

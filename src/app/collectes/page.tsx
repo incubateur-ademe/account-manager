@@ -8,10 +8,12 @@ import Link from "next/link";
 
 import { CONNECTEURS } from "@/connectors";
 import { type Avancement, dureesDesReleves } from "@/core/avancement-collecte";
-import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
+import { LIBELLE_ETAT_COLLECTE, LIBELLE_LECTURE_EN_COURS } from "@/core/lexique";
 import { lireAvancementDeCollecte } from "@/lib/avancement-collecte";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
+import { lectureEnCours } from "@/lib/sync/releves-ouverts";
+import { Absent } from "@/ui/Absent";
 import { aUnePage } from "@/ui/connecteurs/registre";
 import { BoutonCollecte } from "./BoutonCollecte";
 import { blocagesDuMoment, PASSAGES_AFFICHES } from "./blocages";
@@ -164,26 +166,36 @@ export default async function CollectesPage() {
           fixed
           caption="Dernières exécutions, du plus récent au plus ancien"
           headers={["Système", "Début", "Durée", "État", "Éléments", "Ce qui a été dit"]}
-          data={runs.map((run) => [
-            /* Tous les systèmes n'ont pas de fiche : aUnePage en décide, et lier sans le demander
-               enverrait sur un refus. */
-            aUneFiche.has(run.provider) ? (
-              <Link key="s" href={`/systemes/${run.provider}`}>
-                <strong>{run.provider}</strong>
-              </Link>
-            ) : (
-              <strong key="s">{run.provider}</strong>
-            ),
-            dateFr.format(run.startedAt),
-            duree(durees.get(run.id)),
-            <Badge key="e" severity={LIBELLE_ETAT_COLLECTE[run.status].severite} small noIcon>
-              {LIBELLE_ETAT_COLLECTE[run.status].libelle}
-            </Badge>,
-            run.status === "SKIPPED" ? "sans objet" : run.itemsSeen,
-            <span key="m" className={fr.cx("fr-text--sm")}>
-              {messages(run.error).join(" / ") || LIBELLE_ETAT_COLLECTE[run.status].explication}
-            </span>,
-          ])}
+          data={runs.map((run) => {
+            const ouvert = lectureEnCours(run, maintenant);
+            const etat = ouvert ? LIBELLE_LECTURE_EN_COURS : LIBELLE_ETAT_COLLECTE[run.status];
+            return [
+              /* Tous les systèmes n'ont pas de fiche : aUnePage en décide, et lier sans le demander
+                 enverrait sur un refus. */
+              aUneFiche.has(run.provider) ? (
+                <Link key="s" href={`/systemes/${run.provider}`}>
+                  <strong>{run.provider}</strong>
+                </Link>
+              ) : (
+                <strong key="s">{run.provider}</strong>
+              ),
+              dateFr.format(run.startedAt),
+              duree(durees.get(run.id)),
+              <Badge key="e" severity={etat.severite} small noIcon>
+                {etat.libelle}
+              </Badge>,
+              ouvert ? (
+                <Absent key="n" mention="pas encore compté" />
+              ) : run.status === "SKIPPED" ? (
+                "sans objet"
+              ) : (
+                run.itemsSeen
+              ),
+              <span key="m" className={fr.cx("fr-text--sm")}>
+                {messages(run.error).join(" / ") || etat.explication}
+              </span>,
+            ];
+          })}
         />
       )}
     </main>
