@@ -6,8 +6,7 @@ import { env } from "@/lib/env";
 /**
  * Le client du proxy à jetons restreints, à côté de l'autre client HTTP du dépôt et pas
  * dans un connecteur : `docs/architecture.md` pose `fgp` comme la réponse à tout credential
- * à portée large que le fournisseur ne sait pas cloisonner, et nomme le triplet OVH comme
- * cas d'école. Le second client de ce module est déjà identifié.
+ * à portée large que le fournisseur ne sait pas cloisonner.
  *
  * La génération n'existe pas hors ligne, le sel du serveur n'étant exposé par aucune route :
  * il faut appeler `POST /api/generate`, et il n'y a rien d'autre à appeler. Il n'existe ni
