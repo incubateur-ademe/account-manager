@@ -7,10 +7,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { lisLesComptes } from "@/connectors";
 import { resumeParSysteme } from "@/core/acces";
 import { estPhaseTerminale } from "@/core/appartenance";
-import { FOURNISSEUR_PERIMETRE, fraicheurDe } from "@/core/collecte";
+import { fraicheurDe } from "@/core/collecte";
 import { ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
 import { LIBELLE_PHASE } from "@/core/libelle-startup";
@@ -71,73 +70,63 @@ export default async function FicheStartupPage({ params }: Props) {
   const { thresholds, startups: reglesStartups } = policy();
   const today = new Date();
 
-  const [startup, dernierePasse, systemesLus, personnes, proposables, phases, servicesLus] =
-    await Promise.all([
-      prisma.startup.findUnique({
-        where: { ghid },
-        select: {
-          ghid: true,
-          name: true,
-          currentPhase: true,
-          phaseStart: true,
-          firstSeenAt: true,
-          lastSeenAt: true,
-          vanishedAt: true,
+  const [startup, dernierePasse, personnes, proposables, phases, servicesLus] = await Promise.all([
+    prisma.startup.findUnique({
+      where: { ghid },
+      select: {
+        ghid: true,
+        name: true,
+        currentPhase: true,
+        phaseStart: true,
+        firstSeenAt: true,
+        lastSeenAt: true,
+        vanishedAt: true,
+      },
+    }),
+    dernierPassageAbouti(),
+    // Ni `until` ni la date du jour ne bornent cette lecture : les rattachements
+    // qu'une échéance a rattrapés sont précisément ceux dont le noyau tire la liste
+    // des expirés, et les écarter ici la viderait sans que rien ne le dise.
+    prisma.person.findMany({
+      where: {
+        OR: [
+          { startups: { has: ghid } },
+          { startupAssignments: { some: { startupGhid: ghid, endedAt: null } } },
+        ],
+      },
+      select: {
+        id: true,
+        username: true,
+        fullname: true,
+        missionEnd: true,
+        vanishedAt: true,
+        attachment: true,
+        startups: true,
+        startupAssignments: {
+          where: { endedAt: null },
+          select: { id: true, startupGhid: true, until: true, endedAt: true },
         },
-      }),
-      dernierPassageAbouti(),
-      // La colonne des accès affirme ce que chaque système porte : sans savoir lesquels ont
-      // été lus, un système jamais collecté s'y lit exactement comme un système sans
-      // accès, et l'écran d'où l'on part couper des accès conclurait qu'il n'y a rien à
-      // couper.
-      prisma.syncRun.findMany({
-        where: { capability: "list", status: { in: ["OK", "PARTIAL"] } },
-        distinct: ["provider"],
-        select: { provider: true },
-      }),
-      // Ni `until` ni la date du jour ne bornent cette lecture : les rattachements
-      // qu'une échéance a rattrapés sont précisément ceux dont le noyau tire la liste
-      // des expirés, et les écarter ici la viderait sans que rien ne le dise.
-      prisma.person.findMany({
-        where: {
-          OR: [
-            { startups: { has: ghid } },
-            { startupAssignments: { some: { startupGhid: ghid, endedAt: null } } },
-          ],
+        scopeOverride: { select: { decision: true } },
+        // Un départ déjà ouvert désigne un geste en cours : la ligne reste cochable,
+        // mais elle n'est pas proposée d'avance. Borné au départ : le motif qui la
+        // consomme annonce un départ en cours, et une arrivée remontée ici le ferait
+        // mentir.
+        accessCases: {
+          where: { kind: "OFFBOARDING", state: { in: [...ETATS_VIVANTS] } },
+          select: { id: true },
         },
-        select: {
-          id: true,
-          username: true,
-          fullname: true,
-          missionEnd: true,
-          vanishedAt: true,
-          attachment: true,
-          startups: true,
-          startupAssignments: {
-            where: { endedAt: null },
-            select: { id: true, startupGhid: true, until: true, endedAt: true },
-          },
-          scopeOverride: { select: { decision: true } },
-          // Un départ déjà ouvert désigne un geste en cours : la ligne reste cochable,
-          // mais elle n'est pas proposée d'avance. Borné au départ : le motif qui la
-          // consomme annonce un départ en cours, et une arrivée remontée ici le ferait
-          // mentir.
-          accessCases: {
-            where: { kind: "OFFBOARDING", state: { in: [...ETATS_VIVANTS] } },
-            select: { id: true },
-          },
-        },
-      }),
-      // Quatre-vingt-quinze personnes : une lecture complète coûte moins qu'une
-      // recherche par frappe, et le champ propose alors les mêmes que l'écran des
-      // personnes, y compris celles qui ne sont pas encore rattachées ici.
-      prisma.person.findMany({
-        select: { username: true, fullname: true, missionEnd: true, vanishedAt: true },
-        orderBy: { fullname: "asc" },
-      }),
-      phasesDesStartups(),
-      lireLesServicesDeLaStartup(ghid),
-    ]);
+      },
+    }),
+    // Quatre-vingt-quinze personnes : une lecture complète coûte moins qu'une
+    // recherche par frappe, et le champ propose alors les mêmes que l'écran des
+    // personnes, y compris celles qui ne sont pas encore rattachées ici.
+    prisma.person.findMany({
+      select: { username: true, fullname: true, missionEnd: true, vanishedAt: true },
+      orderBy: { fullname: "asc" },
+    }),
+    phasesDesStartups(),
+    lireLesServicesDeLaStartup(ghid),
+  ]);
 
   if (!startup) {
     notFound();
@@ -153,12 +142,6 @@ export default async function FicheStartupPage({ params }: Props) {
   const accesAuxServices = services
     .flatMap((service) => service.acces)
     .reduce((total, ligne) => total + ligne.ressources.length, 0);
-
-  const systemesCollectes = systemesLus
-    .map((releve) => releve.provider)
-    .filter((provider) => provider !== FOURNISSEUR_PERIMETRE && lisLesComptes(provider))
-    .map((provider) => NOMMAGE.systeme(provider))
-    .sort((a, b) => a.localeCompare(b, "fr"));
 
   const accesLus = await lireLesAcces(personnes.map((personne) => personne.id));
   const accesParPersonne = new Map(
@@ -358,7 +341,6 @@ export default async function FicheStartupPage({ params }: Props) {
         echus={echus}
         collecteJamaisFaite={dernierePasse === null}
         sortieLe={startup.vanishedAt}
-        systemesCollectes={systemesCollectes}
         personnesProposables={personnesProposables}
       />
 

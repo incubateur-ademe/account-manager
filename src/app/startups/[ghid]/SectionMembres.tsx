@@ -31,7 +31,6 @@ export function SectionMembres({
   echus,
   collecteJamaisFaite,
   sortieLe,
-  systemesCollectes,
   personnesProposables,
 }: {
   ghid: string;
@@ -41,7 +40,6 @@ export function SectionMembres({
   collecteJamaisFaite: boolean;
   /** Date à laquelle l'incubateur a cessé de rendre cette startup, s'il l'a fait. */
   sortieLe: Date | null;
-  systemesCollectes: readonly string[];
   personnesProposables: readonly PersonneProposable[];
 }) {
   return (
@@ -78,140 +76,118 @@ export function SectionMembres({
           <p className={fr.cx("fr-mt-2w")}>Aucune personne n'est rattachée à cette startup.</p>
         )
       ) : (
-        <>
-          <TableCustom
-            className={fr.cx("fr-mt-2w")}
-            header={[
-              { children: "Personne" },
-              { children: "Statut" },
-              { children: "Échéance" },
-              { children: "Origine" },
-              { children: "Accès" },
-              { children: "" },
-            ]}
-            body={membres.map((membre) => ({
-              key: membre.username,
-              row: [
-                {
-                  children: (
-                    <span>
-                      <Link href={`/personnes/${encodeURIComponent(membre.username)}`}>
-                        {membre.fullname}
-                      </Link>
-                      <br />
-                      <span className={fr.cx("fr-text--sm")}>{membre.username}</span>
-                    </span>
-                  ),
-                },
-                {
-                  children: (
-                    <Badge severity={SEVERITE_STATUT[membre.statut]} noIcon>
-                      {LIBELLE_STATUT[membre.statut]}
-                    </Badge>
-                  ),
-                },
-                {
-                  children: membre.echeance ? dateFr.format(membre.echeance) : <Absent />,
-                },
-                {
-                  // Les cellules ne passent pas à la ligne par défaut : ses phrases poussaient
-                  // la colonne des accès hors du tableau.
-                  style: { whiteSpace: "normal" },
-                  children: (
-                    <span>
-                      {membre.origine === "manuel" ? null : "Collecté"}
-                      {membre.origine === "les-deux" ? <br /> : null}
-                      {membre.manuel ? (
-                        <>Manuel, jusqu'au {dateFr.format(membre.manuel.until)}</>
-                      ) : null}
-                      {/* Il n'ajoute pas la qualité de membre, que la collecte porte
+        <TableCustom
+          className={fr.cx("fr-mt-2w")}
+          header={[
+            { children: "Personne" },
+            { children: "Statut" },
+            { children: "Échéance" },
+            { children: "Origine" },
+            { children: "Accès" },
+            { children: "" },
+          ]}
+          body={membres.map((membre) => ({
+            key: membre.username,
+            row: [
+              {
+                children: (
+                  <span>
+                    <Link href={`/personnes/${encodeURIComponent(membre.username)}`}>
+                      {membre.fullname}
+                    </Link>
+                    <br />
+                    <span className={fr.cx("fr-text--sm")}>{membre.username}</span>
+                  </span>
+                ),
+              },
+              {
+                children: (
+                  <Badge severity={SEVERITE_STATUT[membre.statut]} noIcon>
+                    {LIBELLE_STATUT[membre.statut]}
+                  </Badge>
+                ),
+              },
+              {
+                children: membre.echeance ? dateFr.format(membre.echeance) : <Absent />,
+              },
+              {
+                // Les cellules ne passent pas à la ligne par défaut : ses phrases poussaient
+                // la colonne des accès hors du tableau.
+                style: { whiteSpace: "normal" },
+                children: (
+                  <span>
+                    {membre.origine === "manuel" ? null : "Collecté"}
+                    {membre.origine === "les-deux" ? <br /> : null}
+                    {membre.manuel ? (
+                      <>Manuel, jusqu'au {dateFr.format(membre.manuel.until)}</>
+                    ) : null}
+                    {/* Il n'ajoute pas la qualité de membre, que la collecte porte
                           déjà, mais l'échéance affichée à gauche est bien la plus
                           lointaine des deux : le retirer peut donc avancer une coupure. */}
-                      {membre.origine === "les-deux" ? (
-                        <>
-                          <br />
-                          <span className={fr.cx("fr-text--sm")}>
-                            La collecte la rattache déjà. Ce rattachement manuel ne change que son
-                            échéance.
-                          </span>
-                        </>
-                      ) : null}
-                      {/* Couper ce rattachement ne la sortirait pas de l'incubateur : son
+                    {membre.origine === "les-deux" ? (
+                      <>
+                        <br />
+                        <span className={fr.cx("fr-text--sm")}>
+                          La collecte la rattache déjà. Ce rattachement manuel ne change que son
+                          échéance.
+                        </span>
+                      </>
+                    ) : null}
+                    {/* Couper ce rattachement ne la sortirait pas de l'incubateur : son
                           appartenance passe aussi par une équipe, qui ne dépend d'aucune
                           startup. */}
-                      {membre.parEquipe ? (
-                        <>
-                          <br />
-                          <span className={fr.cx("fr-text--sm")}>
-                            Rattachée aussi par une équipe transverse.
-                          </span>
-                        </>
-                      ) : null}
+                    {membre.parEquipe ? (
+                      <>
+                        <br />
+                        <span className={fr.cx("fr-text--sm")}>
+                          Rattachée aussi par une équipe transverse.
+                        </span>
+                      </>
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                // Des rôles en toutes lettres tiennent rarement sur une ligne.
+                style: { whiteSpace: "normal", minWidth: "22rem" },
+                children:
+                  membre.acces.length === 0 ? (
+                    <Absent mention="aucun" />
+                  ) : (
+                    <span>
+                      {membre.acces.map((systeme, rang) => (
+                        <span key={systeme.systeme}>
+                          {rang > 0 ? <br /> : null}
+                          {systeme.systeme} :{" "}
+                          {systeme.roles.length === 0 ? (
+                            <Absent mention="aucun accès" />
+                          ) : (
+                            systeme.roles.join(", ")
+                          )}
+                          {systeme.incertains.map((incertain) => (
+                            <span key={incertain.methode}>
+                              {" "}
+                              <Badge severity="warning" small noIcon>
+                                {RATTACHEMENT_IDENTITE[incertain.methode].libelle} :{" "}
+                                {incertain.nombre}
+                              </Badge>
+                            </span>
+                          ))}
+                        </span>
+                      ))}
                     </span>
                   ),
-                },
-                {
-                  // Des rôles en toutes lettres tiennent rarement sur une ligne.
-                  style: { whiteSpace: "normal", minWidth: "22rem" },
-                  children:
-                    membre.acces.length === 0 ? (
-                      <Absent mention="aucun" />
-                    ) : (
-                      <span>
-                        {membre.acces.map((systeme, rang) => (
-                          <span key={systeme.systeme}>
-                            {rang > 0 ? <br /> : null}
-                            {systeme.systeme} :{" "}
-                            {systeme.roles.length === 0 ? (
-                              <Absent mention="aucun accès" />
-                            ) : (
-                              systeme.roles.join(", ")
-                            )}
-                            {systeme.incertains.map((incertain) => (
-                              <span key={incertain.methode}>
-                                {" "}
-                                <Badge severity="warning" small noIcon>
-                                  {RATTACHEMENT_IDENTITE[incertain.methode].libelle} :{" "}
-                                  {incertain.nombre}
-                                </Badge>
-                              </span>
-                            ))}
-                          </span>
-                        ))}
-                      </span>
-                    ),
-                },
-                {
-                  children:
-                    membre.idManuel === null ? null : (
-                      <RetirerRattachement id={membre.idManuel} cible={membre.fullname} />
-                    ),
-                },
-              ],
-            }))}
-          />
-
-          <p className={fr.cx("fr-text--sm", "fr-mt-2w")}>
-            Les accès qu'aucune collecte n'a encore datés disparus, repliés par système. Un accès
-            déjà fermé peut figurer ici. Un compte rattaché sur une ressemblance de nom, ou sans
-            preuve, ne fera jamais couper d'accès.
-          </p>
-          <p className={fr.cx("fr-text--sm")}>
-            Systèmes lus à ce jour :{" "}
-            {systemesCollectes.length === 0 ? "aucun" : systemesCollectes.join(", ")}. Un système
-            absent n'a jamais été lu, et sa colonne vide ne dit pas qu'il n'y a pas d'accès.
-          </p>
-        </>
+              },
+              {
+                children:
+                  membre.idManuel === null ? null : (
+                    <RetirerRattachement id={membre.idManuel} cible={membre.fullname} />
+                  ),
+              },
+            ],
+          }))}
+        />
       )}
-
-      {/* Sans cette phrase, l'absence d'une personne se lirait comme la preuve qu'elle
-          ne travaille pas ici, alors que la collecte ne rend que ce que l'espace-membre
-          range sous cette startup. */}
-      <p className={fr.cx("fr-text--sm")}>
-        Cette liste dit qui l'espace-membre rattache à cette startup, plus les rattachements posés à
-        la main. Ce n'est pas la liste de qui y travaille. Une personne que seule une équipe
-        transverse rattache à l'incubateur n'y figure que si quelqu'un l'y a rattachée à la main.
-      </p>
 
       {/* Un rattachement que le temps a rattrapé ne se retrouve nulle part ailleurs :
           la personne a simplement quitté la liste, sans que rien ne le date. */}
