@@ -136,7 +136,7 @@ export default async function ModelesPage() {
               const comptes = parProprietaire.get(startup.ghid) ?? AUCUNE;
               return [
                 <div key="s">
-                  <Link href={`/modeles/startup/${encodeURIComponent(startup.ghid)}`}>
+                  <Link href={`/startups/${encodeURIComponent(startup.ghid)}/modele`}>
                     {startup.name}
                   </Link>
                   {startup.vanishedAt ? (
@@ -172,7 +172,7 @@ export default async function ModelesPage() {
                   const comptes = parProprietaire.get(ghid) ?? AUCUNE;
                   return (
                     <li key={ghid}>
-                      <Link href={`/modeles/startup/${encodeURIComponent(ghid)}`}>{ghid}</Link>{" "}
+                      <Link href={`/startups/${encodeURIComponent(ghid)}/modele`}>{ghid}</Link>{" "}
                       <span className={fr.cx("fr-text--sm")}>
                         ({etapes(comptes, "ONBOARDING")} à l'arrivée,{" "}
                         {etapes(comptes, "OFFBOARDING")} au départ)

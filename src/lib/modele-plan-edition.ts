@@ -54,7 +54,7 @@ function refus(erreur: string): ResultatDEcriture {
 function cheminsDuModele(proprietaire: string): string[] {
   return [
     "/modeles",
-    proprietaire === CLE_INCUBATEUR ? "/modeles/incubateur" : `/modeles/startup/${proprietaire}`,
+    proprietaire === CLE_INCUBATEUR ? "/modeles/incubateur" : `/startups/${proprietaire}/modele`,
   ];
 }
 

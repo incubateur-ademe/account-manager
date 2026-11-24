@@ -305,6 +305,72 @@ export function assemblerMembres(
 }
 
 /**
+ * L'ordre dans lequel une équipe se lit : ce qui appelle un geste d'abord. Une
+ * échéance lointaine et une échéance absente partagent le dernier rang, aucune des
+ * deux ne demandant rien.
+ */
+const RANG_D_URGENCE: Record<Statut, number> = {
+  SORTI: 0,
+  A_TRAITER: 1,
+  EN_SURSIS: 2,
+  BIENTOT: 3,
+  ACTIF: 4,
+  SANS_ECHEANCE: 4,
+  ANCIEN: 5,
+};
+
+export interface MembresRepartis<M> {
+  /** Tout le monde sauf les anciens, du plus urgent au plus calme. */
+  equipe: M[];
+  anciensAvecAcces: M[];
+  anciensSansAcces: M[];
+}
+
+/**
+ * Les membres en trois groupes. Un ancien sans compte vivant n'appelle aucun geste,
+ * et mêlé aux autres il noie ceux qui en appellent un. Un ancien qui garde un compte
+ * reste en vue : c'est l'écart que l'écran existe pour montrer.
+ *
+ * Une personne sortie du référentiel ne se range jamais parmi les anciens, quelle que
+ * soit son échéance : sa sortie prime, et elle ouvre la liste.
+ */
+export function repartirLesMembres<
+  M extends { statut: Statut; fullname: string; username: string },
+>(membres: readonly M[], gardeUnAcces: (membre: M) => boolean): MembresRepartis<M> {
+  const parNom = (a: M, b: M): number =>
+    a.fullname.localeCompare(b.fullname, "fr") || a.username.localeCompare(b.username, "fr");
+
+  const anciens = membres.filter((membre) => membre.statut === "ANCIEN").sort(parNom);
+
+  return {
+    equipe: membres
+      .filter((membre) => membre.statut !== "ANCIEN")
+      .sort((a, b) => RANG_D_URGENCE[a.statut] - RANG_D_URGENCE[b.statut] || parNom(a, b)),
+    anciensAvecAcces: anciens.filter(gardeUnAcces),
+    anciensSansAcces: anciens.filter((membre) => !gardeUnAcces(membre)),
+  };
+}
+
+/**
+ * Vrai quand le dernier passage abouti n'a pas revu cette startup sans pour autant
+ * dater sa disparition : sa phase est alors celle d'un passage plus ancien.
+ *
+ * La comparaison est exacte et non au jour près. Un passage écrit le même instant sur
+ * sa propre trace et sur chaque startup qu'il revoit, donc un écart, même d'une
+ * seconde, dit que la startup vient d'un passage antérieur.
+ */
+export function phaseNonRelue(
+  startup: { lastSeenAt: Date; vanishedAt: Date | null },
+  dernierPassage: Date | null,
+): boolean {
+  return (
+    startup.vanishedAt === null &&
+    dernierPassage !== null &&
+    startup.lastSeenAt.getTime() < dernierPassage.getTime()
+  );
+}
+
+/**
  * Ce qui empêche de proposer quelqu'un au traitement groupé d'une startup qui
  * s'arrête. Aucune de ces raisons ne l'exclut de l'écran : elles disent pourquoi la
  * case n'est pas cochée d'avance, et l'opérateur reste libre de la cocher.

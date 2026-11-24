@@ -4,8 +4,11 @@ import { NOMMAGE } from "@/lib/acces";
 
 import {
   type AccesLu,
+  accesDesMembres,
   assemblerLesServices,
   type RessourceLue,
+  repartirLesAcces,
+  signauxDesServices,
   suggererRessources,
 } from "./services-startup";
 
@@ -213,6 +216,80 @@ describe("les services d'une startup, tirés de la collecte", () => {
     expect(ressourcesVues).not.toContain("Organisation incubateur-ademe");
     expect(ressourcesVues).not.toContain("Équipe Dev");
     expect(ressourcesVues).not.toContain("autre-app, osc-fr1");
+
+    // When la fiche de la startup demande ce que chacun tient pour elle, en sachant où
+    // chacun garde un compte vivant. Lina en a trois, Bastien un seul, et Noé, ancien de
+    // l'équipe, n'en a qu'un sur un système où la startup n'a rien.
+    const parMembre = accesDesMembres(
+      services,
+      new Map([
+        ["lina.martin", ["GitHub", "Notion", "Scalingo"]],
+        ["bastien.roux", ["Scalingo"]],
+        ["dana", ["GitHub"]],
+        ["noe.ancien", ["Notion"]],
+      ]),
+    );
+
+    // Then ce qu'une personne tient pour la startup se lit par système, et un système où
+    // elle n'y tient rien passe de l'autre côté. GitHub ne s'y répète pas pour Lina, alors
+    // qu'elle y tient aussi l'organisation et une autre équipe.
+    expect(parMembre.get("lina.martin")).toEqual({
+      ici: [
+        { systeme: "GitHub", roles: ["Membre"], incertains: [] },
+        { systeme: "Scalingo", roles: ["Collaborateur"], incertains: [] },
+      ],
+      ailleurs: ["Notion"],
+    });
+    // Then une ressemblance de nom reste marquée sur la ligne qu'elle porte
+    expect(parMembre.get("dana")?.ici).toEqual([
+      { systeme: "GitHub", roles: ["Membre"], incertains: ["HEURISTIC"] },
+    ]);
+    // Then un compte vivant sans rien pour la startup suffit à dire qu'un accès est gardé,
+    // et un accès tenu ici se lit même pour qui n'a déclaré aucun compte
+    expect(parMembre.get("noe.ancien")).toEqual({ ici: [], ailleurs: ["Notion"] });
+    expect(parMembre.get("camille.leroy")).toEqual({
+      ici: [{ systeme: "GitHub", roles: ["Membre"], incertains: [] }],
+      ailleurs: [],
+    });
+    // Then ni le compte de service ni le compte isolé ne deviennent des personnes
+    expect([...parMembre.keys()].sort()).toEqual([
+      "bastien.roux",
+      "camille.leroy",
+      "dana",
+      "lina.martin",
+      "noe.ancien",
+    ]);
+
+    // Then les deux écarts que la fiche annonce sont Bastien, parti de l'équipe, et le
+    // compte que personne ne porte. Le compte de service n'en est pas un.
+    expect(signauxDesServices(services)).toEqual({ horsEquipe: 1, isoles: 1 });
+    expect(signauxDesServices([])).toEqual({ horsEquipe: 0, isoles: 0 });
+
+    // When l'écran des services sépare ce qui est à vérifier du reste
+    const { aVerifier, parSysteme } = repartirLesAcces(services);
+
+    // Then les mêmes deux écarts sortent en tête, tous systèmes confondus, chacun avec le
+    // système où il se trouve
+    expect(
+      aVerifier.map(({ systeme, compte, titulaire }) => [systeme, compte, titulaire.type]),
+    ).toEqual([
+      ["GitHub", "AntoineConegero", "isole"],
+      ["Scalingo", "bastien@exemple.fr", "personne"],
+    ]);
+
+    // Then le reste garde l'équipe et le compte de service, système par système, et
+    // aucune ligne ne figure des deux côtés ni ne se perd
+    expect(
+      parSysteme.map(({ systeme, acces }) => [systeme, acces.map(({ compte }) => compte)]),
+    ).toEqual([
+      ["GitHub", ["camille-gh", "dana", "lina-gh"]],
+      ["Scalingo", ["ci@exemple.fr", "lina@exemple.fr"]],
+    ]);
+    expect(aVerifier.length + parSysteme.flatMap(({ acces }) => acces).length).toBe(
+      services.flatMap(({ acces }) => acces).length,
+    );
+    // Then les ressources rattachées d'un système restent lisibles quoi qu'on en retire
+    expect(parSysteme.map(({ rattachees }) => rattachees.length)).toEqual([1, 1]);
   });
 
   it("propose ce qui reprend le nom de la startup, sans ce qui est déjà pris ni le contenu de ce qu'il propose", () => {

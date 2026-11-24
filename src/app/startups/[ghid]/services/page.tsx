@@ -1,27 +1,31 @@
 import { fr } from "@codegouvfr/react-dsfr";
+import { Accordion } from "@codegouvfr/react-dsfr/Accordion";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Breadcrumb } from "@codegouvfr/react-dsfr/Breadcrumb";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
+import { Fragment, type JSX, type ReactNode } from "react";
 import { connecteur } from "@/connectors";
+import { fraicheurDe } from "@/core/collecte";
 import {
   assemblerLesServices,
   type GroupeDeRessources,
   type LigneDAccesDeStartup,
   type RessourceTenue,
+  repartirLesAcces,
   suggererRessources,
 } from "@/core/services-startup";
 import { NOMMAGE } from "@/lib/acces";
 import { prisma } from "@/lib/db";
+import { policy } from "@/lib/policy";
 import { lireLesRessourcesRattachables, lireLesServicesDeLaStartup } from "@/lib/services-startup";
 import { requireOperateur } from "@/lib/session";
-import { Absent } from "@/ui/Absent";
-import { dateCourte, dateFr } from "@/ui/dates";
+import { dateCourte } from "@/ui/dates";
 import { RATTACHEMENT_IDENTITE } from "@/ui/severites";
 import { TableCustom } from "@/ui/TableCustom";
 
+import { EnTeteDeStartup, SELECTION_EN_TETE } from "../EnTete";
 import { BoutonDetacher, BoutonRattacher, ChoisirUneRessource } from "./Rattachement";
 
 export const dynamic = "force-dynamic";
@@ -50,8 +54,8 @@ function Titulaire({ ligne }: { ligne: LigneDAccesDeStartup }) {
           </Link>
           {titulaire.horsEquipe ? (
             <>
-              <br />
-              <Badge severity="info" small noIcon>
+              {" "}
+              <Badge as="span" severity="info" small noIcon>
                 Hors équipe
               </Badge>
             </>
@@ -61,22 +65,26 @@ function Titulaire({ ligne }: { ligne: LigneDAccesDeStartup }) {
     case "compte-de-service":
       return (
         <span>
-          {titulaire.libelle}
-          <br />
-          <Badge severity="info" small noIcon>
+          {titulaire.libelle}{" "}
+          <Badge as="span" severity="info" small noIcon>
             Compte de service
           </Badge>
         </span>
       );
     case "isole":
       return (
-        <Badge severity="warning" small noIcon>
+        <Badge as="span" severity="warning" small noIcon>
           Compte isolé
         </Badge>
       );
   }
 }
 
+/**
+ * Une par ligne. Mises à la suite, elles laissaient un séparateur pendre au bout de
+ * chaque ligne dès qu'un libellé ne tenait pas à côté du précédent, et plusieurs
+ * libellés portent eux-mêmes une virgule.
+ */
 function Ressources({ ressources }: { ressources: readonly RessourceTenue[] }) {
   return ressources.map((ressource, rang) => (
     <Fragment key={`${ressource.libelle}|${ressource.url}`}>
@@ -96,8 +104,8 @@ function Compte({ ligne }: { ligne: LigneDAccesDeStartup }) {
       {ligne.compte}
       {incertain ? (
         <>
-          <br />
-          <Badge severity="warning" small noIcon>
+          {" "}
+          <Badge as="span" severity="warning" small noIcon>
             {rattachement.libelle}
           </Badge>
         </>
@@ -116,12 +124,49 @@ function Ressource({ libelle, url }: { libelle: string; url: string | null }) {
   );
 }
 
+/**
+ * Les deux tableaux d'accès partagent leurs colonnes et leurs largeurs. Posés l'un sous
+ * l'autre avec des colonnes calculées chacune sur son contenu, ils ne s'alignaient sur
+ * rien et se lisaient comme deux écrans différents.
+ */
+const COLONNES = [
+  { titre: "Système", largeur: "13%" },
+  { titre: "Titulaire", largeur: "18%" },
+  { titre: "Compte", largeur: "20%" },
+  { titre: "Rôle", largeur: "13%" },
+  { titre: "Ressources", largeur: "26%" },
+  { titre: "Constaté depuis", largeur: "10%" },
+] as const;
+
+const EN_TETES = COLONNES.map(({ titre }) => ({ children: titre }));
+
+type Cellule = JSX.IntrinsicElements["td"];
+
+interface LigneDeTableau {
+  key: string;
+  row: Cellule[];
+}
+
+function cellulesDAcces(systeme: ReactNode, ligne: LigneDAccesDeStartup): Cellule[] {
+  return [
+    systeme,
+    <Titulaire key="titulaire" ligne={ligne} />,
+    <Compte key="compte" ligne={ligne} />,
+    ligne.role,
+    <Ressources key="ressources" ressources={ligne.ressources} />,
+    dateCourte.format(ligne.constateDepuis),
+  ].map((children, rang) => ({
+    children,
+    style: { width: COLONNES[rang]?.largeur, whiteSpace: "normal" as const },
+  }));
+}
+
 export default async function ServicesDeLaStartupPage({ params }: Props) {
   await requireOperateur();
 
   const { ghid } = await params;
   const [startup, lecture, rattachables, passages] = await Promise.all([
-    prisma.startup.findUnique({ where: { ghid }, select: { ghid: true, name: true } }),
+    prisma.startup.findUnique({ where: { ghid }, select: SELECTION_EN_TETE }),
     lireLesServicesDeLaStartup(ghid),
     lireLesRessourcesRattachables(),
     prisma.syncRun.findMany({
@@ -142,7 +187,78 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
     aujourdHui: new Date(),
     nommage: NOMMAGE,
   });
+  const { aVerifier, parSysteme } = repartirLesAcces(services);
+  const constatesSur = new Map(services.map((service) => [service.provider, service.acces.length]));
   const dernierPassage = new Map(passages.map((passage) => [passage.provider, passage.startedAt]));
+  const maintenant = new Date();
+  const seuilDeFraicheur = policy().thresholds.collectStaleHours;
+
+  // Un seul tableau pour tous les systèmes. Le nom d'un système ne s'écrit que sur sa
+  // première ligne, et sa collecte ne se dit que si elle manque ou date : la même date
+  // répétée sous chaque système n'apprenait rien.
+  const lignesDeLEquipe = parSysteme.flatMap((service): LigneDeTableau[] => {
+    const passage = dernierPassage.get(service.provider);
+    const retard =
+      passage === undefined
+        ? "jamais collecté"
+        : fraicheurDe(passage, maintenant, seuilDeFraicheur).perimee
+          ? `collecte du ${dateCourte.format(passage)}`
+          : null;
+    // En texte et non en badge : plus large que sa colonne, le badge se coupait en deux
+    // et décalait ce tableau par rapport à celui du dessus.
+    const systeme = (
+      <span>
+        <strong>{service.systeme}</strong>
+        {retard === null ? null : (
+          <>
+            <br />
+            <span
+              className={fr.cx("fr-text--xs")}
+              style={{ color: "var(--text-default-warning)", whiteSpace: "nowrap" }}
+            >
+              {retard}
+            </span>
+          </>
+        )}
+      </span>
+    );
+
+    const sansLigne =
+      connecteur(service.provider)?.contract.accesNonLus ??
+      (service.acces.length > 0
+        ? null
+        : (constatesSur.get(service.provider) ?? 0) > 0
+          ? "Aucun accès tenu par l'équipe."
+          : "Aucun accès constaté sur ses ressources rattachées.");
+    if (sansLigne !== null) {
+      return [
+        {
+          key: service.provider,
+          row: [
+            {
+              children: systeme,
+              style: { width: COLONNES[0].largeur, whiteSpace: "normal" as const },
+            },
+            {
+              colSpan: COLONNES.length - 1,
+              style: { whiteSpace: "normal" as const },
+              children: sansLigne,
+            },
+          ],
+        },
+      ];
+    }
+
+    return service.acces.map((ligne, rang) => ({
+      key: `${service.provider}|${ligne.compte}|${ligne.role}`,
+      row: cellulesDAcces(
+        // Redit hors écran sur les lignes suivantes : un lecteur d'écran lit une cellule
+        // sans voir celle du dessus.
+        rang === 0 ? systeme : <span className={fr.cx("fr-sr-only")}>{service.systeme}</span>,
+        ligne,
+      ),
+    }));
+  });
 
   const suggestions = suggererRessources({
     startup,
@@ -156,7 +272,7 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
   const libelles = new Map(
     rattachables.ressources.map((ressource) => [ressource.id, ressource.label]),
   );
-  const parSysteme = new Map<string, { id: string; libelle: string }[]>();
+  const parNomDeSysteme = new Map<string, { id: string; libelle: string }[]>();
   for (const ressource of rattachables.ressources) {
     const couverte =
       rattacheesIci.has(ressource.id) ||
@@ -166,12 +282,12 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
     }
     const parent = ressource.parentId === null ? undefined : libelles.get(ressource.parentId);
     const systeme = NOMMAGE.systeme(ressource.provider);
-    parSysteme.set(systeme, [
-      ...(parSysteme.get(systeme) ?? []),
+    parNomDeSysteme.set(systeme, [
+      ...(parNomDeSysteme.get(systeme) ?? []),
       { id: ressource.id, libelle: parent ? `${ressource.label} (${parent})` : ressource.label },
     ]);
   }
-  const groupes: GroupeDeRessources[] = [...parSysteme]
+  const groupes: GroupeDeRessources[] = [...parNomDeSysteme]
     .map(([systeme, ressources]) => ({
       systeme,
       ressources: ressources.sort((a, b) => a.libelle.localeCompare(b.libelle, "fr")),
@@ -181,38 +297,17 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
   const rattachees = services.flatMap((service) =>
     service.rattachees.map((ressource) => ({ ...ressource, systeme: service.systeme })),
   );
-  const lignes = services.flatMap((service) => service.acces);
-  const acces = lignes.reduce((total, ligne) => total + ligne.ressources.length, 0);
-  const horsEquipe = new Set(
-    lignes.flatMap(({ titulaire }) =>
-      titulaire.type === "personne" && titulaire.horsEquipe ? [titulaire.username] : [],
-    ),
-  ).size;
+  const isoles = aVerifier.some(({ titulaire }) => titulaire.type === "isole");
 
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
       <Breadcrumb
-        currentPageLabel="Services"
+        currentPageLabel={startup.name}
         homeLinkProps={{ href: "/" }}
-        segments={[
-          { label: "Startups", linkProps: { href: "/startups" } },
-          {
-            label: startup.name,
-            linkProps: { href: `/startups/${encodeURIComponent(startup.ghid)}` },
-          },
-        ]}
+        segments={[{ label: "Startups", linkProps: { href: "/startups" } }]}
       />
 
-      <h1 className={fr.cx("fr-mb-1w")}>Les services de {startup.name}</h1>
-      <p>
-        {rattachees.length} ressource{rattachees.length > 1 ? "s" : ""} rattachée
-        {rattachees.length > 1 ? "s" : ""}, {acces} accès constaté
-        {acces > 1 ? "s" : ""}
-        {horsEquipe > 0
-          ? `, dont ${horsEquipe} personne${horsEquipe > 1 ? "s" : ""} hors de l'équipe`
-          : ""}
-        .
-      </p>
+      <EnTeteDeStartup startup={startup} onglet="services" />
 
       {services.length === 0 ? (
         <p>
@@ -221,75 +316,69 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
         </p>
       ) : null}
 
-      {services.map((service) => {
-        const passage = dernierPassage.get(service.provider);
-        const accesNonLus = connecteur(service.provider)?.contract.accesNonLus;
-        return (
-          <section key={service.provider} className={fr.cx("fr-mt-4w")}>
-            <h2 className={fr.cx("fr-h5", "fr-mb-1v")}>{service.systeme}</h2>
-            <p className={fr.cx("fr-text--sm")}>
-              {passage ? (
-                `Dernière collecte le ${dateFr.format(passage)}`
-              ) : (
-                <Absent mention="jamais collecté" />
-              )}
-            </p>
-            {accesNonLus ? (
-              <p>{accesNonLus}</p>
-            ) : service.acces.length === 0 ? (
-              <p>Aucun accès constaté sur ses ressources rattachées.</p>
-            ) : (
-              <TableCustom
-                compact
-                header={[
-                  { children: "Personne" },
-                  { children: "Compte" },
-                  { children: "Rôle" },
-                  { children: "Ressources" },
-                  { children: "Constaté depuis" },
-                ]}
-                body={service.acces.map((ligne) => ({
-                  key: `${ligne.compte}|${ligne.role}`,
-                  row: [
-                    { children: <Titulaire ligne={ligne} /> },
-                    { children: <Compte ligne={ligne} /> },
-                    { children: ligne.role },
-                    { children: <Ressources ressources={ligne.ressources} /> },
-                    { children: dateFr.format(ligne.constateDepuis) },
-                  ],
-                }))}
-              />
-            )}
-          </section>
-        );
-      })}
-
-      {rattachees.length > 0 ? (
-        <section className={fr.cx("fr-mt-6w")}>
-          <h2 className={fr.cx("fr-h5")}>Ressources rattachées</h2>
+      {/* En tête et tous systèmes confondus : c'est l'écart que cet écran existe pour
+          montrer, et rangé par système il se perdait entre les lignes de l'équipe. */}
+      {aVerifier.length > 0 ? (
+        <section className={fr.cx("fr-mb-5w")}>
+          <h2 className={fr.cx("fr-h5")}>Accès à vérifier</h2>
           <TableCustom
             compact
-            header={[
-              { children: "Système" },
-              { children: "Ressource" },
-              { children: "Rattachée le" },
-              { children: "" },
-            ]}
-            body={rattachees.map((ressource) => ({
-              key: ressource.rattachementId,
-              row: [
-                { children: ressource.systeme },
-                { children: <Ressource libelle={ressource.libelle} url={ressource.url} /> },
-                { children: dateCourte.format(ressource.rattacheeLe) },
-                { children: <BoutonDetacher rattachementId={ressource.rattachementId} /> },
-              ],
+            header={EN_TETES}
+            body={aVerifier.map((ligne) => ({
+              key: `${ligne.systeme}|${ligne.compte}|${ligne.role}`,
+              row: cellulesDAcces(ligne.systeme, ligne),
             }))}
           />
+          {isoles ? (
+            <p className={fr.cx("fr-mt-2w", "fr-mb-0")}>
+              <Link className={fr.cx("fr-link", "fr-text--sm")} href="/comptes-isoles">
+                Traiter les comptes isolés
+              </Link>
+            </p>
+          ) : null}
         </section>
       ) : null}
 
-      <section className={fr.cx("fr-mt-6w")}>
-        <h2 className={fr.cx("fr-h5")}>Rattacher des ressources</h2>
+      {lignesDeLEquipe.length > 0 ? (
+        <section className={fr.cx("fr-mb-5w")}>
+          <h2 className={fr.cx("fr-h5")}>Accès de l'équipe</h2>
+          <TableCustom compact header={EN_TETES} body={lignesDeLEquipe} />
+        </section>
+      ) : null}
+
+      {/* Replié dès qu'une ressource est rattachée : rattacher se fait une fois, lire
+          les accès se fait à chaque visite, et le réglage occupait la moitié de l'écran. */}
+      <Accordion
+        titleAs="h2"
+        label={`Gérer les ressources rattachées (${rattachees.length})`}
+        defaultExpanded={rattachees.length === 0}
+      >
+        {rattachees.length > 0 ? (
+          <>
+            <h3 className={fr.cx("fr-h6")}>Ressources rattachées</h3>
+            <TableCustom
+              compact
+              className={fr.cx("fr-mb-4w")}
+              header={[
+                { children: "Système" },
+                { children: "Ressource" },
+                { children: "Rattachée le" },
+                { children: "" },
+              ]}
+              body={rattachees.map((ressource) => ({
+                key: ressource.rattachementId,
+                row: [
+                  { children: ressource.systeme },
+                  { children: <Ressource libelle={ressource.libelle} url={ressource.url} /> },
+                  { children: dateCourte.format(ressource.rattacheeLe) },
+                  { children: <BoutonDetacher rattachementId={ressource.rattachementId} /> },
+                ],
+              }))}
+            />
+          </>
+        ) : null}
+
+        <h3 className={fr.cx("fr-h6")}>Rattacher des ressources</h3>
         {suggestions.length === 0 ? (
           <p>Aucune ressource libre ne reprend le nom de la startup.</p>
         ) : (
@@ -333,7 +422,7 @@ export default async function ServicesDeLaStartupPage({ params }: Props) {
             <ChoisirUneRessource ghid={startup.ghid} groupes={groupes} />
           </div>
         ) : null}
-      </section>
+      </Accordion>
     </main>
   );
 }

@@ -31,8 +31,10 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
   `);
 
   /*
-   * Six personnes, chacune pour un cas : échéance absente, échéance dépassée, échéance proche,
-   * disparue du référentiel, identifiant fabriqué, et une rattachée à une startup terminée.
+   * Huit personnes, chacune pour un cas : échéance absente, échéance dépassée, échéance proche,
+   * disparue du référentiel, identifiant fabriqué, une rattachée à une startup terminée, et deux
+   * anciennes de la startup active, dont une seule garde un compte. Ce sont ces deux-là qui font
+   * paraître les deux groupes d'anciens de la fiche d'une startup.
    */
   await client.query(`
     INSERT INTO "Person" (id, username, fullname, "primaryEmail", "communicationEmail", "githubLogin", "missionEnd", source, attachment, startups, "firstSeenAt", "lastSeenAt", "vanishedAt", "usernameFabricated")
@@ -42,7 +44,9 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('per-lou', 'lou.exemple', 'Lou Exemple', 'lou@exemple.fr', NULL, 'lou-gh', (now() + interval '12 days')::date, 'BETA', 'BOTH', ARRAY['${STARTUP_ACTIVE}','${STARTUP_TERMINALE}'], now() - interval '200 days', now(), NULL, false),
       ('per-remi', 'remi.exemple', 'Rémi Exemple', 'remi@exemple.fr', NULL, NULL, (now() - interval '5 days')::date, 'BETA', 'NONE', ARRAY[]::text[], now() - interval '700 days', now() - interval '30 days', now() - interval '20 days', false),
       ('per-zoe', 'compte.a.nommer.1', 'Zoé Inconnue', NULL, NULL, NULL, NULL, 'LOCAL', 'NONE', ARRAY[]::text[], now() - interval '10 days', now(), NULL, true),
-      ('per-sacha', 'sacha.exemple', 'Sacha Exemple', 'sacha@exemple.fr', NULL, NULL, NULL, 'BETA', 'STARTUPS', ARRAY['${STARTUP_TERMINALE}'], now() - interval '600 days', now(), NULL, false)
+      ('per-sacha', 'sacha.exemple', 'Sacha Exemple', 'sacha@exemple.fr', NULL, NULL, NULL, 'BETA', 'STARTUPS', ARRAY['${STARTUP_TERMINALE}'], now() - interval '600 days', now(), NULL, false),
+      ('per-ines', 'ines.exemple', 'Inès Exemple', 'ines@exemple.fr', NULL, NULL, (now() - interval '400 days')::date, 'BETA', 'STARTUPS', ARRAY['${STARTUP_ACTIVE}'], now() - interval '900 days', now(), NULL, false),
+      ('per-max', 'max.exemple', 'Max Exemple', 'max@exemple.fr', NULL, NULL, (now() - interval '500 days')::date, 'BETA', 'STARTUPS', ARRAY['${STARTUP_ACTIVE}'], now() - interval '900 days', now(), NULL, false)
   `);
 
   await client.query(`
@@ -90,7 +94,8 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('ext-orphelin-1', 'github', 'gh-9', 'OPAQUE', 'ancien-stagiaire', NULL, NULL, 'NONE', now() - interval '150 days', now(), NULL),
       ('ext-orphelin-2', 'notion', 'nt-9', 'EMAIL', 'p.martin@exemple.fr', NULL, NULL, 'HEURISTIC', now() - interval '90 days', now(), NULL),
       ('ext-disparu', 'scalingo', 'sc-9', 'EMAIL', 'remi@exemple.fr', 'per-remi', NULL, 'EMAIL_EXACT', now() - interval '400 days', now() - interval '40 days', now() - interval '30 days'),
-      ('ext-sacha-gh', 'github', 'gh-4', 'OPAQUE', 'sacha-dev', 'per-sacha', NULL, 'HEURISTIC', now() - interval '120 days', now(), NULL)
+      ('ext-sacha-gh', 'github', 'gh-4', 'OPAQUE', 'sacha-dev', 'per-sacha', NULL, 'HEURISTIC', now() - interval '120 days', now(), NULL),
+      ('ext-ines-notion', 'notion', 'nt-3', 'EMAIL', 'ines@exemple.fr', 'per-ines', NULL, 'EMAIL_EXACT', now() - interval '700 days', now(), NULL)
   `);
 
   await client.query(`
@@ -104,7 +109,8 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('gra-6', 'ext-noor-sca', 'res-sca-api', 'collaborator', NULL, now() - interval '90 days', now(), NULL),
       ('gra-7', 'ext-noor-sca', 'res-sca-front', 'limited', NULL, now() - interval '30 days', now(), NULL),
       ('gra-8', 'ext-sacha-gh', 'res-gh-equipe', 'member', NULL, now() - interval '100 days', now(), NULL),
-      ('gra-9', 'ext-orphelin-1', 'res-gh-equipe', 'member', NULL, now() - interval '140 days', now(), NULL)
+      ('gra-9', 'ext-orphelin-1', 'res-gh-equipe', 'member', NULL, now() - interval '140 days', now(), NULL),
+      ('gra-10', 'ext-ines-notion', 'res-notion', 'member', NULL, now() - interval '700 days', now(), NULL)
   `);
 
   /*
@@ -184,8 +190,8 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
   await client.query(`
     INSERT INTO "PlanTemplate" (id, "ownerKey", kind, "startupsMayExtend", "createdAt", "updatedAt")
     VALUES
-      ('tpl-inc-on', 'incubateur', 'ONBOARDING', true, now() - interval '100 days', now()),
-      ('tpl-inc-off', 'incubateur', 'OFFBOARDING', false, now() - interval '100 days', now()),
+      ('tpl-inc-on', '*incubateur', 'ONBOARDING', true, now() - interval '100 days', now()),
+      ('tpl-inc-off', '*incubateur', 'OFFBOARDING', false, now() - interval '100 days', now()),
       ('tpl-friche-on', '${STARTUP_ACTIVE}', 'ONBOARDING', false, now() - interval '50 days', now()),
       ('tpl-orphelin', 'startup-qui-nexiste-plus', 'ONBOARDING', false, now() - interval '80 days', now())
   `);

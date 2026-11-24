@@ -10,8 +10,10 @@ import {
   LIBELLE_ECARTE,
   type MembreATraiter,
   type PersonneRattachable,
+  phaseNonRelue,
   type ResultatParPersonne,
   repartirLeLot,
+  repartirLesMembres,
   resumeDuLot,
   type StartupObservee,
   type VueStartups,
@@ -408,6 +410,91 @@ describe("un rattachement manuel échu cesse de faire un membre, sans disparaît
     expect(inverse.echus[0]?.rattachement.until).toEqual(le("2026-08-19"));
     expect(inverse.membres.map((membre) => membre.username)).toEqual(["dominique.essai"]);
     expect(inverse.membres[0]?.manuel?.until).toEqual(le("2026-11-30"));
+  });
+});
+
+describe("la fiche d'une startup montre d'abord ce qui appelle un geste", () => {
+  it("range l'équipe par urgence, garde en vue l'ancien qui tient un accès, et replie les autres", () => {
+    // Given neuf personnes sur la même startup, que la base rend dans l'ordre des noms.
+    // Yann a quitté le référentiel avec une mission close depuis plus d'un an : sa date
+    // seule en ferait un ancien.
+    const sur = (username: string, fullname: string, over: Partial<PersonneRattachable> = {}) =>
+      personne(username, { fullname, startups: ["produit-alpha"], ...over });
+    const { membres } = assemblerMembres(
+      "produit-alpha",
+      [
+        sur("adele.partie", "Adèle Partie", { missionEnd: le("2025-03-31") }),
+        sur("ariane.calme", "Ariane Calme"),
+        sur("basile.sursis", "Basile Sursis", { missionEnd: le("2026-08-16") }),
+        sur("chloe.proche", "Chloé Proche", { missionEnd: le("2026-09-05") }),
+        sur("dora.sansdate", "Dora Sans Date", { missionEnd: null }),
+        sur("emile.parti", "Émile Parti", { missionEnd: le("2025-06-30") }),
+        sur("fanny.partie", "Fanny Partie", { missionEnd: le("2024-12-31") }),
+        sur("yann.sorti", "Yann Sorti", {
+          missionEnd: le("2025-01-01"),
+          vanishedAt: le("2026-08-01"),
+        }),
+        sur("zoe.atraiter", "Zoé À Traiter", { missionEnd: le("2026-07-01") }),
+      ],
+      MAINTENANT,
+      SEUILS,
+    );
+    const avecAcces = new Set(["adele.partie", "emile.parti", "ariane.calme"]);
+
+    // When la fiche répartit ses membres, en sachant qui garde un accès
+    const { equipe, anciensAvecAcces, anciensSansAcces } = repartirLesMembres(membres, (membre) =>
+      avecAcces.has(membre.username),
+    );
+
+    // Then l'équipe se lit du plus urgent au plus calme, et le nom ne départage qu'à
+    // urgence égale. Une échéance lointaine et une échéance absente partagent le dernier
+    // rang.
+    expect(equipe.map((membre) => [membre.username, membre.statut])).toEqual([
+      ["yann.sorti", "SORTI"],
+      ["zoe.atraiter", "A_TRAITER"],
+      ["basile.sursis", "EN_SURSIS"],
+      ["chloe.proche", "BIENTOT"],
+      ["ariane.calme", "ACTIF"],
+      ["dora.sansdate", "SANS_ECHEANCE"],
+    ]);
+
+    // Then un ancien qui garde un accès reste en vue, à part, et celui qui n'en garde
+    // aucun se replie. Personne ne disparaît de l'écran.
+    expect(anciensAvecAcces.map((membre) => membre.username)).toEqual([
+      "adele.partie",
+      "emile.parti",
+    ]);
+    expect(anciensSansAcces.map((membre) => membre.username)).toEqual(["fanny.partie"]);
+    expect(equipe.length + anciensAvecAcces.length + anciensSansAcces.length).toBe(membres.length);
+
+    // Then l'ordre ne dépend pas de celui dans lequel les lignes arrivent
+    const inverse = repartirLesMembres([...membres].reverse(), (membre) =>
+      avecAcces.has(membre.username),
+    );
+    expect(inverse.equipe.map((membre) => membre.username)).toEqual(
+      equipe.map((membre) => membre.username),
+    );
+    expect(inverse.anciensAvecAcces.map((membre) => membre.username)).toEqual([
+      "adele.partie",
+      "emile.parti",
+    ]);
+  });
+
+  it("signale la startup que le dernier passage n'a ni revue ni déclarée sortie", () => {
+    // Given un passage qui écrit le même instant sur sa trace et sur ce qu'il revoit
+    const passage = new Date("2026-08-20T02:00:00Z");
+    const veille = new Date("2026-08-19T02:00:00Z");
+
+    // Then une startup revue par ce passage est à jour
+    expect(phaseNonRelue(startup("produit-alpha", { lastSeenAt: passage }), passage)).toBe(false);
+    // Then celle qu'il n'a pas revue garde la phase d'un passage plus ancien, et cela se dit
+    expect(phaseNonRelue(startup("produit-alpha", { lastSeenAt: veille }), passage)).toBe(true);
+    // Then une sortie datée se dit par sa propre alerte, pas par celle-ci
+    expect(
+      phaseNonRelue(startup("produit-alpha", { lastSeenAt: veille, vanishedAt: passage }), passage),
+    ).toBe(false);
+    // Then sans aucun passage abouti, il n'y a rien à quoi comparer
+    expect(phaseNonRelue(startup("produit-alpha", { lastSeenAt: veille }), null)).toBe(false);
   });
 });
 

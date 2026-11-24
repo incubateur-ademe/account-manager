@@ -83,4 +83,20 @@ export const MODELE = {
 
   saisieIllisible:
     "La valeur demandée est illisible en base. Aucun plan calculé aujourd'hui ne retiendrait cette étape. Réécrivez-la ci-dessous, ou videz son libellé.",
+
+  /** La même, lue depuis la fiche d'une startup, où cette étape ne s'édite pas. */
+  saisieIllisibleALIncubateur:
+    "La valeur demandée est illisible en base. Aucun plan calculé aujourd'hui ne retiendrait cette étape. Réécrivez-la depuis le modèle de l'incubateur.",
+
+  /**
+   * Ce que devient une étape de startup dont l'incubateur demande déjà le geste. Le
+   * second regard perdu se dit : c'est la seule chose que l'exemplaire retenu ne
+   * reprend pas, et rien d'autre sur cet écran ne le montrerait.
+   */
+  dejaDemandee: (titre: string, sansControle: boolean): string =>
+    `« ${titre} » est déjà demandée par l'incubateur${sansControle ? ", sans le second regard posé ici" : ""}. Seul son exemplaire entre dans les plans.`,
+
+  /** Ce qu'un plan porte en plus des étapes que cet écran montre. */
+  ceQuUnPlanAjoute:
+    "Le plan d'un dossier réunit ces étapes, celles des autres startups de la personne et celles de ses systèmes.",
 } as const;
