@@ -43,6 +43,10 @@ export type Avancement =
  */
 const ATTENTE_DU_DEBUT_MS = 2 * 60_000;
 
+export function lancementTenuPourPerdu(lancement: Date, maintenant: Date): boolean {
+  return maintenant.getTime() - lancement.getTime() > ATTENTE_DU_DEBUT_MS;
+}
+
 /** L'étape qui suit la lecture du dernier système, et qu'aucun relevé ne trace. */
 export const ETAPE_FINALE = "Rapprochement et constats";
 
@@ -75,10 +79,7 @@ export function avancementDeCollecte(entree: {
   const perime = (depuis: Date) =>
     maintenant.getTime() - depuis.getTime() > peremptionMinutes * 60_000;
 
-  if (
-    lancementEnAttente !== null &&
-    maintenant.getTime() - lancementEnAttente.getTime() <= ATTENTE_DU_DEBUT_MS
-  ) {
+  if (lancementEnAttente !== null && !lancementTenuPourPerdu(lancementEnAttente, maintenant)) {
     return {
       etat: "en-cours",
       depuis: lancementEnAttente,

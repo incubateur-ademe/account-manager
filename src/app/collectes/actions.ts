@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { after } from "next/server";
 
+import { connecteur } from "@/connectors";
 import { ampleurMesurable, estFamilleDeChute } from "@/core/collecte";
 import { actionTracee } from "@/lib/actions";
 import { deconnecter, prisma } from "@/lib/db";
@@ -28,8 +29,17 @@ export interface EtatLancement {
  */
 let lancementEnCours = false;
 
-export async function lancerCollecte(): Promise<EtatLancement> {
+export async function lancerCollecte(
+  _etat: EtatLancement | null,
+  formData: FormData,
+): Promise<EtatLancement> {
   await requireOperateur();
+
+  const choisis = [...new Set(formData.getAll("systeme").map(String))];
+  if (choisis.some((cle) => connecteur(cle) === undefined)) {
+    return { erreur: "Un des systèmes choisis n'est pas dans la liste. Rechargez la page." };
+  }
+  const systemes = choisis.length > 0 ? choisis : null;
 
   const maintenant = new Date();
 
@@ -52,7 +62,7 @@ export async function lancerCollecte(): Promise<EtatLancement> {
     action: "sync.lancement",
     targetType: "collecte",
     targetId: correlationId,
-    after: { declenchement: "manuel" },
+    after: { declenchement: "manuel", ...(systemes ? { systemes } : {}) },
     revalider: ["/collectes", "/"],
     ecrire: async () => {
       after(async () => {
@@ -64,10 +74,15 @@ export async function lancerCollecte(): Promise<EtatLancement> {
            * bizarrement. Sa place est donc dans les journaux du conteneur, au même
            * endroit que ceux de la collecte nocturne.
            */
-          await executerSync(new Date(), correlationId, (ligne) => {
-            // biome-ignore lint/suspicious/noConsole: sortie de collecte, voir ci-dessus
-            console.log(ligne);
-          });
+          await executerSync(
+            new Date(),
+            correlationId,
+            (ligne) => {
+              // biome-ignore lint/suspicious/noConsole: sortie de collecte, voir ci-dessus
+              console.log(ligne);
+            },
+            systemes,
+          );
         } catch (error: unknown) {
           console.error("[sync] échec non rattrapé", error);
         } finally {
@@ -176,7 +191,7 @@ export async function autoriserDatation(
     select: { id: true },
   });
   if (dejaPosee) {
-    return { erreur: "Une autorisation attend déjà la prochaine collecte pour ce système." };
+    return { erreur: "Une autorisation attend déjà la prochaine lecture de ce système." };
   }
 
   await actionTracee({

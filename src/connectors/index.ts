@@ -64,6 +64,13 @@ export function connecteur(key: string): Connector | undefined {
   return CONNECTEURS.find((candidat) => candidat.contract.key === key);
 }
 
+/** Ceux qu'une collecte lit, dans l'ordre du registre. `null` les retient tous. */
+export function connecteursRetenus(systemes: readonly string[] | null): readonly Connector[] {
+  return systemes === null
+    ? CONNECTEURS
+    : CONNECTEURS.filter(({ contract }) => systemes.includes(contract.key));
+}
+
 /**
  * Faux pour un système dont le contrat déclare `accesNonLus` : sa collecte réussie ne dit
  * rien des comptes, et le ranger parmi les systèmes lus ferait lire son silence comme

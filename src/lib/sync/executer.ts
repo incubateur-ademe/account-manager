@@ -1,4 +1,4 @@
-import { CONNECTEURS, lisLesComptes } from "@/connectors";
+import { CONNECTEURS, connecteursRetenus, lisLesComptes } from "@/connectors";
 import { resolveCapability } from "@/core/connector";
 import { autoriseUneRevocation } from "@/core/rapprochement";
 import { auditAttendu } from "@/lib/audit";
@@ -15,7 +15,7 @@ import { rapprocherIdentites } from "@/lib/sync/rapprochement";
 import { seuilDePeremption } from "@/lib/sync/releves-ouverts";
 
 /**
- * Une collecte complète, indépendante de qui la déclenche.
+ * Une collecte, indépendante de qui la déclenche.
  *
  * Elle vivait dans le `main()` du CLI, ce qui la rendait injoignable depuis
  * l'application : relancer une collecte demandait un accès au serveur, pour un outil
@@ -23,6 +23,11 @@ import { seuilDePeremption } from "@/lib/sync/releves-ouverts";
  *
  * `journal` reçoit ce que la commande imprimait : la ligne de commande y branche la
  * console, l'application ce qu'elle veut en garder.
+ *
+ * `systemes` restreint la lecture aux connecteurs nommés, `null` les lit tous. Le
+ * référentiel des personnes, le rapprochement et les constats ont lieu dans les deux cas.
+ * Un système laissé de côté ne reçoit aucun relevé, pas même « non lu » : ce relevé
+ * remplacerait à l'écran le dernier état constaté.
  */
 export interface CompteRenduSync {
   correlationId: string;
@@ -33,8 +38,11 @@ export async function executerSync(
   now: Date,
   correlationId: string,
   journal: (ligne: string) => void,
+  systemes: readonly string[] | null = null,
 ): Promise<CompteRenduSync> {
-  journal(`[sync] démarrage ${correlationId}`);
+  journal(
+    `[sync] démarrage ${correlationId}${systemes ? `, restreint à ${systemes.join(", ")}` : ""}`,
+  );
   // Attendu, et avant toute lecture : c'est ce qui permet à l'écran des collectes de
   // suivre celle-ci, ses relevés portant tous `now` pour date de début.
   await auditAttendu({
@@ -43,7 +51,7 @@ export async function executerSync(
     targetType: "collecte",
     targetId: correlationId,
     correlationId,
-    after: { debut: now.toISOString() },
+    after: { debut: now.toISOString(), ...(systemes ? { systemes: [...systemes] } : {}) },
     result: "SUCCESS",
   });
   const finir = async (echec: boolean): Promise<CompteRenduSync> => {
@@ -144,7 +152,7 @@ export async function executerSync(
 
   // Les systèmes cibles se lisent après le périmètre : un compte n'a de sens que
   // rapporté à quelqu'un, et le rapprochement a besoin des personnes du jour.
-  for (const connecteur of CONNECTEURS) {
+  for (const connecteur of connecteursRetenus(systemes)) {
     const cle = connecteur.contract.key;
     const sondes = await connecteur.probe();
     const lecture = resolveCapability(
