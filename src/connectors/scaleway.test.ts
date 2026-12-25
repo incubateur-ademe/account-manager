@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lisLesComptes } from "@/connectors";
 import { rapprocher } from "@/core/rapprochement";
@@ -8,6 +8,8 @@ import {
   CONTRAT_SCALEWAY,
   collecter,
   ErreurDeLecture,
+  interroger,
+  type LecteurDuJournal,
   type LecteurScaleway,
   type ListeScaleway,
   scaleway,
@@ -125,7 +127,42 @@ function lecteur(confiees: Reponses): LecteurScaleway & {
   return lire;
 }
 
+/** Un événement tel que l'API le rend, avec ce que la collecte ne doit jamais garder. */
+const creation = (principal: string, application: string, status = 200) => ({
+  id: `e-${application}-${status}`,
+  recorded_at: "2026-10-05T08:00:00Z",
+  method_name: "CreateApplication",
+  principal: { id: principal },
+  resources: [{ id: application, type: "iam_application", name: "au journal" }],
+  source_ip: "203.0.113.7",
+  user_agent: "agent-fictif",
+  request_body: { description: "corps-fictif" },
+  status_code: status,
+});
+const evenements = (events: readonly unknown[], suite: string | null = null) => ({
+  events,
+  next_page_token: suite,
+});
+
+/** Un journal dont chaque clé est « région » ou « région:jeton ». Ce qui manque se rend vide. */
+function journal(pages: Record<string, Reponse> = {}): LecteurDuJournal & { appels: string[] } {
+  const lire = Object.assign(
+    (region: string, jeton: string | undefined) => {
+      const cle = jeton ? `${region}:${jeton}` : region;
+      lire.appels.push(cle);
+      const page = pages[cle] ?? evenements([]);
+      return page instanceof Error ? Promise.reject(page) : Promise.resolve(page);
+    },
+    { appels: [] as string[] },
+  );
+  return lire;
+}
+
 describe("la collecte de Scaleway", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("relève chaque compte de l'organisation et chacune de ses appartenances à un groupe", async () => {
     // Given un propriétaire, un membre dans un groupe de startup, un membre verrouillé dans
     // deux groupes, un membre sans groupe, un groupe géré par Scaleway et un groupe vide
@@ -135,7 +172,7 @@ describe("la collecte de Scaleway", () => {
     });
 
     // When on collecte
-    const resultat = await collecter(lire, ORGANISATION);
+    const resultat = await collecter(lire, journal(), ORGANISATION);
 
     // Then chaque compte est relevé avec son adresse, et seul le compte verrouillé le dit
     expect(resultat.status).toBe("ok");
@@ -223,7 +260,7 @@ describe("la collecte de Scaleway", () => {
     });
 
     // When on collecte
-    const resultat = await collecter(lire, ORGANISATION);
+    const resultat = await collecter(lire, journal(), ORGANISATION);
 
     // Then les quatre listes sont lues, chacune jusqu'à son total
     expect(lire.appels).toEqual([
@@ -254,14 +291,22 @@ describe("la collecte de Scaleway", () => {
         [
           { label: "Startup", value: "nosgestesclimat" },
           { label: "Création", value: "14 mars 2025" },
+          { label: "Créée par", value: "inconnu" },
           { label: "Clés d'API", value: "2" },
           { label: "Clés d'API sans date d'expiration", value: "1" },
         ],
       ],
-      [`application ${CAMILLE.email}`, [{ label: "Clés d'API", value: "0" }]],
+      [
+        `application ${CAMILLE.email}`,
+        [
+          { label: "Créée par", value: "inconnu" },
+          { label: "Clés d'API", value: "0" },
+        ],
+      ],
       [
         "application Edge",
         [
+          { label: "Créée par", value: "inconnu" },
           { label: "Clés d'API", value: "1" },
           { label: "Gestion", value: "par Scaleway" },
         ],
@@ -310,6 +355,7 @@ describe("la collecte de Scaleway", () => {
         groups: [groupes([NGC_APP])],
         applications: [refus],
       }),
+      journal(),
       ORGANISATION,
     );
 
@@ -328,6 +374,7 @@ describe("la collecte de Scaleway", () => {
         applications: [applications([CMS])],
         "api-keys": [refus],
       }),
+      journal(),
       ORGANISATION,
     );
 
@@ -338,6 +385,7 @@ describe("la collecte de Scaleway", () => {
     expect(sansCles.status === "partial" && sansCles.identities[1]?.details).toEqual([
       { label: "Startup", value: "nosgestesclimat" },
       { label: "Création", value: "14 mars 2025" },
+      { label: "Créée par", value: "inconnu" },
     ]);
 
     // Given une application rendue deux fois, un groupe qui en cite une inconnue, une clé sans
@@ -349,6 +397,7 @@ describe("la collecte de Scaleway", () => {
         applications: [applications([CMS, CMS])],
         "api-keys": [cles([{ application_id: CMS.id }, { application_id: null }])],
       }),
+      journal(),
       ORGANISATION,
     );
     expect(abimee.status).toBe("partial");
@@ -365,11 +414,125 @@ describe("la collecte de Scaleway", () => {
     const { application_ids: _, ...muet } = NGC_APP;
     const sansCitation = await collecter(
       lecteur({ users: [comptes([CAMILLE])], groups: [groupes([muet])] }),
+      journal(),
       ORGANISATION,
     );
     expect(sansCitation.status === "partial" && sansCitation.errors).toEqual([
       { scope: "groupes", message: expect.stringContaining("ne porte application_ids") },
     ]);
+  });
+
+  it("nomme le créateur de chaque application d'après le journal, sans rien rattacher", async () => {
+    // Given cinq applications, et un journal réparti sur deux pages et deux régions : une créée
+    // par une personne, une par une application, une par un compte supprimé, une sans trace, et
+    // une dont seule une tentative refusée est tracée
+    const nommee = (id: string) => ({ ...CMS, id, name: id, created_at: null, tags: [] });
+    const liste = [CMS, ...["a-fille", "a-orpheline", "a-ancienne", "a-refusee"].map(nommee)];
+    const lu = journal({
+      "fr-par": evenements([creation(CAMILLE.id, CMS.id)], "suite"),
+      "fr-par:suite": evenements([
+        creation(CMS.id, "a-fille"),
+        creation(CAMILLE.id, "a-refusee", 403),
+        { status_code: 403, principal: null, resources: [] },
+        { status_code: 403, principal: { id: "" }, resources: [{ id: "" }] },
+      ]),
+      "nl-ams": evenements([
+        creation("u-parti", "a-orpheline"),
+        creation(CAMILLE.id, "a-hors-liste"),
+      ]),
+    });
+    const listes = {
+      users: [comptes([CAMILLE])],
+      groups: [groupes([])],
+      applications: [applications(liste)],
+    };
+    const createurs = (resultat: Awaited<ReturnType<typeof collecter>>) =>
+      resultat.status === "failed"
+        ? []
+        : resultat.identities
+            .slice(1)
+            .map(({ details }) => details?.find(({ label }) => label === "Créée par")?.value);
+
+    // When on collecte
+    const resultat = await collecter(lecteur(listes), lu, ORGANISATION);
+
+    // Then le journal est lu jusqu'au bout dans les deux régions, et une création refusée
+    // n'attribue rien
+    expect(resultat.status).toBe("ok");
+    expect(lu.appels).toEqual(["fr-par", "fr-par:suite", "nl-ams"]);
+    expect(createurs(resultat)).toEqual([
+      CAMILLE.email,
+      "application NGC CMS",
+      "compte non retrouvé (u-parti)",
+      "inconnu",
+      "inconnu",
+    ]);
+
+    // Then une création absente de la liste n'ajoute aucune identité, le créateur n'entre pas
+    // dans les adresses qui rattachent, et rien d'autre de l'événement ne sort
+    expect(resultat.status === "ok" && resultat.identities.length).toBe(1 + liste.length);
+    expect(resultat.status === "ok" && resultat.identities[1]?.emails).toBeUndefined();
+    expect(JSON.stringify(resultat)).not.toMatch(/203\.0\.113\.7|agent-fictif|corps-fictif/);
+
+    // Given une région refusée
+    const refus = new ErreurDeLecture("403 insufficient permissions", 403);
+    const partielle = await collecter(
+      lecteur(listes),
+      journal({ "fr-par": evenements([creation(CAMILLE.id, CMS.id)]), "nl-ams": refus }),
+      ORGANISATION,
+    );
+
+    // Then le passage est partiel, le créateur lu reste, et personne n'est dit inconnu
+    expect(partielle.status === "partial" && partielle.errors).toEqual([
+      { scope: "journal d'audit", message: "nl-ams : 403 insufficient permissions" },
+    ]);
+    expect(createurs(partielle)).toEqual([
+      CAMILLE.email,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    // Given une création sans auteur, une page sans liste, puis un jeton qui se répète sans fin
+    const sansAuteur = { ...creation(CAMILLE.id, CMS.id), principal: null };
+    const abimee = await collecter(
+      lecteur(listes),
+      journal({ "fr-par": evenements([sansAuteur]), "nl-ams": { total: 0 } }),
+      ORGANISATION,
+    );
+    expect(abimee.status === "partial" && abimee.errors.map((erreur) => erreur.message)).toEqual([
+      expect.stringContaining("fr-par : création : élément 0 illisible"),
+      "nl-ams : réponse illisible, sans liste d'événements",
+    ]);
+
+    // Given un corps invalide qui porte une adresse IP : l'erreur ne le cite pas
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response('{"events":[{"source_ip":x"203.0.113.7"}]}')),
+    );
+    await expect(interroger(new URL("https://api.test/"), "factice")).rejects.toThrow(
+      /^réponse illisible, JSON invalide$/,
+    );
+
+    const boucle = journal({
+      "fr-par": evenements([], "encore"),
+      "fr-par:encore": evenements([], "encore"),
+    });
+    const sansFin = await collecter(lecteur(listes), boucle, ORGANISATION);
+    expect(sansFin.status === "partial" && sansFin.errors).toEqual([
+      { scope: "journal d'audit", message: "fr-par : 100 pages lues sans atteindre la fin" },
+    ]);
+    expect(boucle.appels).toHaveLength(101);
+
+    // Given aucune application : le journal n'est pas interrogé
+    const inutile = journal({ "fr-par": refus });
+    const sansApplication = await collecter(
+      lecteur({ ...listes, applications: [applications([])] }),
+      inutile,
+      ORGANISATION,
+    );
+    expect(sansApplication.status).toBe("ok");
+    expect(inutile.appels).toEqual([]);
   });
 
   it("ne passe jamais pour complète une liste qui ne retrouve pas son total annoncé", async () => {
@@ -380,7 +543,7 @@ describe("la collecte de Scaleway", () => {
     });
 
     // When on collecte
-    const resultat = await collecter(tronquee, ORGANISATION);
+    const resultat = await collecter(tronquee, journal(), ORGANISATION);
 
     // Then la collecte se dit partielle, garde ce qu'elle a lu, et dit ce qui manque
     expect(tronquee.appels).toEqual([
@@ -419,6 +582,7 @@ describe("la collecte de Scaleway", () => {
           ),
         ],
       }),
+      journal(),
       ORGANISATION,
     );
 
@@ -435,6 +599,7 @@ describe("la collecte de Scaleway", () => {
         users: [new ErreurDeLecture("403 insufficient permissions", 403)],
         groups: [groupes([])],
       }),
+      journal(),
       ORGANISATION,
     );
     expect(refusee).toEqual({
@@ -449,6 +614,7 @@ describe("la collecte de Scaleway", () => {
         users: [comptes([PROPRIETAIRE, CAMILLE])],
         groups: [new ErreurDeLecture("403 insufficient permissions", 403)],
       }),
+      journal(),
       ORGANISATION,
     );
     expect(sansGroupes.status).toBe("partial");
@@ -464,6 +630,7 @@ describe("la collecte de Scaleway", () => {
     // Given une liste de comptes vide : une organisation a toujours son propriétaire
     const vide = await collecter(
       lecteur({ users: [comptes([])], groups: [groupes([])] }),
+      journal(),
       ORGANISATION,
     );
     expect(vide.status).toBe("partial");
@@ -471,6 +638,7 @@ describe("la collecte de Scaleway", () => {
     // Given une réponse sans total annoncé : rien n'est écrit
     const illisible = await collecter(
       lecteur({ users: [{ users: [PROPRIETAIRE] }], groups: [groupes([])] }),
+      journal(),
       ORGANISATION,
     );
     expect(illisible.status).toBe("failed");
@@ -492,6 +660,7 @@ describe("la collecte de Scaleway", () => {
         users: [comptes([PROPRIETAIRE, CAMILLE, CAMILLE, { ...SACHA, email: "" }])],
         groups: [groupes([{ ...NGC_ADMIN, user_ids: [CAMILLE.id, "u-inconnu"] }])],
       }),
+      journal(),
       ORGANISATION,
     );
 
@@ -522,6 +691,7 @@ describe("la collecte de Scaleway", () => {
         users: [comptes([PROPRIETAIRE, DOMINIQUE].map(({ locked: _, ...compte }) => compte))],
         groups: [groupes([])],
       }),
+      journal(),
       ORGANISATION,
     );
 
@@ -551,7 +721,7 @@ describe("la collecte de Scaleway", () => {
     });
 
     // When on collecte avec reprise
-    const apresPanne = await collecter(avecReprise(panne, pause), ORGANISATION);
+    const apresPanne = await collecter(avecReprise(panne, pause), journal(), ORGANISATION);
 
     // Then la lecture attend, reprend la même page, et aboutit
     expect(apresPanne.status).toBe("ok");
@@ -567,7 +737,9 @@ describe("la collecte de Scaleway", () => {
     // Given un délai dépassé qui dure : une reprise, une seule, puis l'échec
     const delai = Object.assign(new Error("délai dépassé"), { name: "TimeoutError" });
     const lent = lecteur({ users: [delai], groups: [groupes([])] });
-    expect((await collecter(avecReprise(lent, pause), ORGANISATION)).status).toBe("failed");
+    expect((await collecter(avecReprise(lent, pause), journal(), ORGANISATION)).status).toBe(
+      "failed",
+    );
     expect(lent.appels).toEqual(["users:1", "users:1"]);
 
     // Given une clé refusée : elle se refuserait à l'identique, rien n'est repris
@@ -575,7 +747,9 @@ describe("la collecte de Scaleway", () => {
       users: [new ErreurDeLecture("401 authentication is denied", 401)],
       groups: [groupes([])],
     });
-    expect((await collecter(avecReprise(refus, pause), ORGANISATION)).status).toBe("failed");
+    expect((await collecter(avecReprise(refus, pause), journal(), ORGANISATION)).status).toBe(
+      "failed",
+    );
     expect(refus.appels).toEqual(["users:1"]);
   });
 

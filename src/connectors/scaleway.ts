@@ -29,7 +29,7 @@ const RUNBOOK =
   "Dans « IAM & API keys », onglet « Users », supprimer le compte de la personne. Ses clés d'API partent avec lui. Si la collecte utilise sa clé, la remplacer avant. Le propriétaire de l'organisation ne se supprime pas.";
 
 const RUNBOOK_LECTURE =
-  "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes, des groupes, des applications et des clés d'API de l'organisation. La collecte se relance par « pnpm sync ».";
+  "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes, des groupes, des applications, des clés d'API et du journal d'audit de l'organisation. La collecte se relance par « pnpm sync ».";
 
 const ACTION_RETRAIT = "retirer-de-l-organisation";
 
@@ -49,6 +49,14 @@ const TAILLE_DE_PAGE = 100;
 
 /** Dix mille éléments : au-delà, la boucle tourne sur une réponse qui ne finit pas. */
 const PAGES_MAX = 100;
+
+/** L'API ne dit pas où elle range les événements de l'IAM : les deux régions se lisent. */
+const REGIONS_DU_JOURNAL = ["fr-par", "nl-ams"] as const;
+
+/** Sans borne, l'API ne rend que la dernière heure. */
+const DEBUT_DU_JOURNAL = "2024-01-01T00:00:00Z";
+
+const JOURNAL = "journal d'audit";
 
 const ROLE_PROPRIETAIRE = "owner";
 const ROLE_MEMBRE = "member";
@@ -70,6 +78,14 @@ export type ListeScaleway = "users" | "groups" | "applications" | "api-keys";
  * qui décide de l'autre, faute de quoi le connecteur ne se teste pas sans clé.
  */
 export type LecteurScaleway = (liste: ListeScaleway, page: number) => Promise<unknown>;
+
+export type RegionDuJournal = (typeof REGIONS_DU_JOURNAL)[number];
+
+/** Le journal se pagine par jeton et n'annonce aucun total, contrairement aux listes de l'IAM. */
+export type LecteurDuJournal = (
+  region: RegionDuJournal,
+  jeton: string | undefined,
+) => Promise<unknown>;
 
 export type Pause = (ms: number) => Promise<void>;
 
@@ -101,45 +117,70 @@ function passagere(cause: unknown): boolean {
  * Une lecture qui a échoué pour une cause passagère est retentée une fois, et une seule. Une
  * clé refusée se refuserait à l'identique au second essai.
  */
-export function avecReprise(lire: LecteurScaleway, pause: Pause = attendre): LecteurScaleway {
-  return async (liste, page) => {
+export function avecReprise<A extends unknown[]>(
+  lire: (...cible: A) => Promise<unknown>,
+  pause: Pause = attendre,
+): (...cible: A) => Promise<unknown> {
+  return async (...cible) => {
     try {
-      return await lire(liste, page);
+      return await lire(...cible);
     } catch (cause: unknown) {
       if (!passagere(cause)) {
         throw cause;
       }
       await pause(ESPACEMENT_MS);
-      return lire(liste, page);
+      return lire(...cible);
     }
   };
 }
 
 const erreurSchema = z.object({ message: z.string().min(1) });
 
+export async function interroger(url: URL, secret: string): Promise<unknown> {
+  const reponse = await fetch(url, {
+    headers: { "x-auth-token": secret, accept: "application/json" },
+    // `fetch` n'a aucun délai par défaut : une réponse qui ne vient jamais gèlerait la
+    // collecte entière, qui tourne la nuit sans personne pour la relancer.
+    signal: AbortSignal.timeout(DELAI_MS),
+  });
+
+  if (!reponse.ok) {
+    const corps = erreurSchema.safeParse(await reponse.json().catch(() => null));
+    throw new ErreurDeLecture(
+      `${reponse.status} ${corps.success ? corps.data.message : reponse.statusText}`,
+      reponse.status,
+    );
+  }
+
+  // Le message d'une erreur de syntaxe cite le corps, donc parfois une adresse IP du journal.
+  return reponse.json().catch((cause: unknown) => {
+    throw cause instanceof SyntaxError
+      ? new ErreurDeLecture("réponse illisible, JSON invalide", reponse.status)
+      : cause;
+  });
+}
+
 function lecteurDistant(secret: string, organisation: string): LecteurScaleway {
-  return async (liste, page) => {
+  return (liste, page) => {
     const url = new URL(`/iam/v1alpha1/${liste}`, HOTE);
     url.searchParams.set("organization_id", organisation);
     url.searchParams.set("page", String(page));
     url.searchParams.set("page_size", String(TAILLE_DE_PAGE));
+    return interroger(url, secret);
+  };
+}
 
-    const reponse = await fetch(url, {
-      headers: { "x-auth-token": secret, accept: "application/json" },
-      // `fetch` n'a aucun délai par défaut : une réponse qui ne vient jamais gèlerait la
-      // collecte entière, qui tourne la nuit sans personne pour la relancer.
-      signal: AbortSignal.timeout(DELAI_MS),
-    });
-
-    if (!reponse.ok) {
-      const corps = erreurSchema.safeParse(await reponse.json().catch(() => null));
-      throw new ErreurDeLecture(
-        `${reponse.status} ${corps.success ? corps.data.message : reponse.statusText}`,
-        reponse.status,
-      );
+function journalDistant(secret: string, organisation: string): LecteurDuJournal {
+  return (region, jeton) => {
+    const url = new URL(`/audit-trail/v1alpha1/regions/${region}/events`, HOTE);
+    url.searchParams.set("organization_id", organisation);
+    url.searchParams.set("method_name", "CreateApplication");
+    url.searchParams.set("recorded_after", DEBUT_DU_JOURNAL);
+    url.searchParams.set("page_size", String(TAILLE_DE_PAGE));
+    if (jeton) {
+      url.searchParams.set("page_token", jeton);
     }
-
-    return reponse.json();
+    return interroger(url, secret);
   };
 }
 
@@ -181,6 +222,24 @@ const cleSchema = z
   .refine((cle) => Boolean(cle.user_id) !== Boolean(cle.application_id), {
     message: "la clé ne désigne pas un porteur et un seul",
   });
+
+/**
+ * Un événement porte aussi l'adresse IP, l'agent et le corps de la requête. Ils ne sont pas
+ * lus, et rien ne doit les stocker.
+ */
+const creationSchema = z.object({
+  status_code: z.number().int(),
+  principal: z.object({ id: z.string().min(1) }),
+  resources: z.array(z.object({ id: z.string().min(1) })).min(1),
+});
+
+/** Une création refusée peut ne désigner ni auteur ni application, elle s'écarte avant lecture. */
+const creationRefuseeSchema = z.object({ status_code: z.number().int().gte(400) });
+
+const pageDuJournalSchema = z.object({
+  events: z.array(z.unknown()),
+  next_page_token: z.string().nullish(),
+});
 
 export type Compte = z.infer<typeof compteSchema>;
 export type Groupe = z.infer<typeof groupeSchema>;
@@ -280,6 +339,62 @@ async function lireEtValider<T>(
   };
 }
 
+/** L'auteur de chaque création, par application. `complet` dit si l'absence prouve quelque chose. */
+interface Createurs {
+  parApplication: ReadonlyMap<string, string>;
+  complet: boolean;
+}
+
+async function lireLesCreateurs(
+  lire: LecteurDuJournal,
+): Promise<{ createurs: Createurs; erreurs: CollectError[] }> {
+  const parApplication = new Map<string, string>();
+  const erreurs: CollectError[] = [];
+
+  for (const region of REGIONS_DU_JOURNAL) {
+    const signaler = (texte: string) =>
+      erreurs.push({ scope: JOURNAL, message: `${region} : ${texte}` });
+    let jeton: string | undefined;
+
+    for (let page = 1; page <= PAGES_MAX; page++) {
+      let brut: unknown;
+      try {
+        brut = await lire(region, jeton);
+      } catch (cause: unknown) {
+        signaler(message(cause));
+        break;
+      }
+
+      const lue = pageDuJournalSchema.safeParse(brut);
+      if (!lue.success) {
+        signaler("réponse illisible, sans liste d'événements");
+        break;
+      }
+
+      const abouties = lue.data.events.filter(
+        (evenement) => !creationRefuseeSchema.safeParse(evenement).success,
+      );
+      const creations = lireChaque(abouties, creationSchema, "création");
+      creations.erreurs.forEach(signaler);
+      for (const { principal, resources } of creations.items) {
+        for (const { id } of resources) {
+          parApplication.set(id, principal.id);
+        }
+      }
+
+      jeton = lue.data.next_page_token || undefined;
+      if (!jeton) {
+        break;
+      }
+      if (page === PAGES_MAX) {
+        signaler(`${PAGES_MAX} pages lues sans atteindre la fin`);
+      }
+    }
+  }
+
+  return { createurs: { parApplication, complet: erreurs.length === 0 }, erreurs };
+}
+
 const ETAT_VERROUILLE: ObservedDetail = { label: "État du compte", value: "verrouillé" };
 
 const DATE_FR = new Intl.DateTimeFormat("fr-FR", {
@@ -327,6 +442,7 @@ function detailsDuCompte(compte: Compte, cles: ClesParPorteur | undefined): Obse
 function detailsDeLApplication(
   application: Application,
   cles: ClesParPorteur | undefined,
+  createur: string | undefined,
 ): ObservedDetail[] {
   const startups = (application.tags ?? [])
     .filter((tag) => tag.startsWith(TAG_STARTUP))
@@ -337,6 +453,7 @@ function detailsDeLApplication(
   return [
     ...(startups.length > 0 ? [{ label: "Startup", value: startups.join(", ") }] : []),
     ...(creation ? [{ label: "Création", value: creation }] : []),
+    ...(createur ? [{ label: "Créée par", value: createur }] : []),
     ...(cles ? detailsDesCles(cles.get(application.id) ?? []) : []),
     ...(application.managed === true ? [{ label: "Gestion", value: "par Scaleway" }] : []),
   ];
@@ -348,6 +465,30 @@ export interface ListesLues {
   groupes: readonly Groupe[] | undefined;
   applications: readonly Application[] | undefined;
   cles: readonly Cle[] | undefined;
+  createurs: Createurs | undefined;
+}
+
+/**
+ * Affiché, jamais rattaché : qui crée une application n'en est pas forcément responsable.
+ * Rien ne se dit d'une création absente d'un journal lu en partie.
+ */
+function nommerLeCreateur(
+  application: Application,
+  { comptes, applications, createurs }: ListesLues,
+): string | undefined {
+  if (!createurs) {
+    return undefined;
+  }
+  const id = createurs.parApplication.get(application.id);
+  if (!id) {
+    return createurs.complet ? "inconnu" : undefined;
+  }
+  const compte = comptes.find((candidat) => candidat.id === id);
+  if (compte) {
+    return compte.email;
+  }
+  const autre = applications?.find((candidate) => candidate.id === id);
+  return autre ? `${PREFIXE_APPLICATION}${autre.name}` : `compte non retrouvé (${id})`;
 }
 
 /**
@@ -360,13 +501,14 @@ export interface ListesLues {
  */
 export function assembler(
   organisation: string,
-  { comptes, groupes, applications, cles }: ListesLues,
+  listes: ListesLues,
 ): {
   identites: ObservedIdentity[];
   ressources: ObservedResource[];
   acces: ObservedGrant[];
   erreurs: CollectError[];
 } {
+  const { comptes, groupes, applications, cles } = listes;
   const erreurs: CollectError[] = [];
   const identites: ObservedIdentity[] = [];
   const acces: ObservedGrant[] = [];
@@ -415,7 +557,11 @@ export function assembler(
     }
     applicationsConnues.add(application.id);
 
-    const details = detailsDeLApplication(application, clesParPorteur);
+    const details = detailsDeLApplication(
+      application,
+      clesParPorteur,
+      nommerLeCreateur(application, listes),
+    );
     identites.push({
       externalId: application.id,
       idKind: "opaque",
@@ -500,6 +646,7 @@ export function assembler(
 
 export async function collecter(
   lire: LecteurScaleway,
+  lireLeJournal: LecteurDuJournal,
   organisation: string,
 ): Promise<CollectResult> {
   const comptes = await lireEtValider(lire, "users", compteSchema, "compte");
@@ -523,13 +670,20 @@ export async function collecter(
   const groupes = await lireEtValider(lire, "groups", groupeSchema, "groupe");
   const applications = await lireEtValider(lire, "applications", applicationSchema, "application");
   const cles = await lireEtValider(lire, "api-keys", cleSchema, "clé d'API");
-  erreurs.push(...groupes.erreurs, ...applications.erreurs, ...cles.erreurs);
+  const journal = applications.items?.length ? await lireLesCreateurs(lireLeJournal) : undefined;
+  erreurs.push(
+    ...groupes.erreurs,
+    ...applications.erreurs,
+    ...cles.erreurs,
+    ...(journal?.erreurs ?? []),
+  );
 
   const releve = assembler(organisation, {
     comptes: comptes.items,
     groupes: groupes.items,
     applications: applications.items,
     cles: cles.items,
+    createurs: journal?.createurs,
   });
   erreurs.push(...releve.erreurs);
 
@@ -568,7 +722,7 @@ export const CONTRAT_SCALEWAY: ConnectorContract = {
       id: CREDENTIAL,
       source: "env",
       scopeNote:
-        "Clé API d'une application IAM. Elle lit les comptes, les groupes, les applications et les clés d'API de l'organisation.",
+        "Clé API d'une application IAM. Elle lit les comptes, les groupes, les applications, les clés d'API et le journal d'audit de l'organisation.",
       nominative: false,
     },
   ],
@@ -650,7 +804,11 @@ export const scaleway: Connector = {
         errors: [{ scope: "configuration", message: sonder().unavailableReason ?? "clé absente" }],
       });
     }
-    return collecter(avecReprise(lecteurDistant(secret, organisation)), organisation);
+    return collecter(
+      avecReprise(lecteurDistant(secret, organisation)),
+      avecReprise(journalDistant(secret, organisation)),
+      organisation,
+    );
   },
 
   // Aucun octroi dans ce lot, et le retrait reste à la main.

@@ -1126,7 +1126,7 @@ l'offboarding complet au lieu de partiel.
 | `vaultwarden` | membres de l'organisation, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
 | `scalingo` | collaborations par application, rôle compris, et jetons restreints | `auto` |
 | `monservicesecurise` | services de l'ADEME, sans leurs contributeurs | `auto`, lecture seule |
-| `scaleway` | comptes et applications de l'organisation, leur appartenance aux groupes et le nombre de leurs clés | `auto` en lecture, retrait `manual` |
+| `scaleway` | comptes et applications de l'organisation, leur appartenance aux groupes, le nombre de leurs clés et le créateur de chaque application | `auto` en lecture, retrait `manual` |
 | `grafana` | comptes de l'organisation et appartenance aux équipes, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
 | `teams-o365` | appartenance à l'équipe Teams de l'incubateur, lue par son bot | `auto` en lecture, retrait `manual` |
 
@@ -1253,7 +1253,8 @@ personne et meurt avec lui. Il ne déclare ni octroi ni retrait, l'API n'en offr
 
 **`scaleway`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation Scaleway de
 l'incubateur, ses applications IAM et leur appartenance aux groupes. La collecte lit quatre listes de
-l'IAM, les comptes, les groupes, les applications et les clés d'API. Chaque compte porte un accès à
+l'IAM, les comptes, les groupes, les applications et les clés d'API, puis les créations d'applications
+au journal d'audit, dans ses deux régions. Chaque compte porte un accès à
 l'organisation, de rôle `owner` ou `member`, chaque application un accès de rôle `application`, et
 chaque appartenance à un groupe un accès à ce groupe. Ce qu'un groupe donne n'est pas lu, son
 nom dit le type d'accès, et un groupe se rattache à sa startup comme toute ressource (ADR-0004).
@@ -1261,7 +1262,12 @@ Les groupes que Scaleway gère lui-même sont écartés, leur appartenance n'ét
 application se relève sous le nom « application <nom> » : ce préfixe empêche qu'une application nommée
 comme une adresse ou un username se rattache d'office à une personne. Elle reste donc isolée jusqu'à ce
 qu'un opérateur la déclare en compte de service ou la rattache à une personne, et sa startup, lue du tag `startup=`, s'affiche sans
-rien rattacher. Les clés d'API ne sont que comptées, avec celles qui n'ont pas de date d'expiration.
+rien rattacher. Son créateur s'affiche de la même façon, « inconnu » quand le journal ne porte pas la
+création. Ce détail est relu à chaque collecte, donc un créateur connu redevient inconnu quand son
+événement sort du journal, et sa ligne disparaît le temps d'un passage où le journal est illisible.
+L'adresse IP, l'agent
+et le corps de la requête que porte un événement ne sont ni lus ni conservés. Un journal illisible
+rend le passage partiel. Les clés d'API ne sont que comptées, avec celles qui n'ont pas de date d'expiration.
 Ni leur identifiant ni leur secret n'est conservé. Un compte verrouillé reste relevé,
 avec cette information, puisqu'un déverrouillage lui rend tout. Chaque liste annonce son total, et
 une lecture qui ne le retrouve pas rend le passage partiel. Sa clé appartient à une application IAM
