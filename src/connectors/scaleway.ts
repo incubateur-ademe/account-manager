@@ -14,6 +14,8 @@ import {
 import { lireChaque } from "@/core/lecture";
 import { env } from "@/lib/env";
 
+import { planifierRetraitManuel } from "./retrait-manuel";
+
 const HOTE = "https://api.scaleway.com";
 
 const CREDENTIAL = "scaleway:api";
@@ -22,10 +24,12 @@ const CREDENTIAL = "scaleway:api";
 const CONSOLE_DES_COMPTES = "https://console.scaleway.com/iam/users";
 
 const RUNBOOK =
-  "Ouvrir « IAM & API keys » dans la console Scaleway, puis supprimer le compte de la personne depuis l'onglet « Users ». La suppression efface aussi ses clés d'API.";
+  "Dans « IAM & API keys », onglet « Users », supprimer le compte de la personne. Ses clés d'API partent avec lui. Si la collecte utilise sa clé, la remplacer avant. Le propriétaire de l'organisation ne se supprime pas.";
 
 const RUNBOOK_LECTURE =
   "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes et des groupes de l'organisation. La collecte se relance par « pnpm sync ».";
+
+const ACTION_RETRAIT = "retirer-de-l-organisation";
 
 /** Large pour une seule réponse, court devant une nuit de collecte bloquée. */
 const DELAI_MS = 15_000;
@@ -360,6 +364,7 @@ export const CONTRAT_SCALEWAY: ConnectorContract = {
   ],
   capabilities: {
     list: [{ requires: [CREDENTIAL], tier: "auto", runbook: RUNBOOK_LECTURE }],
+    revoke: [{ requires: [], tier: "manual", runbook: RUNBOOK }],
   },
   // Rien ne s'octroie par ce connecteur : un profil qui le viserait n'a aucune portée à
   // décrire. Strict quand même, comme l'exige le contrat.
@@ -402,6 +407,17 @@ export const scaleway: Connector = {
     return collecter(avecReprise(lecteurDistant(secret, organisation)), organisation);
   },
 
-  // Ni octroi ni retrait dans ce lot : le contrat n'en déclare aucun.
-  plan: () => Promise.resolve([]),
+  // Aucun octroi dans ce lot, et le retrait reste à la main.
+  plan: (intent) =>
+    Promise.resolve(
+      planifierRetraitManuel(intent, {
+        systemKey: "scaleway",
+        action: ACTION_RETRAIT,
+        lieu: "de l'organisation Scaleway",
+        liste: "la liste des comptes de l'organisation",
+        runbook: RUNBOOK,
+        riskLevel: "high",
+        deeplink: CONSOLE_DES_COMPTES,
+      }),
+    ),
 };
