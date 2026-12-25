@@ -100,6 +100,41 @@ describe.skipIf(!CLE || !ORGANISATION)(
       }
     });
 
+    it("rend les créations d'applications au journal, avec leur auteur", async () => {
+      let creations = 0;
+      for (const region of ["fr-par", "nl-ams"]) {
+        const url = new URL(`/audit-trail/v1alpha1/regions/${region}/events`, HOTE);
+        url.searchParams.set("organization_id", ORGANISATION);
+        url.searchParams.set("method_name", "CreateApplication");
+        // La borne que la collecte demande : un refus ici la rendrait partielle chaque nuit.
+        url.searchParams.set("recorded_after", "2024-01-01T00:00:00Z");
+        url.searchParams.set("page_size", "100");
+        const reponse = await fetch(url, {
+          headers: { "x-auth-token": CLE, accept: "application/json" },
+        });
+
+        expect(reponse.ok, `${region} a répondu ${reponse.status}`).toBe(true);
+        const corps = (await reponse.json()) as { events?: unknown; next_page_token?: unknown };
+        expect(Array.isArray(corps.events)).toBe(true);
+        expect("next_page_token" in corps).toBe(true);
+
+        // Des booléens, pour qu'un échec n'imprime ni adresse IP ni corps de requête.
+        for (const evenement of corps.events as Record<string, unknown>[]) {
+          expect(typeof evenement["status_code"]).toBe("number");
+          expect(evenement["method_name"] === "CreateApplication").toBe(true);
+          if ((evenement["status_code"] as number) >= 400) {
+            continue;
+          }
+          const auteur = evenement["principal"] as { id?: unknown } | null | undefined;
+          const ressources = evenement["resources"] as { id?: unknown }[] | null | undefined;
+          expect(typeof auteur?.id === "string").toBe(true);
+          expect(typeof ressources?.[0]?.id === "string").toBe(true);
+          creations += 1;
+        }
+      }
+      expect(creations).toBeGreaterThan(0);
+    });
+
     it("refuse une clé qui n'est pas la bonne, sans rendre de liste", async () => {
       const reponse = await lire("users", "00000000-0000-4000-8000-000000000000");
 
