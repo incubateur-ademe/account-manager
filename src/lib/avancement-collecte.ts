@@ -5,6 +5,7 @@ import {
   type Avancement,
   avancementDeCollecte,
   type EtapePrevue,
+  lancementTenuPourPerdu,
 } from "@/core/avancement-collecte";
 import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
 import { prisma } from "@/lib/db";
@@ -51,11 +52,13 @@ export async function lireAvancementDeCollecte(maintenant: Date): Promise<Avance
   ]);
 
   // Un lancement que le début n'a pas encore suivi : sa clé de corrélation n'est pas celle
-  // du dernier début, et il est plus récent que lui.
+  // du dernier début, et il est plus récent que lui. Un lancement perdu n'en est plus un :
+  // sa liste de systèmes restreindrait sinon le bilan de la collecte qui le précède.
   const lancementEnAttente =
     lancement !== null &&
     lancement.targetId !== debut?.correlationId &&
-    (debut === null || lancement.at > debut.at)
+    (debut === null || lancement.at > debut.at) &&
+    !lancementTenuPourPerdu(lancement.at, maintenant)
       ? lancement.at
       : null;
 

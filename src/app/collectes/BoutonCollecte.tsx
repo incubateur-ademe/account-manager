@@ -3,7 +3,9 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+
+import { useListesApresEnvoi } from "@/ui/formulaire";
 
 import { type EtatLancement, lancerCollecte } from "./actions";
 
@@ -17,10 +19,13 @@ export function BoutonCollecte({ enCours, systemes }: Props) {
     lancerCollecte,
     null,
   );
+  const [choisis, setChoisis] = useState<readonly string[]>([]);
+  const envois = useListesApresEnvoi(pending);
 
   return (
     <form action={formAction}>
       <Checkbox
+        key={envois}
         small
         orientation="horizontal"
         legend="Systèmes à lire"
@@ -28,7 +33,15 @@ export function BoutonCollecte({ enCours, systemes }: Props) {
         disabled={pending || enCours}
         options={systemes.map(({ cle, nom }) => ({
           label: nom,
-          nativeInputProps: { name: "systeme", value: cle },
+          nativeInputProps: {
+            name: "systeme",
+            value: cle,
+            checked: choisis.includes(cle),
+            onChange: ({ currentTarget: { checked } }) =>
+              setChoisis((avant) =>
+                checked ? [...avant, cle] : avant.filter((autre) => autre !== cle),
+              ),
+          },
         }))}
       />
 

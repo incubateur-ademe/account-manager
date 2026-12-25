@@ -38,6 +38,8 @@ const base = vi.hoisted(() => ({
   autorisations: [] as AutorisationEnBase[],
   runs: [] as RunEnBase[],
   journal: [] as { action: string; targetId: string | null; result: string }[],
+  /** Ce que chaque trace de lancement garde du choix, dans l'ordre des clics. */
+  lancements: [] as unknown[],
   /** Les systèmes demandés à chaque collecte partie, `null` valant pour tous. */
   collectes: [] as (readonly string[] | null | undefined)[],
 }));
@@ -81,9 +83,10 @@ vi.mock("@/lib/db", () => ({
     // pour l'afficher. Un double qui rendrait des blocages tout faits laisserait les
     // deux côtés s'accorder chacun dans son coin.
     syncRun: {
-      findMany: ({ take }: { take: number }) =>
+      findMany: ({ where, take }: { where?: { provider?: string }; take: number }) =>
         Promise.resolve(
-          [...base.runs]
+          base.runs
+            .filter((run) => where?.provider === undefined || run.provider === where.provider)
             .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
             .slice(0, take)
             .map((run) => ({ provider: run.provider, error: run.error })),
@@ -115,7 +118,15 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/audit", () => ({
-  audit: (entree: { action: string; targetId?: string | null; result: string }) => {
+  audit: (entree: {
+    action: string;
+    targetId?: string | null;
+    result: string;
+    after?: unknown;
+  }) => {
+    if (entree.action === "sync.lancement") {
+      base.lancements.push(entree.after);
+    }
     base.journal.push({
       action: entree.action,
       targetId: entree.targetId ?? null,
@@ -196,7 +207,13 @@ describe("ce que l'action de sortie accepte de l'écran qui l'appelle", () => {
     // Given le bandeau des blocages installés, qui annonce le plancher du périmètre au
     // même titre que ceux des systèmes cibles et poste la même chose.
     plancherDuPerimetre(9, 13, 11);
-    chuteDesComptes("ovh", 12, 31);
+    chuteDesComptes("scalingo", 12, 31);
+
+    // Given une longue série de collectes de GitHub seul, lancées depuis : elles ne
+    // relisent pas le système bloqué et ne doivent pas l'effacer du bandeau.
+    for (let relance = 0; relance < 80; relance += 1) {
+      base.runs.push({ provider: "github", startedAt: nuit(10 + relance), error: null });
+    }
 
     // When une opératrice tranche depuis ce bandeau-là, sur les nombres qu'il montre.
     const perimetre = await autoriserDatation(
@@ -235,7 +252,7 @@ describe("ce que l'action de sortie accepte de l'écran qui l'appelle", () => {
     const comptes = await autoriserDatation(
       null,
       poste({
-        provider: "ovh",
+        provider: "scalingo",
         famille: "identites",
         raison: "purge des comptes de test, vérifiée ce matin",
         observe: 12,
@@ -246,7 +263,7 @@ describe("ce que l'action de sortie accepte de l'écran qui l'appelle", () => {
     // Then rien ne l'en distingue : même porte, mêmes nombres figés, même trace.
     expect(comptes).toBeNull();
     expect(base.autorisations[1]).toMatchObject({
-      provider: "ovh",
+      provider: "scalingo",
       famille: "identites",
       observe: 12,
       reference: 31,
@@ -268,7 +285,7 @@ describe("ce que l'action de sortie accepte de l'écran qui l'appelle", () => {
     // Then rien n'est écrit : une autorisation qui attend est une décision en cours,
     // et en empiler une seconde ferait lever le garde-fou deux fois.
     expect(seconde).toEqual({
-      erreur: "Une autorisation attend déjà la prochaine collecte pour ce système.",
+      erreur: "Une autorisation attend déjà la prochaine lecture de ce système.",
     });
     expect(base.autorisations).toHaveLength(2);
 
@@ -618,6 +635,7 @@ describe("les systèmes qu'une collecte lancée à la main va lire", () => {
   beforeEach(() => {
     base.journal.length = 0;
     base.collectes.length = 0;
+    base.lancements.length = 0;
   });
 
   it("lit ceux qui sont cochés, tous si rien ne l'est, et refuse une clé hors du registre", async () => {
@@ -638,6 +656,12 @@ describe("les systèmes qu'une collecte lancée à la main va lire", () => {
     // Given aucune case cochée, Then la collecte est complète
     await lancerCollecte(null, cocher());
     expect(base.collectes[1]).toBeNull();
+
+    // Then le journal garde le choix de la première, et la seconde n'en porte aucun
+    expect(base.lancements).toEqual([
+      { declenchement: "manuel", voie: "ESPACE_MEMBRE", systemes: ["github", "notion"] },
+      { declenchement: "manuel", voie: "ESPACE_MEMBRE" },
+    ]);
 
     // Given une clé inconnue parmi les cases, Then rien ne part et rien ne se journalise,
     // plutôt qu'une collecte amputée en silence du système demandé

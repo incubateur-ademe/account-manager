@@ -127,7 +127,7 @@ export default async function CollectesPage() {
         error: true,
       },
     }),
-    // Une seconde lecture des mêmes passages, et non un tri de ceux qu'on vient de
+    // Une lecture à part, système par système, et non un tri de ceux qu'on vient de
     // lire : c'est l'appel que refait l'action de sortie pour vérifier ce qu'on lui
     // poste, et les nombres qu'elle compare doivent venir du même endroit que ceux
     // qu'on affiche ici. Un garde-fou qui refuse toujours la même chose ne se lit pas

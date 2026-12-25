@@ -50,7 +50,7 @@ const SYSTEME_CIBLE = {
   consequence:
     "Tant que cela dure, une disparition réelle sur ce système ne sera pas constatée, et les accès qu'elle emporte resteront tenus pour vivants.",
   suite:
-    "Recopié au journal avec votre nom. La prochaine collecte datera les disparitions de ce système, une fois, puis le garde-fou reprendra.",
+    "Recopié au journal avec votre nom. La prochaine lecture de ce système datera ses disparitions, une fois, puis le garde-fou reprendra.",
 } satisfies Omit<Redaction, "quoi">;
 
 /**

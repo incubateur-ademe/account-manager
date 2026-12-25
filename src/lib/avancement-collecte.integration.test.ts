@@ -131,7 +131,7 @@ describe("l'avancement de la dernière collecte, relu en base", () => {
     });
     expect(releves.map(({ provider }) => provider).sort()).toEqual(["espace-membre", "github"]);
 
-    // Then le bilan ne compte pas non plus les systèmes laissés de côté
+    // Then le bilan se tient sur ces deux-là
     expect(await lireAvancementDeCollecte(new Date())).toMatchObject({
       etat: "terminee",
       nonLus: ["GitHub"],
@@ -145,5 +145,17 @@ describe("l'avancement de la dernière collecte, relu en base", () => {
     expect(await prisma.syncRun.count({ where: { startedAt: complete } })).toBe(
       CONNECTEURS.length + 1,
     );
+
+    // Then son bilan les compte tous, le choix de la précédente ne le restreignant plus
+    const tous = CONNECTEURS.map(({ contract }) => contract.label);
+    const bilan = await lireAvancementDeCollecte(new Date());
+    expect(bilan).toMatchObject({ etat: "terminee", nonLus: tous });
+
+    // When un lancement partiel se perd avant d'avoir commencé
+    const perdu = new Date(Date.now() + 60_000);
+    await tracer("sync.lancement", perdu, "perdue", { systemes: ["notion"] });
+
+    // Then passé le délai d'attente, l'écran rend le bilan entier de la collecte complète
+    expect(await lireAvancementDeCollecte(new Date(perdu.getTime() + 180_000))).toEqual(bilan);
   });
 });

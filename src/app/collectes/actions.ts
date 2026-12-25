@@ -191,7 +191,7 @@ export async function autoriserDatation(
     select: { id: true },
   });
   if (dejaPosee) {
-    return { erreur: "Une autorisation attend déjà la prochaine collecte pour ce système." };
+    return { erreur: "Une autorisation attend déjà la prochaine lecture de ce système." };
   }
 
   await actionTracee({
