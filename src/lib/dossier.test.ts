@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { creerGithub } from "@/connectors/github";
+import { grafana } from "@/connectors/grafana";
 import { notion } from "@/connectors/notion";
+import { scaleway } from "@/connectors/scaleway";
+import { teams } from "@/connectors/teams";
+import { vaultwarden } from "@/connectors/vaultwarden";
 import type { Connector, Intent, PlannedStep, RunContext } from "@/core/connector";
 import type { Acteur, EtatDossier } from "@/core/dossier";
 import { peutClore, peutConfirmer, systemesDuDepart } from "@/core/dossier";
@@ -1039,6 +1043,46 @@ describe("l'intention portée aux connecteurs", () => {
 
     // Then le plan retient tout ce qu'il a lu, pour qu'une confirmation relise la même chose
     expect(plan.lus?.references).toEqual(["ref-1", "ref-2", "ref-3", "ref-4"]);
+  });
+
+  it("demande quatre retraits à chaque départ, même sans aucun compte relevé", async () => {
+    // Given les quatre systèmes concernés, deux autres, et un départ sans compte observé
+    registre(GITHUB, SANS_OCTROI, grafana, vaultwarden, teams, scaleway);
+    const systemes = ["grafana", "vaultwarden", "teams-o365", "scaleway"];
+
+    // When on calcule son départ
+    const sansCompte = await calculerPlan("OFFBOARDING", PERSONNE, USERNAME, MAINTENANT);
+
+    // Then chacun des quatre rend une étape à la main, et les autres ne sont pas interrogés
+    expect(sansCompte.systemes).toEqual(systemes);
+    expect(sansCompte.etapes.map(({ etape }) => [etape.idempotencyKey, etape.tier])).toEqual(
+      systemes.map((cle) => [`${cle}:revoke:${USERNAME}`, "manual"]),
+    );
+
+    // Given un compte Grafana qui n'est rattaché que par ressemblance
+    base.identites.push(identite({ provider: "grafana", matchMethod: "HEURISTIC" }));
+    const ressemblance = await calculerPlan("OFFBOARDING", PERSONNE, USERNAME, MAINTENANT);
+
+    // Then l'étape ne le nomme pas, et le plan le signale toujours comme non confirmé
+    expect(ressemblance.etapes.map(({ etape }) => etape.label)).toEqual(
+      sansCompte.etapes.map(({ etape }) => etape.label),
+    );
+    expect(ressemblance.nonConfirmes).toEqual(["grafana"]);
+
+    // Given une preuve qui arrive ensuite pour ce même compte
+    base.identites.length = 0;
+    base.identites.push(identite({ provider: "grafana", matchMethod: "DECLARED" }));
+    const prouve = await calculerPlan("OFFBOARDING", PERSONNE, USERNAME, MAINTENANT);
+
+    // Then aucune étape ne se double, et l'empreinte d'un plan déjà confirmé ne bouge pas
+    expect(prouve.systemes).toEqual(systemes);
+    expect(prouve.etapes).toHaveLength(systemes.length);
+    expect(prouve.empreinte).toBe(sansCompte.empreinte);
+
+    // Then une arrivée n'en reçoit aucune
+    const arrivee = await calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT);
+    expect(arrivee.systemes).toEqual(["github"]);
+    expect(arrivee.etapes).toEqual([]);
   });
 });
 

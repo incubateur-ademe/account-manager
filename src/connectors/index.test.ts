@@ -430,4 +430,26 @@ describe("la clé qu'un connecteur propose pour un compte machine", () => {
       expect(typeof contract.accountSlug).toBe("function");
     }
   });
+
+  it("réserve le départ sans compte à quatre retraits faits à la main", async () => {
+    // Given les connecteurs qui demandent leur retrait à chaque départ
+    const concernes = CONNECTEURS.filter(({ contract }) => contract.departSansCompte);
+    expect(concernes.map(({ contract }) => contract.key).sort()).toEqual([
+      "grafana",
+      "scaleway",
+      "teams-o365",
+      "vaultwarden",
+    ]);
+
+    // Then chacun rend une seule étape, à la main, sans qu'aucun compte ne lui soit remis
+    for (const { contract, plan } of concernes) {
+      const etapes = await plan(
+        { kind: "revoke", subject: { kind: "person", username: "camille.rivet" } },
+        undefined as never,
+      );
+      expect(etapes.map(({ systemKey, tier }) => [systemKey, tier])).toEqual([
+        [contract.key, "manual"],
+      ]);
+    }
+  });
 });

@@ -321,6 +321,7 @@ export const CONTRAT_GRAFANA: ConnectorContract = {
   label: "Grafana",
   criticality: "medium",
   runbook: RUNBOOK,
+  departSansCompte: true,
   // Un login Grafana est tantôt un identifiant court, tantôt l'adresse de la personne.
   accountSlug: ({ handle }) => (handle.includes("@") ? fragmentDAdresse(handle) : enKebab(handle)),
   libelleDuRole: nommerLesRoles({

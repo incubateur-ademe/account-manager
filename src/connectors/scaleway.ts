@@ -351,6 +351,7 @@ export const CONTRAT_SCALEWAY: ConnectorContract = {
   label: "Scaleway",
   criticality: "high",
   runbook: RUNBOOK,
+  departSansCompte: true,
   accountSlug: ({ handle }) => (handle.includes("@") ? fragmentDAdresse(handle) : ""),
   libelleDuRole: nommerLesRoles({ [ROLE_PROPRIETAIRE]: "Propriétaire", [ROLE_MEMBRE]: "Membre" }),
   credentials: [

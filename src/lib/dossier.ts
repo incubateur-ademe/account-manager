@@ -263,9 +263,9 @@ async function systemesDeLaPersonne(
  * sens.
  *
  * Pour un départ, ceux où la personne est observée avec un rattachement sûr : une
- * ressemblance ne coupe rien, et un système où elle n'a pas de compte n'appelle aucun
- * geste. Plus ceux où elle détient un engagement, qui n'est par définition dans aucun
- * relevé : quelqu'un détenant un jeton sans être collaborateur d'aucune application ne
+ * ressemblance ne coupe rien. Plus ceux dont le contrat porte `departSansCompte`, parce
+ * que l'absence de compte relevé n'y prouve pas l'absence de compte. Plus ceux où elle
+ * détient un engagement, qui n'est par définition dans aucun relevé : quelqu'un détenant un jeton sans être collaborateur d'aucune application ne
  * serait observé nulle part, le connecteur ne serait pas interrogé, et l'engagement
  * retomberait dans le trou muet que la clé existe pour boucher.
  *
@@ -283,7 +283,12 @@ function interroge(
 ): boolean {
   if (sens === "OFFBOARDING") {
     const cle = connecteur.contract.key;
-    return presente.has(cle) || engages.has(cle) || possede.has(cle);
+    return (
+      connecteur.contract.departSansCompte === true ||
+      presente.has(cle) ||
+      engages.has(cle) ||
+      possede.has(cle)
+    );
   }
   return connecteur.contract.capabilities.grant !== undefined;
 }
@@ -300,8 +305,8 @@ export interface PlanCalcule {
   empreinte: string;
   /**
    * Les systèmes qu'un connecteur a interrogés pour ce plan, et ils ne se choisissent
-   * pas de la même façon dans les deux sens : au départ, ceux où la personne a un
-   * compte qu'on a le droit de couper ; à l'arrivée, ceux qui déclarent savoir donner,
+   * pas de la même façon dans les deux sens : au départ, ceux que retient
+   * `interroge`, avec ou sans compte constaté ; à l'arrivée, ceux qui déclarent savoir donner,
    * sans qu'aucun compte n'ait été regardé et sans qu'aucune étape n'en sorte encore.
    */
   systemes: readonly string[];

@@ -269,6 +269,7 @@ export const CONTRAT_VAULTWARDEN: ConnectorContract = {
   label: "Vaultwarden",
   criticality: "high",
   runbook: RUNBOOK,
+  departSansCompte: true,
   accountSlug: ({ handle }) => (handle.includes("@") ? fragmentDAdresse(handle) : ""),
   libelleDuRole: nommerLesRolesEtLeurAttente({
     owner: "Propriétaire",
