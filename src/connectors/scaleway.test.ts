@@ -161,8 +161,8 @@ describe("la collecte de Scaleway", () => {
       { identityExternalId: DOMINIQUE.id, resourceExternalId: IAM_MANAGERS.id, role: "member" },
     ]);
 
-    // Then le contrat ne promet que la lecture, sur une clé nominative, et nomme ses rôles
-    expect(Object.keys(CONTRAT_SCALEWAY.capabilities)).toEqual(["list"]);
+    // Then le contrat lit sur une clé nominative, retire à la main, et nomme ses rôles
+    expect(Object.keys(CONTRAT_SCALEWAY.capabilities)).toEqual(["list", "revoke"]);
     expect(CONTRAT_SCALEWAY.credentials.map(({ nominative }) => nominative)).toEqual([true]);
     expect(CONTRAT_SCALEWAY.libelleDuRole?.("owner")).toBe("Propriétaire");
     expect(CONTRAT_SCALEWAY.libelleDuRole?.("member")).toBe("Membre");
@@ -362,5 +362,52 @@ describe("la collecte de Scaleway", () => {
     });
     expect((await collecter(avecReprise(refus, pause), ORGANISATION)).status).toBe("failed");
     expect(refus.appels).toEqual(["users:1"]);
+  });
+
+  it("demande le retrait à la main au départ d'une personne", async () => {
+    // Given le départ d'une personne relevée dans l'organisation et dans un groupe
+    const acces = {
+      systemKey: "scaleway",
+      identityExternalId: CAMILLE.id,
+      identityHandle: CAMILLE.email,
+    };
+    const depart = {
+      kind: "revoke",
+      subject: {
+        kind: "person",
+        username: "camille.rivet",
+        acces: [
+          { ...acces, resourceExternalId: ORGANISATION, role: "member" },
+          { ...acces, resourceExternalId: NGC_ADMIN.id, role: "member" },
+        ],
+      },
+    } as const;
+
+    // When le connecteur planifie, sans aucune clé dans l'environnement
+    const [etape, ...autres] = await scaleway.plan(depart, undefined as never);
+
+    // Then une seule étape, manuelle, nomme le compte une fois et mène à la console
+    expect(autres).toEqual([]);
+    expect(etape).toMatchObject({
+      systemKey: "scaleway",
+      capability: "revoke",
+      tier: "manual",
+      label: "Retirer camille.rivet (compte camille.rivet@beta.gouv.fr) de l'organisation Scaleway",
+      riskLevel: "high",
+      idempotencyKey: "scaleway:revoke:camille.rivet",
+      manual: {
+        runbook: CONTRAT_SCALEWAY.runbook,
+        deeplink: "https://console.scaleway.com/iam/users",
+        doneWhen:
+          "camille.rivet@beta.gouv.fr n'apparaît plus dans la liste des comptes de l'organisation.",
+      },
+    });
+
+    // Then la marche à suivre prévient du propriétaire et de la clé de collecte
+    expect(etape?.manual?.runbook).toContain("propriétaire de l'organisation");
+    expect(etape?.manual?.runbook).toContain("Si la collecte utilise sa clé");
+
+    // Then une arrivée ne reçoit aucune étape : ce connecteur ne sait rien donner
+    expect(await scaleway.plan({ ...depart, kind: "grant" }, undefined as never)).toEqual([]);
   });
 });

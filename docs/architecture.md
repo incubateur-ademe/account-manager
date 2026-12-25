@@ -1122,7 +1122,7 @@ l'offboarding complet au lieu de partiel.
 | `vaultwarden` | membres de l'organisation, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
 | `scalingo` | collaborations par application, rôle compris, et jetons restreints | `auto` |
 | `monservicesecurise` | services de l'ADEME, sans leurs contributeurs | `auto`, lecture seule |
-| `scaleway` | comptes de l'organisation et appartenance aux groupes | `auto`, lecture seule |
+| `scaleway` | comptes de l'organisation et appartenance aux groupes | `auto` en lecture, retrait `manual` |
 | `grafana` | comptes de l'organisation et appartenance aux équipes, sur l'instance auto-hébergée | `auto` en lecture, retrait `manual` |
 | `teams-o365` | appartenance à l'équipe Teams de l'incubateur, lue par son bot | `auto` en lecture, retrait `manual` |
 
@@ -1247,7 +1247,7 @@ premier connecteur à déclarer `accesNonLus`, pour qu'aucun écran ne lise ce v
 service sans contributeur. Sa clé est nominative : elle se demande depuis le compte d'une
 personne et meurt avec lui. Il ne déclare ni octroi ni retrait, l'API n'en offrant aucun.
 
-**`scaleway`**, tier `auto` en lecture seule : les comptes de l'organisation Scaleway de
+**`scaleway`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation Scaleway de
 l'incubateur et leur appartenance aux groupes. La collecte ne lit que deux listes de l'IAM, les
 comptes et les groupes. Chaque compte porte un accès à l'organisation, de rôle `owner` ou `member`,
 et chaque appartenance à un groupe un accès à ce groupe. Ce qu'un groupe donne n'est pas lu, son
@@ -1255,8 +1255,9 @@ nom dit le type d'accès, et un groupe se rattache à sa startup comme toute res
 Les groupes que Scaleway gère lui-même sont écartés, leur appartenance n'étant jamais listée, et
 l'appartenance d'une application IAM à un groupe est ignorée. Un compte verrouillé reste relevé,
 avec cette information, puisqu'un déverrouillage lui rend tout. Chaque liste annonce son total, et
-une lecture qui ne le retrouve pas rend le passage partiel. Sa clé est nominative. Il ne déclare ni
-octroi ni retrait.
+une lecture qui ne le retrouve pas rend le passage partiel. Sa clé est nominative. Un départ reçoit
+une étape de retrait à la main quand un compte relevé est rattaché sûrement à la personne. Il ne
+déclare aucun octroi.
 
 **`grafana`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation de l'instance Grafana et
 leur appartenance aux équipes. C'est le premier connecteur dont l'adresse se règle, l'instance étant
