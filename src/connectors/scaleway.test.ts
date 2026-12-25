@@ -625,4 +625,59 @@ describe("la collecte de Scaleway", () => {
     // Then une arrivée ne reçoit aucune étape : ce connecteur ne sait rien donner
     expect(await scaleway.plan({ ...depart, kind: "grant" }, undefined as never)).toEqual([]);
   });
+
+  it("sépare du compte les applications rattachées à la personne qui part", async () => {
+    // Given une personne à qui un opérateur a rattaché son compte et une application, celle-ci
+    // relevée dans l'organisation et dans un groupe
+    const compte = {
+      systemKey: "scaleway",
+      identityExternalId: CAMILLE.id,
+      identityHandle: CAMILLE.email,
+      resourceExternalId: ORGANISATION,
+      role: "member",
+    };
+    const application = {
+      ...compte,
+      identityExternalId: "app-camille",
+      identityHandle: "application camille.rivet",
+      role: "application",
+    };
+    const depart = (acces: readonly (typeof compte)[]) =>
+      ({
+        kind: "revoke",
+        subject: { kind: "person", username: "camille.rivet", acces },
+      }) as const;
+
+    // When le connecteur planifie son départ
+    const etapes = await scaleway.plan(
+      depart([compte, application, { ...application, resourceExternalId: NGC_ADMIN.id }]),
+      undefined as never,
+    );
+
+    // Then l'étape du compte ne nomme pas l'application, qui n'est jamais dans cette liste
+    expect(etapes).toHaveLength(2);
+    expect(etapes[0]?.manual?.doneWhen).toBe(
+      "camille.rivet@beta.gouv.fr n'apparaît plus dans la liste des comptes de l'organisation.",
+    );
+
+    // Then l'application a sa propre étape, qui la nomme une fois et parle de ses clés
+    expect(etapes[1]).toMatchObject({
+      tier: "manual",
+      action: "retirer-les-applications",
+      label: "Traiter l'application Scaleway de camille.rivet (camille.rivet)",
+      idempotencyKey: "scaleway:revoke-applications:camille.rivet",
+      manual: {
+        doneWhen:
+          "Pour camille.rivet, l'application est supprimée ou ses clés d'API sont remplacées.",
+      },
+    });
+    expect(etapes[1]?.manual?.runbook).toContain("onglet « Applications »");
+
+    // Then une application seule n'éteint pas l'étape du compte, qu'aucun relevé ne nomme
+    const seule = await scaleway.plan(depart([application]), undefined as never);
+    expect(seule.map((etape) => etape.label)).toEqual([
+      "Retirer camille.rivet de l'organisation Scaleway",
+      "Traiter l'application Scaleway de camille.rivet (camille.rivet)",
+    ]);
+  });
 });

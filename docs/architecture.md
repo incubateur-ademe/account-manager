@@ -1260,13 +1260,14 @@ nom dit le type d'accès, et un groupe se rattache à sa startup comme toute res
 Les groupes que Scaleway gère lui-même sont écartés, leur appartenance n'étant jamais listée. Une
 application se relève sous le nom « application <nom> » : ce préfixe empêche qu'une application nommée
 comme une adresse ou un username se rattache d'office à une personne. Elle reste donc isolée jusqu'à ce
-qu'un opérateur la déclare en compte de service, et sa startup, lue du tag `startup=`, s'affiche sans
+qu'un opérateur la déclare en compte de service ou la rattache à une personne, et sa startup, lue du tag `startup=`, s'affiche sans
 rien rattacher. Les clés d'API ne sont que comptées, avec celles qui n'ont pas de date d'expiration.
 Ni leur identifiant ni leur secret n'est conservé. Un compte verrouillé reste relevé,
 avec cette information, puisqu'un déverrouillage lui rend tout. Chaque liste annonce son total, et
 une lecture qui ne le retrouve pas rend le passage partiel. Sa clé appartient à une application IAM
 et ne dépend d'aucune personne. Un départ reçoit
-une étape de retrait à la main, que le compte soit relevé ou non. Il ne déclare aucun octroi.
+une étape de retrait à la main, que le compte soit relevé ou non, et une seconde pour les applications
+rattachées à la personne, qui ne figurent jamais dans la liste des comptes. Il ne déclare aucun octroi.
 
 **`grafana`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation de l'instance Grafana et
 leur appartenance aux équipes. C'est le premier connecteur dont l'adresse se règle, l'instance étant

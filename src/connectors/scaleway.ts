@@ -11,6 +11,7 @@ import {
   type ObservedGrant,
   type ObservedIdentity,
   type ObservedResource,
+  type PlannedStep,
 } from "@/core/connector";
 import { lireChaque } from "@/core/lecture";
 import { env } from "@/lib/env";
@@ -31,6 +32,11 @@ const RUNBOOK_LECTURE =
   "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes, des groupes, des applications et des clés d'API de l'organisation. La collecte se relance par « pnpm sync ».";
 
 const ACTION_RETRAIT = "retirer-de-l-organisation";
+
+const RUNBOOK_APPLICATIONS =
+  "Dans « IAM & API keys », onglet « Applications », vérifier à quoi sert chaque application nommée. Si plus rien ne l'utilise, supprimer ses clés d'API puis l'application. Sinon, remplacer ses clés d'API, que la personne a pu garder.";
+
+const ACTION_RETRAIT_APPLICATIONS = "retirer-les-applications";
 
 /** Large pour une seule réponse, court devant une nuit de collecte bloquée. */
 const DELAI_MS = 15_000;
@@ -594,6 +600,42 @@ function sonder(): CredentialProbe {
   };
 }
 
+/**
+ * L'étape des applications qu'un opérateur a rattachées à la personne. Une application ne
+ * figure jamais dans la liste des comptes : fondue dans l'étape du compte, elle se
+ * pointerait faite alors que ses clés ouvrent encore.
+ */
+function planifierLesApplications(
+  username: string,
+  applications: readonly string[],
+): readonly PlannedStep[] {
+  if (applications.length === 0) {
+    return [];
+  }
+  const noms = applications.join(", ");
+  const plusieurs = applications.length > 1;
+  const titre = `Traiter ${plusieurs ? "les applications" : "l'application"} Scaleway de ${username}`;
+
+  return [
+    {
+      systemKey: "scaleway",
+      capability: "revoke",
+      tier: "manual",
+      action: ACTION_RETRAIT_APPLICATIONS,
+      label: `${titre} (${noms})`,
+      params: { username },
+      riskLevel: "high",
+      expectedState: { applications: false },
+      idempotencyKey: `scaleway:revoke-applications:${username}`,
+      manual: {
+        title: titre,
+        runbook: RUNBOOK_APPLICATIONS,
+        doneWhen: `Pour ${noms}, l'application est supprimée ou ses clés d'API sont remplacées.`,
+      },
+    },
+  ];
+}
+
 export const scaleway: Connector = {
   contract: CONTRAT_SCALEWAY,
 
@@ -612,16 +654,40 @@ export const scaleway: Connector = {
   },
 
   // Aucun octroi dans ce lot, et le retrait reste à la main.
-  plan: (intent) =>
-    Promise.resolve(
-      planifierRetraitManuel(intent, {
-        systemKey: "scaleway",
-        action: ACTION_RETRAIT,
-        lieu: "de l'organisation Scaleway",
-        liste: "la liste des comptes de l'organisation",
-        runbook: RUNBOOK,
-        riskLevel: "high",
-        deeplink: CONSOLE_DES_COMPTES,
-      }),
-    ),
+  plan: (intent) => {
+    if (intent.kind !== "revoke" || intent.subject.kind !== "person") {
+      return Promise.resolve([]);
+    }
+    const { subject } = intent;
+    const acces = subject.acces ?? [];
+    const applications = new Map(
+      acces.flatMap(({ identityExternalId, identityHandle }) =>
+        identityHandle?.startsWith(PREFIXE_APPLICATION)
+          ? [[identityExternalId, identityHandle.slice(PREFIXE_APPLICATION.length)] as const]
+          : [],
+      ),
+    );
+
+    return Promise.resolve([
+      ...planifierRetraitManuel(
+        {
+          ...intent,
+          subject: {
+            ...subject,
+            acces: acces.filter(({ identityExternalId }) => !applications.has(identityExternalId)),
+          },
+        },
+        {
+          systemKey: "scaleway",
+          action: ACTION_RETRAIT,
+          lieu: "de l'organisation Scaleway",
+          liste: "la liste des comptes de l'organisation",
+          runbook: RUNBOOK,
+          riskLevel: "high",
+          deeplink: CONSOLE_DES_COMPTES,
+        },
+      ),
+      ...planifierLesApplications(subject.username, [...applications.values()]),
+    ]);
+  },
 };

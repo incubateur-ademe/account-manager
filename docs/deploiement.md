@@ -520,7 +520,7 @@ ressource Coolify :
 | `NOTION_SCIM_TOKEN` | jeton SCIM du workspace Notion, sans portée restreinte, créé depuis le compte de service propriétaire de l'organisation |
 | `SCALINGO_API_TOKEN` | jeton d'API du compte propriétaire des applications, à portée compte entier |
 | `MSS_API_KEY` | clé d'API personnelle du référent MonServiceSécurisé (`mss_live_…`), lecture seule, nominative |
-| `SCALEWAY_API_SECRET_KEY` | clé API Scaleway, avec les droits nécessaires à la lecture des comptes, des groupes, des applications et des clés d'API de l'organisation |
+| `SCALEWAY_API_SECRET_KEY` | clé API d'une application IAM Scaleway, avec les droits nécessaires à la lecture des comptes, des groupes, des applications et des clés d'API de l'organisation |
 | `SCALEWAY_ORGANIZATION_ID` | identifiant de l'organisation Scaleway interrogée |
 | `GRAFANA_URL` | `https://<hôte-de-grafana>`, l'adresse de l'instance interrogée |
 | `GRAFANA_TOKEN` | jeton d'un compte de service Grafana, avec les droits nécessaires à la lecture des comptes et des équipes de l'organisation |

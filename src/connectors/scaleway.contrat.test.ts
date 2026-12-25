@@ -72,6 +72,8 @@ describe.skipIf(!CLE || !ORGANISATION)(
       expect(Array.isArray(corps.applications)).toBe(true);
       expect(typeof corps.total_count).toBe("number");
 
+      // La clé qui lit appartient à une application : aucune des deux listes n'est vide.
+      expect((corps.applications as unknown[]).length).toBeGreaterThan(0);
       for (const application of corps.applications as Record<string, unknown>[]) {
         expect(typeof application["id"]).toBe("string");
         expect(typeof application["name"]).toBe("string");
@@ -89,6 +91,7 @@ describe.skipIf(!CLE || !ORGANISATION)(
       expect(Array.isArray(corps.api_keys)).toBe(true);
       expect(typeof corps.total_count).toBe("number");
 
+      expect((corps.api_keys as unknown[]).length).toBeGreaterThan(0);
       for (const cle of corps.api_keys as Record<string, unknown>[]) {
         expect(Boolean(cle["user_id"])).not.toBe(Boolean(cle["application_id"]));
         expect("expires_at" in cle).toBe(true);
