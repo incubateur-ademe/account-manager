@@ -38,6 +38,8 @@ const base = vi.hoisted(() => ({
   autorisations: [] as AutorisationEnBase[],
   runs: [] as RunEnBase[],
   journal: [] as { action: string; targetId: string | null; result: string }[],
+  /** Les systèmes demandés à chaque collecte partie, `null` valant pour tous. */
+  collectes: [] as (readonly string[] | null | undefined)[],
 }));
 
 /**
@@ -123,13 +125,21 @@ vi.mock("@/lib/audit", () => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("next/server", () => ({ after: () => undefined }));
+vi.mock("next/server", () => ({ after: (suite: () => Promise<void>) => suite() }));
 vi.mock("@/lib/sync/executer", () => ({
   collecteEnCours: () => Promise.resolve(null),
-  executerSync: () => Promise.resolve(undefined),
+  executerSync: (
+    _maintenant: Date,
+    _correlationId: string,
+    _journal: unknown,
+    systemes?: readonly string[] | null,
+  ) => {
+    base.collectes.push(systemes);
+    return Promise.resolve(undefined);
+  },
 }));
 
-const { autoriserDatation } = await import("./actions");
+const { autoriserDatation, lancerCollecte } = await import("./actions");
 
 function poste(champs: Record<string, string | number>): FormData {
   const formulaire = new FormData();
@@ -601,5 +611,41 @@ describe("ce que l'action de sortie accepte de l'écran qui l'appelle", () => {
     expect(base.journal).toEqual([
       { action: "sync.gardefou.autorise", targetId: "espace-membre", result: "SUCCESS" },
     ]);
+  });
+});
+
+describe("les systèmes qu'une collecte lancée à la main va lire", () => {
+  beforeEach(() => {
+    base.journal.length = 0;
+    base.collectes.length = 0;
+  });
+
+  it("lit ceux qui sont cochés, tous si rien ne l'est, et refuse une clé hors du registre", async () => {
+    const cocher = (...cles: string[]) => {
+      const formulaire = new FormData();
+      for (const cle of cles) {
+        formulaire.append("systeme", cle);
+      }
+      return formulaire;
+    };
+
+    // Given deux systèmes cochés, When la collecte part, Then elle ne reçoit que ceux-là
+    expect(await lancerCollecte(null, cocher("github", "notion"))).toEqual({
+      message: "Collecte lancée.",
+    });
+    expect(base.collectes).toEqual([["github", "notion"]]);
+
+    // Given aucune case cochée, Then la collecte est complète
+    await lancerCollecte(null, cocher());
+    expect(base.collectes[1]).toBeNull();
+
+    // Given une clé inconnue parmi les cases, Then rien ne part et rien ne se journalise,
+    // plutôt qu'une collecte amputée en silence du système demandé
+    base.journal.length = 0;
+    expect(await lancerCollecte(null, cocher("github", "inexistant"))).toEqual({
+      erreur: "Un des systèmes choisis n'est pas dans la liste. Rechargez la page.",
+    });
+    expect(base.collectes).toHaveLength(2);
+    expect(base.journal).toEqual([]);
   });
 });

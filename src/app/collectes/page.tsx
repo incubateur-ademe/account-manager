@@ -156,7 +156,10 @@ export default async function CollectesPage() {
       <SuiviDeCollecte actif={enCours} />
 
       <div className={fr.cx("fr-mb-4w")}>
-        <BoutonCollecte enCours={enCours} />
+        <BoutonCollecte
+          enCours={enCours}
+          systemes={CONNECTEURS.map(({ contract }) => ({ cle: contract.key, nom: contract.label }))}
+        />
       </div>
 
       {runs.length === 0 ? (

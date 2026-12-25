@@ -2,18 +2,36 @@
 
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button } from "@codegouvfr/react-dsfr/Button";
+import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { useActionState } from "react";
 
 import { type EtatLancement, lancerCollecte } from "./actions";
 
-export function BoutonCollecte({ enCours }: { enCours: boolean }) {
-  const [etat, formAction, pending] = useActionState<EtatLancement | null>(
-    async () => lancerCollecte(),
+interface Props {
+  enCours: boolean;
+  systemes: readonly { cle: string; nom: string }[];
+}
+
+export function BoutonCollecte({ enCours, systemes }: Props) {
+  const [etat, formAction, pending] = useActionState<EtatLancement | null, FormData>(
+    lancerCollecte,
     null,
   );
 
   return (
     <form action={formAction}>
+      <Checkbox
+        small
+        orientation="horizontal"
+        legend="Systèmes à lire"
+        hintText="Ne cochez rien pour les lire tous. Le référentiel des personnes est lu dans tous les cas."
+        disabled={pending || enCours}
+        options={systemes.map(({ cle, nom }) => ({
+          label: nom,
+          nativeInputProps: { name: "systeme", value: cle },
+        }))}
+      />
+
       <Button priority="primary" type="submit" disabled={pending || enCours}>
         {pending ? "Lancement…" : "Lancer une collecte"}
       </Button>

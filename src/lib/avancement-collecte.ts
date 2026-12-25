@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CONNECTEURS } from "@/connectors";
+import { connecteursRetenus } from "@/connectors";
 import {
   type Avancement,
   avancementDeCollecte,
@@ -11,17 +11,20 @@ import { prisma } from "@/lib/db";
 import { PEREMPTION_MINUTES } from "@/lib/sync/releves-ouverts";
 
 const debutSchema = z.object({ debut: z.iso.datetime() });
+/** Une trace sans cette liste est celle d'une collecte de tous les systèmes. */
+const choixSchema = z.object({ systemes: z.array(z.string()) });
 const finSchema = z.object({ echec: z.boolean() });
 
 /** Dans l'ordre où `executerSync` les lit : le référentiel des personnes d'abord. */
-function etapesPrevues(): EtapePrevue[] {
+function etapesPrevues(trace: unknown): EtapePrevue[] {
+  const choix = choixSchema.safeParse(trace);
   return [
     {
       cle: FOURNISSEUR_PERIMETRE,
       nom: "Référentiel des personnes",
       titre: "Lecture du référentiel des personnes",
     },
-    ...CONNECTEURS.map(({ contract }) => ({
+    ...connecteursRetenus(choix.success ? choix.data.systemes : null).map(({ contract }) => ({
       cle: contract.key,
       nom: contract.label,
       titre: `Lecture de ${contract.label}`,
@@ -38,7 +41,7 @@ export async function lireAvancementDeCollecte(maintenant: Date): Promise<Avance
     prisma.auditEvent.findFirst({
       where: { action: "sync.lancement" },
       orderBy: { at: "desc" },
-      select: { targetId: true, at: true },
+      select: { targetId: true, at: true, after: true },
     }),
     prisma.auditEvent.findFirst({
       where: { action: "sync.debut" },
@@ -76,7 +79,7 @@ export async function lireAvancementDeCollecte(maintenant: Date): Promise<Avance
   const finLue = fin === null ? null : finSchema.safeParse(fin.after);
 
   return avancementDeCollecte({
-    etapes: etapesPrevues(),
+    etapes: etapesPrevues(lancementEnAttente === null ? debut?.after : lancement?.after),
     lancementEnAttente,
     debut: dateDeDebut,
     releves: releves.map(({ provider, finishedAt, status }) => ({
