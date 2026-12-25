@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { lisLesComptes } from "@/connectors";
+import { rapprocher } from "@/core/rapprochement";
 
 import {
   avecReprise,
@@ -79,13 +80,38 @@ const groupes = (liste: readonly unknown[], total = liste.length) => ({
   total_count: total,
 });
 
+const applications = (liste: readonly unknown[], total = liste.length) => ({
+  applications: liste,
+  total_count: total,
+});
+const cles = (liste: readonly unknown[], total = liste.length) => ({
+  api_keys: liste,
+  total_count: total,
+});
+
+const CMS = {
+  id: "a-cms",
+  name: "NGC CMS",
+  created_at: "2025-03-14T09:30:00Z",
+  tags: ["startup=nosgestesclimat", "environnement=production"],
+  managed: false,
+};
+
 type Reponse = unknown;
+type Reponses = Pick<Record<ListeScaleway, readonly Reponse[]>, "users" | "groups"> &
+  Partial<Record<ListeScaleway, readonly Reponse[]>>;
 
 /** Un lecteur qui rend, liste par liste et appel après appel, ce qu'on lui a confié. */
-function lecteur(reponses: Record<ListeScaleway, readonly Reponse[]>): LecteurScaleway & {
+function lecteur(confiees: Reponses): LecteurScaleway & {
   appels: string[];
 } {
-  const rangs: Record<ListeScaleway, number> = { users: 0, groups: 0 };
+  const reponses = { applications: [applications([])], "api-keys": [cles([])], ...confiees };
+  const rangs: Record<ListeScaleway, number> = {
+    users: 0,
+    groups: 0,
+    applications: 0,
+    "api-keys": 0,
+  };
   const lire = Object.assign(
     (liste: ListeScaleway, page: number) => {
       lire.appels.push(`${liste}:${page}`);
@@ -102,11 +128,10 @@ function lecteur(reponses: Record<ListeScaleway, readonly Reponse[]>): LecteurSc
 describe("la collecte de Scaleway", () => {
   it("relève chaque compte de l'organisation et chacune de ses appartenances à un groupe", async () => {
     // Given un propriétaire, un membre dans un groupe de startup, un membre verrouillé dans
-    // deux groupes, un membre sans groupe, un groupe géré par Scaleway et un groupe qui ne
-    // contient que des applications
+    // deux groupes, un membre sans groupe, un groupe géré par Scaleway et un groupe vide
     const lire = lecteur({
       users: [comptes([PROPRIETAIRE, CAMILLE, DOMINIQUE, SACHA])],
-      groups: [groupes([NGC_ADMIN, TOUS, IAM_MANAGERS, NGC_APP])],
+      groups: [groupes([NGC_ADMIN, TOUS, IAM_MANAGERS, { ...NGC_APP, application_ids: [] }])],
     });
 
     // When on collecte
@@ -137,7 +162,7 @@ describe("la collecte de Scaleway", () => {
     ]);
 
     // Then l'organisation et les groupes que Scaleway ne gère pas sont des ressources, y
-    // compris celui qui ne contient que des applications
+    // compris celui qui est vide
     expect(resultat.resources).toEqual([
       {
         externalId: ORGANISATION,
@@ -161,12 +186,190 @@ describe("la collecte de Scaleway", () => {
       { identityExternalId: DOMINIQUE.id, resourceExternalId: IAM_MANAGERS.id, role: "member" },
     ]);
 
-    // Then le contrat lit sur une clé nominative, retire à la main, et nomme ses rôles
+    // Then le contrat lit sur la clé d'une application, retire à la main, et nomme ses rôles
     expect(Object.keys(CONTRAT_SCALEWAY.capabilities)).toEqual(["list", "revoke"]);
-    expect(CONTRAT_SCALEWAY.credentials.map(({ nominative }) => nominative)).toEqual([true]);
+    expect(CONTRAT_SCALEWAY.credentials.map(({ nominative }) => nominative)).toEqual([false]);
     expect(CONTRAT_SCALEWAY.libelleDuRole?.("owner")).toBe("Propriétaire");
     expect(CONTRAT_SCALEWAY.libelleDuRole?.("member")).toBe("Membre");
+    expect(CONTRAT_SCALEWAY.libelleDuRole?.("application")).toBe("Application");
     expect(lisLesComptes("scaleway")).toBe(true);
+  });
+
+  it("relève les applications IAM avec leur startup, leurs clés et leurs groupes", async () => {
+    // Given une application taguée dans un groupe, une application nommée comme l'adresse d'une
+    // personne et sans clé, une application gérée par Scaleway, et des clés dont une d'un membre
+    const homonyme = { ...CMS, id: "a-homonyme", name: CAMILLE.email, created_at: null, tags: [] };
+    const geree = {
+      ...CMS,
+      id: "a-geree",
+      name: "Edge",
+      created_at: "hier",
+      tags: [],
+      managed: true,
+    };
+    const cle = { access_key: "SCWFICTIVE", secret_key: null, user_id: null, expires_at: null };
+    const lire = lecteur({
+      users: [comptes([PROPRIETAIRE, CAMILLE])],
+      groups: [groupes([NGC_APP])],
+      applications: [applications([CMS, homonyme], 3), applications([geree], 3)],
+      "api-keys": [
+        cles([
+          { ...cle, application_id: CMS.id },
+          { ...cle, application_id: CMS.id, expires_at: "2027-01-01T00:00:00Z" },
+          { ...cle, application_id: geree.id, expires_at: "2027-01-01T00:00:00Z" },
+          { ...cle, application_id: null, user_id: CAMILLE.id },
+        ]),
+      ],
+    });
+
+    // When on collecte
+    const resultat = await collecter(lire, ORGANISATION);
+
+    // Then les quatre listes sont lues, chacune jusqu'à son total
+    expect(lire.appels).toEqual([
+      "users:1",
+      "groups:1",
+      "applications:1",
+      "applications:2",
+      "api-keys:1",
+    ]);
+    expect(resultat.status).toBe("ok");
+    if (resultat.status !== "ok") {
+      return;
+    }
+
+    // Then le détail des clés ne s'affiche sur un compte que s'il en a, et une application sans
+    // clé le dit. Une date de création illisible ne coûte pas la collecte.
+    expect(resultat.identities.map(({ handle, details }) => [handle, details])).toEqual([
+      [PROPRIETAIRE.email, undefined],
+      [
+        CAMILLE.email,
+        [
+          { label: "Clés d'API", value: "1" },
+          { label: "Clés d'API sans date d'expiration", value: "1" },
+        ],
+      ],
+      [
+        "application NGC CMS",
+        [
+          { label: "Startup", value: "nosgestesclimat" },
+          { label: "Création", value: "14 mars 2025" },
+          { label: "Clés d'API", value: "2" },
+          { label: "Clés d'API sans date d'expiration", value: "1" },
+        ],
+      ],
+      [`application ${CAMILLE.email}`, [{ label: "Clés d'API", value: "0" }]],
+      [
+        "application Edge",
+        [
+          { label: "Clés d'API", value: "1" },
+          { label: "Gestion", value: "par Scaleway" },
+        ],
+      ],
+    ]);
+
+    // Then aucun identifiant de clé ne sort du connecteur
+    expect(JSON.stringify(resultat)).not.toContain("SCWFICTIVE");
+
+    // Then l'application a accès à l'organisation et à son groupe
+    expect(
+      resultat.grants.filter(({ identityExternalId }) => identityExternalId === CMS.id),
+    ).toEqual([
+      { identityExternalId: CMS.id, resourceExternalId: ORGANISATION, role: "application" },
+      { identityExternalId: CMS.id, resourceExternalId: NGC_APP.id, role: "member" },
+    ]);
+
+    // Then l'homonyme ne se rattache pas à la personne, dont le compte se rattache, lui
+    const personne = {
+      id: "p-camille",
+      username: "camille.rivet",
+      githubLogin: null,
+      primaryEmail: CAMILLE.email,
+      communicationEmail: null,
+      source: "BETA",
+    } as const;
+    const rattachements = resultat.identities.map((identite) =>
+      rapprocher({ provider: "scaleway", ...identite }, [personne], []),
+    );
+    expect(rattachements.map(({ personId }) => personId)).toEqual([
+      null,
+      personne.id,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("garde les comptes quand les applications ou leurs clés ne se lisent pas", async () => {
+    const refus = new ErreurDeLecture("403 insufficient permissions", 403);
+
+    // Given des applications refusées, alors qu'un groupe en cite une
+    const sansApplications = await collecter(
+      lecteur({
+        users: [comptes([CAMILLE])],
+        groups: [groupes([NGC_APP])],
+        applications: [refus],
+      }),
+      ORGANISATION,
+    );
+
+    // Then le passage est partiel pour cette seule raison, et le compte reste relevé
+    expect(sansApplications.status).toBe("partial");
+    expect(sansApplications.status === "partial" && sansApplications.errors).toEqual([
+      { scope: "applications", message: "403 insufficient permissions" },
+    ]);
+    expect(sansApplications.status === "partial" && sansApplications.itemsSeen).toBe(1);
+
+    // Given des clés refusées
+    const sansCles = await collecter(
+      lecteur({
+        users: [comptes([CAMILLE])],
+        groups: [groupes([NGC_APP])],
+        applications: [applications([CMS])],
+        "api-keys": [refus],
+      }),
+      ORGANISATION,
+    );
+
+    // Then l'application est relevée sans compte de clés, plutôt qu'avec zéro
+    expect(sansCles.status === "partial" && sansCles.errors).toEqual([
+      { scope: "clés d'API", message: "403 insufficient permissions" },
+    ]);
+    expect(sansCles.status === "partial" && sansCles.identities[1]?.details).toEqual([
+      { label: "Startup", value: "nosgestesclimat" },
+      { label: "Création", value: "14 mars 2025" },
+    ]);
+
+    // Given une application rendue deux fois, un groupe qui en cite une inconnue, une clé sans
+    // porteur, et des clés qui ne portent plus leur date d'expiration
+    const abimee = await collecter(
+      lecteur({
+        users: [comptes([CAMILLE])],
+        groups: [groupes([{ ...NGC_APP, application_ids: [CMS.id, "a-inconnue"] }])],
+        applications: [applications([CMS, CMS])],
+        "api-keys": [cles([{ application_id: CMS.id }, { application_id: null }])],
+      }),
+      ORGANISATION,
+    );
+    expect(abimee.status).toBe("partial");
+    expect(
+      abimee.status === "partial" && abimee.errors.map(({ scope, itemRef }) => [scope, itemRef]),
+    ).toEqual([
+      ["clés d'API", undefined],
+      ["applications", CMS.id],
+      ["clés d'API", undefined],
+      ["groupes", NGC_APP.id],
+    ]);
+
+    // Given des groupes qui ne disent plus leurs applications
+    const { application_ids: _, ...muet } = NGC_APP;
+    const sansCitation = await collecter(
+      lecteur({ users: [comptes([CAMILLE])], groups: [groupes([muet])] }),
+      ORGANISATION,
+    );
+    expect(sansCitation.status === "partial" && sansCitation.errors).toEqual([
+      { scope: "groupes", message: expect.stringContaining("ne porte application_ids") },
+    ]);
   });
 
   it("ne passe jamais pour complète une liste qui ne retrouve pas son total annoncé", async () => {
@@ -180,7 +383,13 @@ describe("la collecte de Scaleway", () => {
     const resultat = await collecter(tronquee, ORGANISATION);
 
     // Then la collecte se dit partielle, garde ce qu'elle a lu, et dit ce qui manque
-    expect(tronquee.appels).toEqual(["users:1", "users:2", "groups:1"]);
+    expect(tronquee.appels).toEqual([
+      "users:1",
+      "users:2",
+      "groups:1",
+      "applications:1",
+      "api-keys:1",
+    ]);
     expect(resultat.status).toBe("partial");
     if (resultat.status !== "partial") {
       return;
@@ -203,7 +412,12 @@ describe("la collecte de Scaleway", () => {
     const debordee = await collecter(
       lecteur({
         users: [comptes([PROPRIETAIRE])],
-        groups: [groupes([NGC_APP, IAM_MANAGERS], 1)],
+        groups: [
+          groupes(
+            [NGC_ADMIN, IAM_MANAGERS].map((g) => ({ ...g, user_ids: [] })),
+            1,
+          ),
+        ],
       }),
       ORGANISATION,
     );
@@ -211,11 +425,6 @@ describe("la collecte de Scaleway", () => {
     // Then l'écart se signale aussi, dans l'autre sens
     expect(debordee.status === "partial" && debordee.errors).toEqual([
       { scope: "groupes", message: "2 lus pour 1 annoncés, la lecture n'est pas complète" },
-      {
-        scope: "groupes",
-        itemRef: IAM_MANAGERS.id,
-        message: "le groupe IAM Managers cite un compte absent de la liste des comptes",
-      },
     ]);
   });
 
@@ -346,7 +555,13 @@ describe("la collecte de Scaleway", () => {
 
     // Then la lecture attend, reprend la même page, et aboutit
     expect(apresPanne.status).toBe("ok");
-    expect(panne.appels).toEqual(["users:1", "users:1", "groups:1"]);
+    expect(panne.appels).toEqual([
+      "users:1",
+      "users:1",
+      "groups:1",
+      "applications:1",
+      "api-keys:1",
+    ]);
     expect(pauses).toEqual([2_000]);
 
     // Given un délai dépassé qui dure : une reprise, une seule, puis l'échec

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fragmentDAdresse } from "@/core/compte-de-service";
+import { enKebab, fragmentDAdresse } from "@/core/compte-de-service";
 import {
   type CollectError,
   type CollectResult,
@@ -7,6 +7,7 @@ import {
   type ConnectorContract,
   type CredentialProbe,
   nommerLesRoles,
+  type ObservedDetail,
   type ObservedGrant,
   type ObservedIdentity,
   type ObservedResource,
@@ -27,7 +28,7 @@ const RUNBOOK =
   "Dans « IAM & API keys », onglet « Users », supprimer le compte de la personne. Ses clés d'API partent avec lui. Si la collecte utilise sa clé, la remplacer avant. Le propriétaire de l'organisation ne se supprime pas.";
 
 const RUNBOOK_LECTURE =
-  "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes et des groupes de l'organisation. La collecte se relance par « pnpm sync ».";
+  "Vérifier que la clé API répond encore et qu'elle porte toujours les droits de lecture des comptes, des groupes, des applications et des clés d'API de l'organisation. La collecte se relance par « pnpm sync ».";
 
 const ACTION_RETRAIT = "retirer-de-l-organisation";
 
@@ -40,13 +41,23 @@ const ESPACEMENT_MS = 2_000;
 /** Le plafond que l'API accepte. */
 const TAILLE_DE_PAGE = 100;
 
-/** Dix mille comptes : au-delà, la boucle tourne sur une réponse qui ne finit pas. */
+/** Dix mille éléments : au-delà, la boucle tourne sur une réponse qui ne finit pas. */
 const PAGES_MAX = 100;
 
 const ROLE_PROPRIETAIRE = "owner";
 const ROLE_MEMBRE = "member";
+const ROLE_APPLICATION = "application";
 
-export type ListeScaleway = "users" | "groups";
+/**
+ * Le nom d'une application est libre. Sans ce préfixe, une application nommée comme une
+ * adresse ou comme un username se rattacherait d'office à la personne qui les porte.
+ */
+const PREFIXE_APPLICATION = "application ";
+
+/** Le tag qu'une application porte quand elle sert une startup, « startup=<nom> ». */
+const TAG_STARTUP = "startup=";
+
+export type ListeScaleway = "users" | "groups" | "applications" | "api-keys";
 
 /**
  * La lecture distante, séparée de l'assemblage : ce qui appelle le réseau d'un côté, ce
@@ -142,18 +153,58 @@ const groupeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   user_ids: z.array(z.string().min(1)),
+  application_ids: z.array(z.string().min(1)).optional(),
   managed: z.boolean().optional(),
 });
 
+const applicationSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  created_at: z.string().nullish(),
+  tags: z.array(z.string()).optional(),
+  managed: z.boolean().optional(),
+});
+
+/** L'identifiant de la clé n'est pas lu : la compter suffit, et rien ne doit le stocker. */
+const cleSchema = z
+  .object({
+    user_id: z.string().nullish(),
+    application_id: z.string().nullish(),
+    expires_at: z.string().nullish(),
+  })
+  .refine((cle) => Boolean(cle.user_id) !== Boolean(cle.application_id), {
+    message: "la clé ne désigne pas un porteur et un seul",
+  });
+
 export type Compte = z.infer<typeof compteSchema>;
 export type Groupe = z.infer<typeof groupeSchema>;
+export type Application = z.infer<typeof applicationSchema>;
+export type Cle = z.infer<typeof cleSchema>;
 
-const ENVELOPPES = {
-  users: z.object({ users: z.array(z.unknown()), total_count: z.number().int().nonnegative() }),
-  groups: z.object({ groups: z.array(z.unknown()), total_count: z.number().int().nonnegative() }),
-} as const;
+const elementsSchema = z.array(z.unknown());
+const totalSchema = z.number().int().nonnegative();
 
-const NOM_DE_LA_LISTE: Record<ListeScaleway, string> = { users: "comptes", groups: "groupes" };
+const ENVELOPPES: Record<ListeScaleway, z.ZodType<{ lot: unknown[]; total: number }>> = {
+  users: z
+    .object({ users: elementsSchema, total_count: totalSchema })
+    .transform((corps) => ({ lot: corps.users, total: corps.total_count })),
+  groups: z
+    .object({ groups: elementsSchema, total_count: totalSchema })
+    .transform((corps) => ({ lot: corps.groups, total: corps.total_count })),
+  applications: z
+    .object({ applications: elementsSchema, total_count: totalSchema })
+    .transform((corps) => ({ lot: corps.applications, total: corps.total_count })),
+  "api-keys": z
+    .object({ api_keys: elementsSchema, total_count: totalSchema })
+    .transform((corps) => ({ lot: corps.api_keys, total: corps.total_count })),
+};
+
+const NOM_DE_LA_LISTE: Record<ListeScaleway, string> = {
+  users: "comptes",
+  groups: "groupes",
+  applications: "applications",
+  "api-keys": "clés d'API",
+};
 
 type ListeLue = { elements: unknown[]; erreurs: CollectError[] } | { echec: CollectError };
 
@@ -182,8 +233,8 @@ export async function lireLaListe(lire: LecteurScaleway, liste: ListeScaleway): 
       };
     }
 
-    const lot = "users" in enveloppe.data ? enveloppe.data.users : enveloppe.data.groups;
-    annonce = enveloppe.data.total_count;
+    const { lot, total } = enveloppe.data;
+    annonce = total;
     elements.push(...lot);
 
     if (lot.length === 0 || elements.length >= annonce) {
@@ -205,24 +256,105 @@ export async function lireLaListe(lire: LecteurScaleway, liste: ListeScaleway): 
   };
 }
 
-const ETAT_VERROUILLE = [{ label: "État du compte", value: "verrouillé" }] as const;
+async function lireEtValider<T>(
+  lire: LecteurScaleway,
+  liste: ListeScaleway,
+  schema: z.ZodType<T>,
+  quoi: string,
+): Promise<{ items: T[] | undefined; erreurs: CollectError[] }> {
+  const lue = await lireLaListe(lire, liste);
+  if ("echec" in lue) {
+    return { items: undefined, erreurs: [lue.echec] };
+  }
+  const { items, erreurs } = lireChaque(lue.elements, schema, quoi);
+  const scope = NOM_DE_LA_LISTE[liste];
+  return {
+    items,
+    erreurs: [...lue.erreurs, ...erreurs.map((texte) => ({ scope, message: texte }))],
+  };
+}
+
+const ETAT_VERROUILLE: ObservedDetail = { label: "État du compte", value: "verrouillé" };
+
+const DATE_FR = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "long",
+  timeZone: "Europe/Paris",
+});
+
+/** `Intl` lève sur une date invalide, et une seule ferait échouer toute la collecte. */
+function dateLisible(valeur: string): string | null {
+  const date = new Date(valeur);
+  return Number.isNaN(date.getTime()) ? null : DATE_FR.format(date);
+}
+
+type ClesParPorteur = ReadonlyMap<string, readonly Cle[]>;
+
+function parPorteur(cles: readonly Cle[]): ClesParPorteur {
+  const rangees = new Map<string, Cle[]>();
+  for (const cle of cles) {
+    const porteur = cle.application_id || cle.user_id || "";
+    rangees.set(porteur, [...(rangees.get(porteur) ?? []), cle]);
+  }
+  return rangees;
+}
+
+function detailsDesCles(cles: readonly Cle[]): ObservedDetail[] {
+  const sansExpiration = cles.filter((cle) => !cle.expires_at).length;
+  return [
+    { label: "Clés d'API", value: String(cles.length) },
+    ...(sansExpiration > 0
+      ? [{ label: "Clés d'API sans date d'expiration", value: String(sansExpiration) }]
+      : []),
+  ];
+}
+
+function detailsDuCompte(compte: Compte, cles: ClesParPorteur | undefined): ObservedDetail[] {
+  const siennes = cles?.get(compte.id) ?? [];
+  return [
+    // Une information du compte et non un rôle : verrouiller puis déverrouiller ferait
+    // sinon disparaître puis réapparaître l'accès, comme une coupure suivie d'un octroi.
+    ...(compte.locked === true ? [ETAT_VERROUILLE] : []),
+    ...(siennes.length > 0 ? detailsDesCles(siennes) : []),
+  ];
+}
+
+function detailsDeLApplication(
+  application: Application,
+  cles: ClesParPorteur | undefined,
+): ObservedDetail[] {
+  const startups = (application.tags ?? [])
+    .filter((tag) => tag.startsWith(TAG_STARTUP))
+    .map((tag) => tag.slice(TAG_STARTUP.length).trim())
+    .filter((nom) => nom !== "");
+  const creation = application.created_at ? dateLisible(application.created_at) : null;
+
+  return [
+    ...(startups.length > 0 ? [{ label: "Startup", value: startups.join(", ") }] : []),
+    ...(creation ? [{ label: "Création", value: creation }] : []),
+    ...(cles ? detailsDesCles(cles.get(application.id) ?? []) : []),
+    ...(application.managed === true ? [{ label: "Gestion", value: "par Scaleway" }] : []),
+  ];
+}
+
+/** Une liste vaut `undefined` quand sa lecture a échoué, ce qui rend le passage partiel. */
+export interface ListesLues {
+  comptes: readonly Compte[];
+  groupes: readonly Groupe[] | undefined;
+  applications: readonly Application[] | undefined;
+  cles: readonly Cle[] | undefined;
+}
 
 /**
- * Chaque compte porte un accès à l'organisation, de rôle `owner` ou `member`, et chaque
- * appartenance à un groupe un accès à ce groupe. Ce qu'un groupe donne n'est pas lu : son
- * nom dit le type d'accès.
+ * Chaque compte porte un accès à l'organisation, de rôle `owner` ou `member`, chaque
+ * application un accès de rôle `application`, et chaque appartenance à un groupe un accès à
+ * ce groupe. Ce qu'un groupe donne n'est pas lu : son nom dit le type d'accès.
  *
  * Les groupes que Scaleway gère lui-même sont écartés : leur appartenance est implicite et
- * jamais listée, si bien qu'ils se liraient vides. L'appartenance d'une application IAM à
- * un groupe est ignorée, ce relevé ne portant que sur les personnes.
- *
- * `groupes` vaut `undefined` quand leur lecture a échoué. Les accès à l'organisation restent
- * relevés, et le passage, partiel, garde les appartenances à leur dernier état constaté.
+ * jamais listée, si bien qu'ils se liraient vides.
  */
 export function assembler(
   organisation: string,
-  comptes: readonly Compte[],
-  groupes: readonly Groupe[] | undefined,
+  { comptes, groupes, applications, cles }: ListesLues,
 ): {
   identites: ObservedIdentity[];
   ressources: ObservedResource[];
@@ -232,23 +364,24 @@ export function assembler(
   const erreurs: CollectError[] = [];
   const identites: ObservedIdentity[] = [];
   const acces: ObservedGrant[] = [];
-  const connus = new Set<string>();
+  const comptesConnus = new Set<string>();
+  const applicationsConnues = new Set<string>();
+  const clesParPorteur = cles && parPorteur(cles);
 
   for (const compte of comptes) {
-    if (connus.has(compte.id)) {
+    if (comptesConnus.has(compte.id)) {
       erreurs.push({ scope: "comptes", itemRef: compte.id, message: "compte rendu deux fois" });
       continue;
     }
-    connus.add(compte.id);
+    comptesConnus.add(compte.id);
 
+    const details = detailsDuCompte(compte, clesParPorteur);
     identites.push({
       externalId: compte.id,
       idKind: "opaque",
       handle: compte.email,
       emails: [compte.email],
-      // Une information du compte et non un rôle : verrouiller puis déverrouiller ferait
-      // sinon disparaître puis réapparaître l'accès, comme une coupure suivie d'un octroi.
-      ...(compte.locked === true ? { details: ETAT_VERROUILLE } : {}),
+      ...(details.length > 0 ? { details } : {}),
     });
 
     acces.push({
@@ -262,6 +395,50 @@ export function assembler(
     erreurs.push({
       scope: "comptes",
       message: `aucun des ${comptes.length} comptes lus ne porte locked, la forme de la réponse a changé et les comptes verrouillés passeraient pour actifs`,
+    });
+  }
+
+  for (const application of applications ?? []) {
+    if (applicationsConnues.has(application.id)) {
+      erreurs.push({
+        scope: "applications",
+        itemRef: application.id,
+        message: "application rendue deux fois",
+      });
+      continue;
+    }
+    applicationsConnues.add(application.id);
+
+    const details = detailsDeLApplication(application, clesParPorteur);
+    identites.push({
+      externalId: application.id,
+      idKind: "opaque",
+      handle: `${PREFIXE_APPLICATION}${application.name}`,
+      ...(details.length > 0 ? { details } : {}),
+    });
+
+    acces.push({
+      identityExternalId: application.id,
+      resourceExternalId: organisation,
+      role: ROLE_APPLICATION,
+    });
+  }
+
+  if (cles && cles.length > 0 && cles.every((cle) => cle.expires_at === undefined)) {
+    erreurs.push({
+      scope: "clés d'API",
+      message: `aucune des ${cles.length} clés lues ne porte expires_at, la forme de la réponse a changé et toutes passeraient pour des clés sans date d'expiration`,
+    });
+  }
+
+  if (
+    groupes &&
+    groupes.length > 0 &&
+    groupes.every((groupe) => groupe.application_ids === undefined)
+  ) {
+    erreurs.push({
+      scope: "groupes",
+      message: `aucun des ${groupes.length} groupes lus ne porte application_ids, la forme de la réponse a changé et les applications passeraient pour absentes des groupes`,
     });
   }
 
@@ -283,11 +460,28 @@ export function assembler(
     ressources.push({ externalId: groupe.id, label: `Groupe ${groupe.name}` });
 
     for (const membre of new Set(groupe.user_ids)) {
-      if (!connus.has(membre)) {
+      if (!comptesConnus.has(membre)) {
         erreurs.push({
           scope: "groupes",
           itemRef: groupe.id,
           message: `le groupe ${groupe.name} cite un compte absent de la liste des comptes`,
+        });
+        continue;
+      }
+      acces.push({ identityExternalId: membre, resourceExternalId: groupe.id, role: ROLE_MEMBRE });
+    }
+
+    // Sans la liste des applications, chaque citation passerait pour une anomalie du groupe
+    // alors que l'échec de lecture est déjà relevé.
+    if (!applications) {
+      continue;
+    }
+    for (const membre of new Set(groupe.application_ids)) {
+      if (!applicationsConnues.has(membre)) {
+        erreurs.push({
+          scope: "groupes",
+          itemRef: groupe.id,
+          message: `le groupe ${groupe.name} cite une application absente de la liste des applications`,
         });
         continue;
       }
@@ -302,35 +496,35 @@ export async function collecter(
   lire: LecteurScaleway,
   organisation: string,
 ): Promise<CollectResult> {
-  const comptesLus = await lireLaListe(lire, "users");
-  if ("echec" in comptesLus) {
-    return { status: "failed", errors: [comptesLus.echec] };
+  const comptes = await lireEtValider(lire, "users", compteSchema, "compte");
+  const [premierEchec, ...autres] = comptes.erreurs;
+  if (!comptes.items) {
+    return {
+      status: "failed",
+      errors: [premierEchec ?? { scope: "comptes", message: "lecture impossible" }, ...autres],
+    };
   }
 
-  const erreurs: CollectError[] = [...comptesLus.erreurs];
+  const erreurs: CollectError[] = [...comptes.erreurs];
 
-  const comptes = lireChaque(comptesLus.elements, compteSchema, "compte");
-  erreurs.push(...comptes.erreurs.map((texte) => ({ scope: "comptes", message: texte })));
-
-  if (comptesLus.elements.length === 0) {
+  if (comptes.items.length === 0 && comptes.erreurs.length === 0) {
     erreurs.push({
       scope: "comptes",
       message: "aucun compte rendu, alors qu'une organisation a toujours son propriétaire",
     });
   }
 
-  const groupesLus = await lireLaListe(lire, "groups");
-  let groupes: Groupe[] | undefined;
-  if ("echec" in groupesLus) {
-    erreurs.push(groupesLus.echec);
-  } else {
-    erreurs.push(...groupesLus.erreurs);
-    const lus = lireChaque(groupesLus.elements, groupeSchema, "groupe");
-    erreurs.push(...lus.erreurs.map((texte) => ({ scope: "groupes", message: texte })));
-    groupes = lus.items;
-  }
+  const groupes = await lireEtValider(lire, "groups", groupeSchema, "groupe");
+  const applications = await lireEtValider(lire, "applications", applicationSchema, "application");
+  const cles = await lireEtValider(lire, "api-keys", cleSchema, "clé d'API");
+  erreurs.push(...groupes.erreurs, ...applications.erreurs, ...cles.erreurs);
 
-  const releve = assembler(organisation, comptes.items, groupes);
+  const releve = assembler(organisation, {
+    comptes: comptes.items,
+    groupes: groupes.items,
+    applications: applications.items,
+    cles: cles.items,
+  });
   erreurs.push(...releve.erreurs);
 
   const payload = {
@@ -352,15 +546,24 @@ export const CONTRAT_SCALEWAY: ConnectorContract = {
   criticality: "high",
   runbook: RUNBOOK,
   departSansCompte: true,
-  accountSlug: ({ handle }) => (handle.includes("@") ? fragmentDAdresse(handle) : ""),
-  libelleDuRole: nommerLesRoles({ [ROLE_PROPRIETAIRE]: "Propriétaire", [ROLE_MEMBRE]: "Membre" }),
+  accountSlug: ({ handle }) => {
+    if (handle.startsWith(PREFIXE_APPLICATION)) {
+      return enKebab(handle.slice(PREFIXE_APPLICATION.length));
+    }
+    return handle.includes("@") ? fragmentDAdresse(handle) : "";
+  },
+  libelleDuRole: nommerLesRoles({
+    [ROLE_PROPRIETAIRE]: "Propriétaire",
+    [ROLE_MEMBRE]: "Membre",
+    [ROLE_APPLICATION]: "Application",
+  }),
   credentials: [
     {
       id: CREDENTIAL,
       source: "env",
       scopeNote:
-        "Clé API personnelle. Elle lit les comptes et les groupes de l'organisation, et porte aussi les autres droits de son titulaire.",
-      nominative: true,
+        "Clé API d'une application IAM. Elle lit les comptes, les groupes, les applications et les clés d'API de l'organisation.",
+      nominative: false,
     },
   ],
   capabilities: {
