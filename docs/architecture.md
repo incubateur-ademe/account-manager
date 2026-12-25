@@ -599,7 +599,11 @@ différence d'ensembles entre clés ouvertes et clés fermées dirait fermé un 
 repris, puis rouvert. Un engagement dont le terme est passé ne ressort pas ouvert, son
 échéance l'ayant déjà repris, et c'est le seul mécanisme de reprise quand le système
 émetteur n'offre aucune révocation. La liste des connecteurs interrogés au départ ne se
-limite donc plus aux systèmes où la personne a un compte constaté.
+limite donc plus aux systèmes où la personne a un compte constaté. Un connecteur dont le
+contrat porte `departSansCompte` est interrogé à chaque départ : sans credential la collecte
+ne lit rien, et un compte ouvert sous une adresse personnelle ne se rattache pas seul.
+Grafana, Vaultwarden, Teams et Scaleway le portent, pour un retrait à la main. Une tolérance
+qui couvre tous les comptes relevés d'un système en écarte toujours l'étape.
 
 L'assemblage est **déterministe**, sinon l'empreinte changerait d'un calcul à l'autre
 sans que rien n'ait bougé. Le premier arrivé gagne et garde sa place, donc l'incubateur
@@ -1256,8 +1260,7 @@ Les groupes que Scaleway gère lui-même sont écartés, leur appartenance n'ét
 l'appartenance d'une application IAM à un groupe est ignorée. Un compte verrouillé reste relevé,
 avec cette information, puisqu'un déverrouillage lui rend tout. Chaque liste annonce son total, et
 une lecture qui ne le retrouve pas rend le passage partiel. Sa clé est nominative. Un départ reçoit
-une étape de retrait à la main quand un compte relevé est rattaché sûrement à la personne. Il ne
-déclare aucun octroi.
+une étape de retrait à la main, que le compte soit relevé ou non. Il ne déclare aucun octroi.
 
 **`grafana`**, tier `auto` en lecture et `manual` au retrait : les comptes de l'organisation de l'instance Grafana et
 leur appartenance aux équipes. C'est le premier connecteur dont l'adresse se règle, l'instance étant

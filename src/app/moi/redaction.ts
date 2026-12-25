@@ -45,7 +45,7 @@ export const MES_COMPTES = {
    */
   rattachementIncertain: "Rattaché sans preuve",
   consequenceDuRattachementIncertain:
-    "Un compte rattaché sans preuve ne sera coupé à votre départ qu'une fois le rattachement confirmé par l'équipe transverse de l'incubateur.",
+    "Un compte rattaché sans preuve ne sera nommé dans votre départ qu'une fois le rattachement confirmé par l'équipe transverse de l'incubateur. Certains systèmes sont vérifiés à la main à chaque départ.",
 
   disparu: (quand: string): string => `Disparu du système le ${quand}`,
 

@@ -135,6 +135,12 @@ export interface ConnectorContract {
    * À retirer le jour où le système expose ses accès et que le connecteur les collecte.
    */
   accesNonLus?: string;
+  /**
+   * Présent quand un départ interroge ce connecteur même si aucun compte n'est rattaché à la
+   * personne. Réservé à un retrait à la main : sans credential la collecte ne lit rien, et un
+   * compte ouvert sous une adresse personnelle ne se rattache pas seul.
+   */
+  departSansCompte?: true;
 }
 
 /**

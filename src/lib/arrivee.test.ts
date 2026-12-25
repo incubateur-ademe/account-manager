@@ -385,7 +385,7 @@ describe("un scope qui ne s'applique pas arrête la construction, jamais l'exéc
 });
 
 describe("un doute d'identité ne prive pas d'un accès, et n'autorise jamais une coupure", () => {
-  it("dégrade l'octroi en manuel faute de compte sûr, là où un départ n'émet rien du tout", async () => {
+  it("dégrade l'octroi en manuel faute de compte sûr, là où un départ ne vise pas GitHub", async () => {
     // Given un compte GitHub rapproché par simple ressemblance, et rien sur la fiche
     base.identites.push({ provider: "github", handle: "cam-rvt", matchMethod: "HEURISTIC" });
 
@@ -421,11 +421,14 @@ describe("un doute d'identité ne prive pas d'un accès, et n'autorise jamais un
     // When on calcule le départ de la même personne, avec la même identité
     const sortie = await depart();
 
-    // Then aucune étape, et le système n'est même pas interrogé : couper sur une
+    // Then aucune étape GitHub, et le système n'est même pas interrogé : couper sur une
     // ressemblance, c'est couper l'accès d'un homonyme. L'asymétrie entre les deux
-    // sens est voulue, et le doute s'affiche au lieu de se taire
-    expect(sortie.etapes).toEqual([]);
-    expect(sortie.systemes).toEqual([]);
+    // sens est voulue, et le doute s'affiche au lieu de se taire. Restent les retraits
+    // demandés à chaque départ, tous à la main
+    const aChaqueDepart = ["grafana", "scaleway", "teams-o365", "vaultwarden"];
+    expect([...sortie.systemes].sort()).toEqual(aChaqueDepart);
+    expect(sortie.etapes.map(({ etape }) => etape.systemKey).sort()).toEqual(aChaqueDepart);
+    expect(sortie.etapes.every(({ etape }) => etape.tier === "manual")).toBe(true);
     expect(sortie.nonConfirmes).toEqual(["github"]);
 
     // Given la même identité, mais rattachée par son login plutôt que par sa
@@ -450,7 +453,7 @@ describe("un doute d'identité ne prive pas d'un accès, et n'autorise jamais un
     // Then le départ produit enfin son retrait, sous une clé qui suit le pivot d'identité,
     // et il vise le compte relevé : c'est la même donnée qui décide des deux
     const coupure = await depart();
-    expect(coupure.systemes).toEqual(["github"]);
+    expect([...coupure.systemes].sort()).toEqual(["github", ...aChaqueDepart].sort());
     const retrait = uneEtape(coupure, "github");
     expect(retrait.capability).toBe("revoke");
     expect(retrait.action).toBe("retirer-de-l-organisation");

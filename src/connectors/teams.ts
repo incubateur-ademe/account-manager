@@ -249,6 +249,7 @@ export const CONTRAT_TEAMS: ConnectorContract = {
   label: "Teams",
   criticality: "medium",
   runbook: RUNBOOK,
+  departSansCompte: true,
   // Le bot rend une adresse quand l'annuaire en donne une, sinon un nom d'affichage, sinon
   // l'identifiant du compte, qui ne nomme personne.
   accountSlug: ({ handle, externalId }) => {
