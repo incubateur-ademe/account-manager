@@ -157,16 +157,12 @@ export default async function ComptesIsolesPage() {
       <h1>Comptes isolés</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Des comptes existent sur des systèmes de l'incubateur sans qu'aucune personne suivie ni
-        aucun compte de service ne s'en réclame. Chacun attend qu'on lui trouve un détenteur, ou
-        qu'on crée la fiche qui lui manque.
+        Comptes observés sans personne suivie ni compte de service rattaché. Rattachez-les, ou créez
+        la fiche manquante.
       </p>
 
       {lignes.length === 0 ? (
-        <p>
-          Aucun compte isolé. Tout ce qui a été observé est rattaché à quelqu'un, ou à un compte de
-          service déclaré.
-        </p>
+        <p>Aucun compte isolé.</p>
       ) : (
         <>
           <p className={fr.cx("fr-text--sm")}>

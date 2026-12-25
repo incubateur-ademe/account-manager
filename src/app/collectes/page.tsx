@@ -143,9 +143,8 @@ export default async function CollectesPage() {
       <h1>Collectes</h1>
 
       <p className={fr.cx("fr-text--sm")}>
-        Une collecte lit les systèmes couverts et le référentiel des personnes, puis en tire des
-        constats. Elle ne modifie aucun accès. Le traitement quotidien la lance chaque nuit ; ce
-        bouton sert quand on ne veut pas attendre la nuit.
+        Une collecte lit les systèmes couverts et le référentiel des personnes, puis met à jour les
+        constats. Elle ne modifie aucun accès. Elle est lancée chaque nuit.
       </p>
 
       {blocages.map((blocage) => (
@@ -164,8 +163,8 @@ export default async function CollectesPage() {
       ) : (
         <Table
           fixed
-          caption="Dernières exécutions, du plus récent au plus ancien"
-          headers={["Système", "Début", "Durée", "État", "Éléments", "Ce qui a été dit"]}
+          caption="Dernières collectes"
+          headers={["Système", "Début", "Durée", "État", "Éléments", "Message"]}
           data={runs.map((run) => {
             const ouvert = lectureEnCours(run, maintenant);
             const etat = ouvert ? LIBELLE_LECTURE_EN_COURS : LIBELLE_ETAT_COLLECTE[run.status];

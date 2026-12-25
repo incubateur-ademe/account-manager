@@ -162,7 +162,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       cle: "depart-en-cours",
       severite: "info",
       titre: "Un départ est en cours",
-      description: "Ses étapes, et ce qui y a été déclaré, vivent dans le dossier.",
+      description: "Les étapes et leur état sont dans le dossier.",
       lien: { href: `/dossiers/${etat.departVivant}`, libelle: "Ouvrir le dossier" },
     });
   }
@@ -175,7 +175,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       cle: "arrivee-en-cours",
       severite: "info",
       titre: "Une arrivée est en cours",
-      description: "Ce qu'il faut lui donner, et ce qui y a été déclaré, vivent dans le dossier.",
+      description: "Les accès à donner et leur état sont dans le dossier.",
       lien: { href: `/dossiers/${etat.arriveeVivante}`, libelle: "Ouvrir le dossier" },
     });
   }
@@ -210,7 +210,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
     motifs.push({
       cle: "fraicheur",
       severite: "warning",
-      titre: "Ce que montre cette fiche n'est plus frais",
+      titre: "Données non à jour",
       description:
         etat.fraicheur.heures === null
           ? "Aucune collecte n'a encore abouti. Cette fiche ne reflète aucune observation."
@@ -229,7 +229,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       cle: "releve-fige",
       severite: "warning",
       titre: "Aucune sortie du référentiel des personnes n'est constatée en ce moment",
-      description: `Aucune collecte ne s'est dite complète depuis ${etat.ageDuReleve} collectes. Cette fiche montre la plus récente. Aucune disparition n'est datée depuis la dernière collecte qui s'est dite complète, pour personne. Ce qui bloque est nommé sur l'écran des collectes.`,
+      description: `Aucune collecte complète depuis ${etat.ageDuReleve} collectes. Cette fiche montre la plus récente. Depuis, aucune disparition n'est datée, pour personne. La cause est sur l'écran des collectes.`,
     });
   }
 
@@ -249,7 +249,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       severite: "warning",
       titre: "La dernière collecte complète n'a pas obtenu sa fiche",
       description:
-        "La lecture de sa fiche a échoué. Aucune sortie ne sera datée tant qu'elle échouera, et ce qui s'affiche ici date de la dernière observation. Le déblocage est dans l'espace-membre.",
+        "La lecture de sa fiche a échoué. Aucune sortie ne sera datée tant qu'elle échouera, et cette fiche date de la dernière observation. À débloquer dans l'espace-membre.",
     });
   } else if (etat.nonRendue) {
     motifs.push({
@@ -257,7 +257,7 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       severite: "warning",
       titre: "La dernière collecte complète ne l'a pas rendue",
       description:
-        "Une absence d'une seule collecte ne vaut pas départ. Si elle manque encore à la prochaine collecte complète, sa sortie du référentiel des personnes sera constatée. En attendant, ce qu'affiche cette fiche date de sa dernière observation.",
+        "Une absence d'une seule collecte ne vaut pas départ. Si elle manque encore à la prochaine collecte complète, sa sortie du référentiel des personnes sera constatée. En attendant, cette fiche date de sa dernière observation.",
     });
   }
 
@@ -284,12 +284,12 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       severite: "warning",
       titre:
         surcharge.sens === "EXCLUDE"
-          ? "Déclarée hors incubateur, contre ce que portent ses rattachements"
-          : "Forcée dans l'incubateur, faute de rattachement qui l'y place",
+          ? "Déclarée hors incubateur malgré ses rattachements"
+          : "Déclarée dans l'incubateur sans rattachement",
       // La phrase qui dit ce que serait l'appartenance sans la décision vit sous
       // Situation, avec le libellé qu'elle explique. La redire ici la mettrait deux
       // fois sur le même écran.
-      description: `Décidée par ${surcharge.par}, contre ce que la collecte constate. C'est à trancher.`,
+      description: `Décidée par ${surcharge.par}, à l'inverse de la collecte. Gardez ou retirez cette décision.`,
     });
   }
 
@@ -304,9 +304,9 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
     motifs.push({
       cle: "sortie-contre-equipe",
       severite: "warning",
-      titre: "Deux autorités se contredisent",
+      titre: "Décision et politique en désaccord",
       description:
-        "Elle relève pourtant d'une équipe de l'incubateur, et la collecte le réécrira chaque nuit. Pour que la sortie soit portée des deux côtés, il reste à la retirer de scope.transverse dans la politique.",
+        "La politique la place dans une équipe de l'incubateur, et la collecte le réécrit chaque nuit. Retirez-la aussi de scope.transverse dans la politique.",
     });
   }
 

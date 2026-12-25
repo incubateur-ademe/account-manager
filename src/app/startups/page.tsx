@@ -109,8 +109,8 @@ export default async function StartupsPage(props: {
         description={
           <>
             <p className={fr.cx("fr-mb-1w")}>
-              Ailleurs, ces identifiants n'apparaissent que sur la fiche des personnes qui les
-              portent, sans lien vers une fiche de startup.
+              Ces identifiants ne figurent que sur la fiche des personnes rattachées, sans lien vers
+              une startup.
             </p>
             <ul className={fr.cx("fr-mb-0")}>
               {ghidsInconnus.map((inconnu) => (
@@ -134,11 +134,11 @@ export default async function StartupsPage(props: {
           as="h2"
           severity="warning"
           className={fr.cx("fr-mb-3w")}
-          title="Ce que montre cet écran n'est plus à jour"
+          title="Données non à jour"
           description={
             fraicheur.heures === null
-              ? "Aucune collecte n'a encore abouti. Le référentiel des startups ne dit rien des startups en cours."
-              : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${thresholds.collectStaleHours} heures admises. Une phase a pu changer, une startup sortir de l'incubateur, sans que rien ici ne le signale.`
+              ? "Aucune collecte n'a encore abouti. Les startups en cours restent inconnues."
+              : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${thresholds.collectStaleHours} heures admises. Les phases et les sorties ont pu changer depuis.`
           }
         />
       ) : null}
@@ -148,7 +148,7 @@ export default async function StartupsPage(props: {
           <Tile
             titleAs="h2"
             title={`${actives} active${actives > 1 ? "s" : ""}`}
-            desc="Ni en phase terminale, ni sorties de l'incubateur. Une phase inconnue reste comptée ici."
+            desc="Phases inconnues comprises."
             linkProps={{ href: "/startups?vue=actives" }}
             orientation="horizontal"
           />
@@ -157,7 +157,7 @@ export default async function StartupsPage(props: {
           <Tile
             titleAs="h2"
             title={`${terminalesPeuplees} en phase terminale`}
-            desc="Seulement celles qui ont encore des membres."
+            desc="Avec encore des membres."
             linkProps={{ href: "/startups?vue=terminales" }}
             orientation="horizontal"
           />
@@ -166,7 +166,7 @@ export default async function StartupsPage(props: {
           <Tile
             titleAs="h2"
             title={`${sortiesPeuplees} sortie${sortiesPeuplees > 1 ? "s" : ""}`}
-            desc="Plus rendues par l'incubateur, et portant encore quelqu'un."
+            desc="Sorties de l'incubateur, avec encore des membres."
             linkProps={{ href: "/startups?vue=sorties" }}
             orientation="horizontal"
           />
@@ -182,8 +182,8 @@ export default async function StartupsPage(props: {
       {lignes.length === 0 ? (
         <p className={fr.cx("fr-text--lead")}>
           {dernierRun === null
-            ? "Aucune collecte n'a encore abouti. Cette liste ne dit rien des startups en cours."
-            : `La dernière collecte aboutie remonte au ${dateFr.format(dernierRun)} et n'a rendu aucune startup pour cet incubateur. Regardez le référentiel des startups, pas le déclenchement de la collecte.`}
+            ? "Aucune collecte n'a encore abouti. Les startups en cours restent inconnues."
+            : `La dernière collecte aboutie remonte au ${dateFr.format(dernierRun)} et n'a rendu aucune startup pour cet incubateur. Vérifiez le référentiel des startups.`}
         </p>
       ) : (
         <>
@@ -199,7 +199,7 @@ export default async function StartupsPage(props: {
               <>
                 {" "}
                 {peupleesVisibles} d'entre elles porte{peupleesVisibles > 1 ? "nt" : ""} encore des
-                membres, et ce sont les seules que compte la tuile.
+                membres. La tuile ne compte qu'elles.
               </>
             ) : null}
           </p>

@@ -264,14 +264,18 @@ longs sont ce qui n'a pas été vérifié, et ce qui reste ouvert.
 
 **Un texte d'écran dit quoi faire, jamais pourquoi la règle existe.** La règle « aucun commentaire sauf
 le POURQUOI non évident » vaut pour le code, pas pour l'interface. Un texte d'aide dit quoi saisir et ce
-qui va arriver ; un libellé de bouton dit ce que le clic fait, du point de vue de qui clique. Cinq
-interdits, tous constatés sur ce dépôt. Deux seulement se comptent, les deux premiers : les trois
-autres demandent de lire l'écran à côté du texte, et `pnpm cadre` ne sait pas le faire.
+qui va arriver ; un libellé de bouton dit ce que le clic fait, du point de vue de qui clique. Huit
+règles, toutes tirées de défauts constatés sur ce dépôt. `pnpm cadre` compte les trois premières. Les
+autres demandent de lire l'écran à côté du texte.
 
 - **Pas de deux-points suivis d'une explication.** Sur 144 emplois, 142 ouvrent une justification et 2
   une consigne. Les deux-points introduisent une consigne ou une donnée, rien d'autre.
 - **Pas de clause qui revient sur ce qu'on vient d'affirmer** : « ce qui ne dit rien de », « ce qui
   n'est pas la même chose que », « et ce silence n'est pas une réponse ». Annoncer le fait, s'arrêter.
+- **Un titre, une légende, un en-tête ou un libellé de champ est un groupe nominal court**, jamais une
+  tournure en « Ce que » ou « Ce qui ». « Message » et non « Ce qui a été dit ».
+- **Une légende de tableau nomme son contenu, sans décrire le tri.** « Dernières exécutions » suffit.
+- **Un état vide dit qu'il n'y a rien**, puis le geste possible s'il en existe un.
 - **Pas de phrase qui redit ce que l'écran montre déjà.** Un tableau n'a pas besoin qu'on le résume
   au-dessus, un bouton n'a pas besoin qu'on annonce son existence.
 - **Un chapeau porte un fait**, un chiffre, une date, un mécanisme invisible ailleurs. S'il paraphrase

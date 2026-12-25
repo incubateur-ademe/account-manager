@@ -52,7 +52,7 @@ export function expliquerStatut(
 ): string {
   switch (statut) {
     case "SORTI":
-      return "Rien ici ne dit ce que ses accès sont devenus.";
+      return "L'état de ses accès reste à vérifier.";
     case "A_TRAITER":
       return `Son échéance est dépassée au-delà du délai de grâce de ${graceDays} jours.`;
     case "EN_SURSIS":
@@ -60,7 +60,7 @@ export function expliquerStatut(
     case "BIENTOT":
       return `Son échéance tombe dans les ${soonDays} prochains jours.`;
     case "ACTIF":
-      return "Aucune échéance ne la fait remonter. Seules ses startups disent son activité.";
+      return "Sans échéance proche. Son activité se lit sur ses startups.";
     case "SANS_ECHEANCE":
       return "Aucune échéance ne la fera remonter.";
     case "ANCIEN":
@@ -86,13 +86,13 @@ export const GESTE = {
     `Ce brouillon vaut jusqu'au ${format.format(expiresAt)}.`,
 
   avantDeConfirmer:
-    "Confirmer, c'est dire que vous répondez de cette liste. Elle ne bougera plus ensuite, et chaque étape pourra être exécutée.",
+    "En confirmant, vous répondez de cette liste. Elle ne changera plus, et chaque étape pourra être exécutée.",
 
   perime: (systeme: string): string =>
     `Le terme de ce brouillon est passé, il ne se confirme plus. Reposez le geste depuis ${systeme}.`,
 
   ecarte: (systeme: string): string =>
-    `Ce que ce geste vaut aujourd'hui a changé depuis l'écriture du brouillon. Reposez le geste depuis ${systeme}.`,
+    `La situation a changé depuis ce brouillon. Reposez le geste depuis ${systeme}.`,
 
   reposer: (systeme: string): string => `Reposer ce geste depuis ${systeme}`,
 } as const;

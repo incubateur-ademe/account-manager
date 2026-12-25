@@ -31,14 +31,13 @@ export function libelleDuRole(role: string): string {
  */
 export const MOTS_DE_SCALINGO = {
   parc: {
-    titre: "Le parc, projet par projet",
+    titre: "Applications par projet",
     regroupement:
-      "Un projet Scalingo ne fait que regrouper des applications. Il n'a pas de membres, personne n'y détient d'accès, et rien ne s'y retire. Ce qui s'ouvre et ce qui se coupe se lit sur la ligne d'une application.",
+      "Un projet Scalingo regroupe des applications et n'a pas de membres. Les accès se gèrent application par application.",
     horsProjetTitre: "Sans projet",
-    horsProjet: "Sans projet. Ces applications se lisent comme les autres, et leurs accès aussi.",
-    vide: "Aucune application constatée sur ce système. La liste est vide faute de collecte, et ne dit rien du parc réel.",
-    datation:
-      "Tout ce qui suit vient de la dernière collecte, et non d'une lecture faite à l'instant. Une date est celle du dernier constat.",
+    horsProjet: "Ces applications n'appartiennent à aucun projet.",
+    vide: "Aucune application collectée sur ce système.",
+    datation: "Données de la dernière collecte. Chaque date est celle du dernier constat.",
     /**
      * Ce que l'écran dit quand rien de vivant ne porte de date, et rien de plus.
      *
@@ -49,12 +48,12 @@ export const MOTS_DE_SCALINGO = {
      * ignorances est la sienne.
      */
     rienDeVivant:
-      "Aucun accès ni aucun compte vivant ici, donc aucune date à afficher. Cet écran ne distingue pas une collecte qui n'a jamais tourné d'une collecte qui n'y a plus rien vu, et ne dit rien du parc réel.",
+      "Aucun accès ni aucun compte vivant. Soit la collecte n'a jamais tourné, soit elle n'a plus rien trouvé.",
     sansAcces: "Aucun accès vivant constaté sur cette application.",
     collaborateurs: "Voir ses collaborateurs sur Scalingo, nouvelle fenêtre",
   },
   comptes: {
-    titre: "Qui détient un accès, et où",
+    titre: "Détenteurs d'accès",
     isole: "Ce compte n'est rattaché à personne. Il se traite dans la file des comptes isolés.",
     /**
      * Le refus opposé à une identité déclarée machine, et il n'est pas celui de
@@ -63,33 +62,30 @@ export const MOTS_DE_SCALINGO = {
      * figure pas.
      */
     machine:
-      "Ce compte est déclaré comme compte de service. Aucun rôle ne se change en son nom depuis ici. Son détenteur, son terme et sa revue se tiennent sur l'écran des comptes de service.",
+      "Ce compte est déclaré comme compte de service. Son rôle ne se change pas ici. Son détenteur, son terme et sa revue se gèrent sur l'écran des comptes de service.",
     invitation: "Invitation en attente",
-    vide: "Aucun compte Scalingo constaté. Rien ne dit pour autant que personne n'entre, cette liste étant celle du dernier constat.",
-    sansAcces:
-      "Aucun accès vivant à son nom. Le compte existe, et c'est tout ce que le dernier constat dit de lui.",
+    vide: "Aucun compte Scalingo au dernier constat.",
+    sansAcces: "Le compte existe, sans aucun accès vivant à son nom.",
   },
   role: {
     bouton: "Changer son rôle",
     titreModale: "Changer le rôle sur une application",
     plein:
-      "Un collaborateur plein lit les variables d'environnement de l'application, donc les secrets qu'elles portent et les identifiants de ses bases.",
+      "Un collaborateur plein lit les variables d'environnement de l'application, y compris les secrets et les identifiants de ses bases.",
     limite:
-      "Un collaborateur limité voit les journaux, les métriques et le redéploiement, et rien des variables d'environnement.",
+      "Un collaborateur limité voit les journaux, les métriques et le redéploiement, mais pas les variables d'environnement.",
     proprietaire:
-      "Le propriétaire d'une application ne se change pas ici. Il ne figure dans aucune liste de collaborateurs, et Scalingo ne sait pas l'en retirer.",
+      "Le propriétaire d'une application ne se change pas ici. Il ne figure pas parmi les collaborateurs et Scalingo ne permet pas de l'en retirer.",
     ressemblance:
-      "Ce compte est rattaché sur une ressemblance de nom. Baisser un rôle coupe une partie de son accès, et aucun geste ne part d'ici tant que personne n'a confirmé le rattachement. Il se tranche dans la file des comptes isolés.",
+      "Ce compte est rattaché sur une ressemblance de nom. Confirmez le rattachement dans la file des comptes isolés avant de changer son rôle.",
     // Le refus opposé à un départ ouvert n'a pas de phrase ici : l'action le rend, le
     // formulaire le rend tel quel, et une seconde rédaction du même refus dériverait de
     // celle qui décide.
     choix: "Le rôle demandé",
     terme: "Échéance, en jours",
-    termeAide:
-      "Le rôle plein est un accès à risque élevé, et il exige une échéance, faute de quoi rien ne le referme.",
-    justification: "Pourquoi ce rôle, et pour quel travail",
-    justificationAide:
-      "Elle restera quand plus personne ne se souviendra de la demande, et elle est journalisée avec votre nom.",
+    termeAide: "Obligatoire. Le rôle plein est un accès à risque élevé et exige une échéance.",
+    justification: "Raison de ce rôle",
+    justificationAide: "Elle est journalisée avec votre nom.",
     envoi: "Écrire le brouillon",
     attente: "Écriture…",
     /**

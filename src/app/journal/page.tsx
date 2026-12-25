@@ -127,8 +127,8 @@ export default async function JournalPage(props: {
       <h1>Journal d'audit</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Chaque connexion et chaque collecte y laissent une trace nominative, écrite avant l'action
-        qu'elle documente. Le journal ne se modifie ni ne s'efface.
+        Chaque connexion et chaque collecte sont tracées avec leur auteur, avant l'action. Le
+        journal ne se modifie ni ne s'efface.
       </p>
 
       <Filtres
@@ -141,7 +141,7 @@ export default async function JournalPage(props: {
 
       {criteres.personne === "" ? null : (
         <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
-          Ce que le journal retient de <code>{criteres.personne}</code>.{" "}
+          Entrées du journal pour <code>{criteres.personne}</code>.{" "}
           <Link
             href={lienJournal(criteres, { personne: "", page: 1 })}
             className={fr.cx("fr-link", "fr-link--sm")}

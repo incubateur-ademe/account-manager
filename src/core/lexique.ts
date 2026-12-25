@@ -42,7 +42,7 @@ export const LIBELLE_ETAT_COLLECTE: Record<
   },
   SKIPPED: {
     libelle: "non lu",
-    explication: "Système non lu. Ce qui s'y trouve reste inconnu.",
+    explication: "Système non lu. Son contenu reste inconnu.",
     severite: "info",
   },
 };

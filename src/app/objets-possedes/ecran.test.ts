@@ -372,7 +372,7 @@ describe("l'écran des objets possédés", () => {
     expect(lu(sansRecensement)).toContain("Aucun système couvert ne recense les objets possédés.");
     expect(liens(sansRecensement)).toContainEqual({
       href: "/systemes",
-      texte: "Ce que chaque système sait faire",
+      texte: "Capacités par système",
     });
     expect(sectionsRendues(sansRecensement)).toEqual([]);
     expect(lu(sansRecensement)).not.toContain("Aucun objet possédé relevé");

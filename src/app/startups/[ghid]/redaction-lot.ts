@@ -13,13 +13,13 @@ export const LOT = {
   titre: "Traiter ses membres en une fois",
 
   intro: (nomStartup: string): string =>
-    `${nomStartup} s'arrête. Une phase terminale ne sort personne d'elle-même, c'est vous qui décidez. Les lignes cochées d'avance sont celles pour qui la question se pose. La colonne « Ce qui la retient » dit pourquoi les autres ne l'étaient pas.`,
+    `${nomStartup} s'arrête. Choisissez qui déclarer sorti. Les lignes à traiter sont cochées d'avance, la colonne « Motif » explique les autres.`,
 
-  colonneRetient: "Ce qui la retient",
+  colonneRetient: "Motif",
 
   raison: {
     label: "Raison",
-    aide: "Obligatoire. Saisie une fois, elle vaut pour toutes les personnes cochées et sera recopiée au journal sur la trace de chacune, avec votre nom.",
+    aide: "Obligatoire. La même raison est journalisée pour chaque personne cochée, avec votre nom.",
   },
 
   /**
@@ -47,7 +47,7 @@ export const LOT = {
   },
 
   ceQueLaSortieNeFaitPas:
-    "Déclarer quelqu'un hors incubateur ne coupe aucun accès et ne ferme aucun constat. La collecte de la nuit le reconstatera. C'est le troisième bouton qui vide la file, et il se signe à part.",
+    "Déclarer quelqu'un hors incubateur ne coupe aucun accès et ne ferme aucun constat. Fermez les constats avec le troisième bouton.",
 
   traces:
     "Chaque personne a sa propre trace au journal, et celles de ce lot s'y retrouvent ensemble.",

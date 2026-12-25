@@ -39,7 +39,7 @@ export const LIBELLE_LANCEMENT = {
    * l'autorisation.
    */
   verification:
-    "Avant d'agir, l'outil relit l'état de chaque étape que le système concerné sait relire, et ne refait pas ce qui est déjà en place. Une étape qui ne relève d'aucun système, comme celles qui viennent d'un modèle, n'est relue par personne, et c'est à vous de constater qu'une charte est signée ou qu'un poste est rendu. Une étape trouvée déjà en place est terminée sans le moindre appel, sauf si quelqu'un doit la contrôler. Elle attend alors ce second regard comme les autres. Une étape dont l'état constaté ne correspond pas à l'état attendu n'est jamais exécutée. Redonner un accès déjà ouvert changerait le rôle en place.",
+    "Avant d'agir, l'outil relit l'état des étapes que le système concerné permet de relire. Une étape déjà en place est terminée sans appel, sauf si elle attend un contrôle. Une étape dont l'état ne correspond pas à l'état attendu n'est pas exécutée. Les étapes issues d'un modèle ne sont pas relues, vérifiez-les vous-même.",
   /**
    * Les termes vivent hors de ce que l'outil confronte au lancement, si bien qu'un
    * terme changé depuis ne fera rien refuser. La phrase dit donc quand les lire, et
@@ -78,10 +78,10 @@ export function compteRendu({
   const echec = echecs === 0 ? "" : ` ${echecs} ${pluriel(echecs, "étape", "étapes")} en échec.`;
 
   if (simulation) {
-    return `Simulation, rien n'a été écrit. ${soldees} ${pluriel(soldees, "étape terminée", "étapes terminées")} par la vérification, sans aucun appel d'écriture. Les étapes prêtes restent à faire, leur état ne bouge pas, et le journal dit étape par étape ce qui aurait été appelé.${echec}`;
+    return `Simulation, rien n'a été écrit. ${soldees} ${pluriel(soldees, "étape terminée", "étapes terminées")} par la vérification, sans aucun appel d'écriture. Les étapes prêtes restent à faire. Le journal liste, étape par étape, les appels simulés.${echec}`;
   }
 
-  return `${executees} ${pluriel(executees, "appel parti", "appels partis")} vers les systèmes couverts. ${soldees} ${pluriel(soldees, "étape terminée", "étapes terminées")} en tout, celles que la vérification a trouvées déjà en place comprises.${echec}`;
+  return `${executees} ${pluriel(executees, "appel parti", "appels partis")} vers les systèmes couverts. ${soldees} ${pluriel(soldees, "étape terminée", "étapes terminées")} en tout, y compris celles déjà en place.${echec}`;
 }
 
 /**
@@ -91,7 +91,7 @@ export function compteRendu({
  * ne relance un plan sans savoir que son état n'a pas été reposé.
  */
 export const LIBELLE_PASSAGE_INCOMPLET = {
-  titre: "Ce passage s'est arrêté avant d'avoir tout traité",
+  titre: "Exécution interrompue avant la fin",
   raison: (erreur: string) => `Une écriture a échoué en cours de passage : ${erreur}`,
   suite:
     "Les étapes que ce passage n'a pas atteintes gardent leur état, et l'état du plan n'a pas été reposé.",
@@ -107,22 +107,22 @@ export const LIBELLE_PASSAGE_INCOMPLET = {
  * chercher ce qui n'existe pas au lieu de recopier ce qu'il a sous les yeux.
  */
 export const LIBELLE_REMISE = {
-  titre: "Une clé vient d'être émise, et elle ne se lira qu'ici",
+  titre: "Clé à copier maintenant",
   unSeulAffichage:
-    "Cette clé s'affiche une fois et une seule. Ni cet outil, ni son journal, ni le service qui l'a émise ne la conservent. En quittant cette page, plus personne ne pourra la relire.",
+    "Cette clé ne s'affiche qu'une fois. Ni l'outil, ni son journal, ni le service qui l'a émise ne la conservent.",
   aRemettre:
-    "Recopiez-la maintenant, puis remettez-la à son détenteur par un canal qui ne la garde pas. Elle n'a rien à faire dans un ticket, dans une discussion d'équipe ni dans un fichier partagé.",
+    "Copiez-la, puis remettez-la à son détenteur par un canal qui ne la conserve pas. Ne la mettez ni dans un ticket, ni dans une discussion d'équipe, ni dans un fichier partagé.",
   perdue:
-    "Perdue, elle ne se retrouve pas. Il faut alors émettre un nouveau jeton. Le précédent restera vivant jusqu'à son terme, et rien ne sait ni le révoquer ni l'interrompre.",
+    "Si elle est perdue, émettez un nouveau jeton. Le précédent restera valable jusqu'à son terme, sans révocation possible.",
   cle: "La clé à remettre",
   /**
    * Le bloc est remplacé et non effacé : une disparition muette ferait chercher où la clé
    * est passée, et conclure qu'elle est ailleurs.
    */
   disparue: {
-    titre: "Cette clé a été quittée, donc perdue",
+    titre: "Clé perdue",
     texte:
-      "Cette page a été quittée, et la clé ne se retrouve pas. Émettez un nouveau jeton. Le précédent restera vivant jusqu'à son terme, et rien ne sait ni le révoquer ni l'interrompre.",
+      "Vous avez quitté cette page et la clé n'est plus lisible. Émettez un nouveau jeton. Le précédent restera valable jusqu'à son terme, sans révocation possible.",
   },
   registre: (identifiant: string) =>
     `Ce jeton est inscrit sous « ${identifiant} » dans les comptes de service, sans sa clé.`,
@@ -131,7 +131,7 @@ export const LIBELLE_REMISE = {
     raison: (erreur: string) =>
       `Le jeton a bien été émis, et il vivra jusqu'à son terme. Mais sa fiche n'a pas pu s'écrire ici : ${erreur}`,
     seuleCopie:
-      "Ce qui suit est la seule copie du jeton lui-même. Recopiez-le avec la clé, dans le coffre de l'équipe. Sans lui, plus rien ne dira qu'un jeton a été émis, ni pour qui, ni jusqu'à quand.",
+      "Voici la seule copie du jeton. Copiez-le avec la clé dans le coffre de l'équipe. Sans lui, il ne restera aucune trace de son émission, de son détenteur ni de son terme.",
     jeton: "Le jeton chiffré, à recopier lui aussi",
   },
 } as const;

@@ -33,11 +33,11 @@ const LIBELLE: Record<
  */
 const GARDE_FOUS = [
   ["ACTIONS_ENABLED", "autorise ou interdit toute écriture sur un système tiers"],
-  ["OPERATORS", "qui peut ouvrir l'outil et exécuter un plan"],
-  ["BREAK_GLASS_USERNAMES", "qui peut entrer hors de cette liste, et le voit tracé"],
-  ["DATABASE_URL", "la base elle-même"],
+  ["OPERATORS", "personnes autorisées à ouvrir l'outil et à exécuter un plan"],
+  ["BREAK_GLASS_USERNAMES", "personnes autorisées hors de cette liste, avec trace au journal"],
+  ["DATABASE_URL", "connexion à la base"],
   ["AUTH_SECRET", "la signature des sessions"],
-  ["les credentials des connecteurs", "ce qui ouvre un système tiers"],
+  ["les credentials des connecteurs", "accès aux systèmes tiers"],
 ] as const;
 
 function affiche(valeur: unknown): string {
@@ -61,17 +61,17 @@ export default async function Configuration() {
       <h1>Configuration</h1>
 
       <p className={fr.cx("fr-text--sm")}>
-        Ce que l'outil applique aujourd'hui, et d'où il le tient. Une valeur réglée ici l'emporte
-        sur le fichier de politique, qui l'emporte lui-même sur l'environnement. La lever rend la
-        main à qui la portait avant, et non au défaut.
+        Valeurs appliquées et leur origine. Un réglage fait ici l'emporte sur le fichier de
+        politique, qui l'emporte sur l'environnement. Lever un réglage rend la valeur du niveau
+        précédent.
       </p>
 
       {politiqueEntierementParDefaut() ? (
         <Alert
           as="h2"
           severity="warning"
-          title="Aucune politique nulle part"
-          description="Ni fichier, ni variable CONFIG_, ni réglage ici. Tout ce qui suit vient des défauts du schéma, et le périmètre ne suit personne. C'est ce qu'un POLICY_DIR mal pointé produit."
+          title="Aucune politique trouvée"
+          description="Ni fichier, ni variable CONFIG_, ni réglage ici. Les valeurs par défaut s'appliquent et le périmètre ne suit personne. Vérifiez POLICY_DIR."
           className={fr.cx("fr-mb-4w")}
         />
       ) : null}
@@ -80,7 +80,7 @@ export default async function Configuration() {
         <Alert
           as="h2"
           severity="warning"
-          title="Des variables d'environnement ne règlent rien"
+          title="Variables d'environnement sans effet"
           description={`${inconnues.join(", ")} : aucun réglage ne porte ce nom.`}
           className={fr.cx("fr-mb-4w")}
         />
@@ -102,17 +102,16 @@ export default async function Configuration() {
         })}
       />
 
-      <h2 className={fr.cx("fr-h4", "fr-mt-6w")}>Ce qui ne se règle pas ici</h2>
+      <h2 className={fr.cx("fr-h4", "fr-mt-6w")}>Réglages de l'environnement</h2>
 
       <p className={fr.cx("fr-text--sm")}>
-        Ces valeurs vivent dans l'environnement du déploiement et rien ne peut les y surcharger. Un
-        interrupteur général qu'une interface peut rouvrir n'est pas un interrupteur.
+        Ces valeurs se changent uniquement dans l'environnement du déploiement.
       </p>
 
       <Table
         fixed
         caption="Garde-fous et branchement"
-        headers={["Nom", "Ce qu'il tient"]}
+        headers={["Nom", "Rôle"]}
         data={GARDE_FOUS.map(([nom, quoi]) => [
           <code key="n">{nom}</code>,
           <span key="q" className={fr.cx("fr-text--sm")}>

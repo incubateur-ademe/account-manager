@@ -431,7 +431,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
             l'appartenance d'un côté, ce par quoi on la joint de l'autre. Mêlés, ils
             se lisaient comme une seule liste sans hiérarchie. */}
         <h3 className={fr.cx("fr-text--xs", "fr-text--bold", "fr-mb-1w")}>
-          Ce qui la place dans l'incubateur
+          Rattachement à l'incubateur
         </h3>
         <dl className={fr.cx("fr-grid-row", "fr-grid-row--gutters", "fr-mb-2w")}>
           <Champ libelle="Échéance">
@@ -472,7 +472,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
         <hr className={fr.cx("fr-hr", "fr-mt-1w")} />
 
         <h3 className={fr.cx("fr-text--xs", "fr-text--bold", "fr-mb-1w")}>
-          Par où on la joint, et par où on la reconnaît
+          Contact et identifiants
         </h3>
         <dl className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
           <Champ libelle="Adresse principale">
@@ -529,7 +529,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
                     reste ici que ce qu'elle seule sait, qui l'a prise et quand, plus
                     l'invitation à la retirer le jour où elle ne sert plus. */}
                 {surchargeSuperflue(appartenance)
-                  ? "Ses rattachements en cours disent désormais la même chose. Cette décision peut être retirée, aucune collecte ne la retirera à votre place."
+                  ? "Ses rattachements actuels suffisent. Vous pouvez retirer cette décision, la collecte ne le fera pas."
                   : null}
               </>
             }

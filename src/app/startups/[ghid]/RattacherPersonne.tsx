@@ -126,7 +126,7 @@ function FormulaireRattachement({
           className={fr.cx("fr-mb-2w")}
           severity="info"
           small
-          description="Cette personne n'est plus rendue par le référentiel des personnes à la dernière collecte. Le rattachement reste possible, il ne lui rend aucun accès par lui-même."
+          description="Cette personne n'est plus rendue par le référentiel des personnes à la dernière collecte. Le rattachement reste possible, mais ne lui rend aucun accès."
         />
       ) : null}
 
@@ -193,7 +193,7 @@ export function RattacherPersonne({
         </Button>
         <Aide>
           {
-            "Rattacher une personne à cette startup par une décision datée qui porte votre nom. Aucune collecte ne l'efface, et elle peut repousser l'échéance de cette personne."
+            "Rattachement daté et à votre nom, conservé d'une collecte à l'autre. Peut repousser l'échéance de la personne."
           }
         </Aide>
       </span>
@@ -205,7 +205,7 @@ export function RattacherPersonne({
       >
         <p className={fr.cx("fr-text--sm")}>
           Un rattachement manuel porte obligatoirement une date de fin et le nom de qui l'a posé.
-          Aucune collecte ne l'efface, là où les rattachements collectés sont réécrits chaque nuit.
+          Aucune collecte ne l'efface.
         </p>
         <FormulaireRattachement
           key={ouverture}

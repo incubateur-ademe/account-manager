@@ -28,19 +28,19 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // quel que soit le nombre de nuits dégradées qui se sont intercalées. Promettre un
     // troisième motif ferait reprendre une décision que rien n'aurait touchée.
     expect(REDACTION.perimetre.suite).toContain("plus profonde");
-    expect(REDACTION.perimetre.suite).toContain("n'en trouve plus du tout");
+    expect(REDACTION.perimetre.suite).toContain("n'en trouve plus");
     expect(REDACTION.perimetre.suite).not.toMatch(/collectes dégradées/u);
 
     // Then elle dit ce que chacun des deux laisse derrière lui, et c'est le second qui
-    // a besoin d'être dit : une chute plus profonde n'a rien daté et le travail reste
+    // a besoin d'être dit : une chute plus profonde laisse le travail
     // entier, alors que plus de chute du tout veut dire que la collecte a daté le soir
     // même, d'elle-même et sans que le nombre annoncé le borne. Les confondre ferait
     // lire ce nombre comme un plafond sur la nuit, alors qu'il n'en est un que sur le
     // geste qu'une décision emporte, et ferait attendre un travail à reprendre là où il
     // a déjà eu lieu, plus large.
-    expect(REDACTION.perimetre.suite).toContain("rien n'est daté");
-    expect(REDACTION.perimetre.suite).toMatch(/date les disparitions du soir d'elle-même/u);
-    expect(REDACTION.perimetre.suite).toContain("sans décision");
+    expect(REDACTION.perimetre.suite).toContain("il faut la reprendre sur les nombres du jour");
+    expect(REDACTION.perimetre.suite).toContain("date les disparitions sans votre décision");
+    expect(REDACTION.perimetre.suite).toContain("peut différer de celui annoncé ici");
 
     // Then les systèmes couverts se taisent là-dessus : chez eux une décision lève quelle
     // que soit l'ampleur de la chute du soir, et rien ne la laisse sans effet quand aucune
@@ -75,11 +75,12 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // et c'est un nombre qui manquait, pas une phrase qui mentait.
     const constat = REDACTION.perimetre.constat(blocage);
     expect(constat).toContain("départ de 11 personnes");
+    expect(constat).toContain("n'est pas la différence des deux nombres");
     expect(constat).toContain("tailles de listes");
 
     // Then elle s'accorde en nombre, une personne n'étant pas un décompte.
     expect(REDACTION.perimetre.constat({ ...blocage, datables: 1 })).toContain(
-      "départ de 1 personne,",
+      "départ de 1 personne.",
     );
 
     // Then sans ce nombre, elle ne promet rien qu'elle ne tienne : une décision posée
@@ -116,8 +117,8 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // Then la phrase parle de la base et de ce qu'il en resterait, dit l'ampleur du
     // geste, et dit pourquoi ce déclencheur parle là où l'autre se tait.
     const dit = REDACTION.perimetre.constat(population);
-    expect(dit).toContain("30 personnes y sont tenues pour présentes");
-    expect(dit).toContain("il n'en resterait que 13");
+    expect(dit).toContain("30 personnes sont présentes en base");
+    expect(dit).toContain("Il n'en resterait que 13");
     expect(dit).toContain("départ de 17 personnes");
     expect(dit).toContain("Aucune collecte complète depuis 4 collectes");
 
@@ -129,7 +130,6 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // pas. Elle ne désigne pas non plus « ce relevé » : ce refus se prononce sans en
     // lire aucun, donc avant la première collecte complète aussi, et il n'y a alors rien
     // à désigner.
-    expect(dit).toContain("Ce n'est pas la liste rendue ce soir qui a fait parler");
     expect(dit).not.toMatch(/se ressemblent/u);
     expect(dit).not.toMatch(/Ce relevé/u);
 
@@ -143,14 +143,16 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
 
     // Then elle n'envoie pas non plus chercher l'ampleur ailleurs que dans la différence
     // de ses deux nombres : de ce côté-là, cette différence est le geste, et rien d'autre.
-    expect(dit).not.toMatch(/ne se lit pas dans la différence/u);
+    expect(dit).not.toMatch(/n'est pas la différence des deux nombres/u);
 
     // Then elle dit la boucle de ce côté-là, et pas celle de l'autre : la référence de
     // ce refus se corrigerait d'elle-même dès qu'une collecte daterait, et c'est la
     // datation que le refus retient. Lui prêter la boucle de la comparaison des listes
     // serait juste sur le gel et faux sur ce qui l'entretient.
-    expect(dit).toContain("c'est justement la datation que le refus retient");
-    expect(dit).not.toMatch(/sert de référence à ce refus/u);
+    expect(dit).toContain(
+      "La référence se corrigerait à la première datation, que ce garde-fou bloque",
+    );
+    expect(dit).not.toMatch(/comparée à la dernière collecte complète/u);
 
     // Then les mêmes nombres, annoncés du côté des listes, donnent l'autre phrase : le
     // côté seul les sépare, et une trace d'avant le second déclencheur, qui n'en porte
@@ -161,7 +163,7 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
       expect(releve).toContain("n'en a résolu que 13");
       expect(releve).toContain("départ de 17 personnes");
       expect(releve).toContain("Aucune collecte complète depuis 4 collectes");
-      expect(releve).toContain("Or c'est la dernière collecte complète qui sert de référence");
+      expect(releve).toContain("Chaque nuit est comparée à la dernière collecte complète");
     }
 
     // Then sans ampleur comptée, la phrase de la population ne promet toujours rien
@@ -191,7 +193,7 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // ne retombe.
     const perimetre = REDACTION.perimetre.constat(blocage("perimetre"));
     expect(perimetre).toContain("Aucune collecte complète depuis 5 collectes");
-    expect(perimetre).not.toMatch(/à l'identique/u);
+    expect(perimetre).not.toMatch(/bloquée par le garde-fou depuis/u);
     expect(perimetre).not.toMatch(/Ce relevé/u);
 
     // Then les systèmes couverts disent l'inverse, parce que c'est l'inverse : leur
@@ -199,7 +201,7 @@ describe("ce que le bandeau promet à qui autorise une datation", () => {
     // bien que ce qui dit que rien n'avance est bien que les mêmes nombres retombent.
     for (const famille of ["identites", "ressources", "references"] as const) {
       const cible = REDACTION[famille].constat(blocage(famille));
-      expect(cible).toContain("Il refuse à l'identique depuis 5 collectes");
+      expect(cible).toContain("bloquée par le garde-fou depuis 5 collectes");
       expect(cible).not.toMatch(/relevé/u);
     }
 

@@ -357,6 +357,6 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
 
     expect(geleEtRetenu.map((motif) => motif.cle)).toEqual(["releve-fige", "sans-reponse"]);
     expect(geleEtRetenu[0]?.description).not.toContain("n'annonce aucune fiche non rendue");
-    expect(geleEtRetenu[0]?.description).toContain("dernière collecte qui s'est dite complète");
+    expect(geleEtRetenu[0]?.description).toContain("Aucune collecte complète depuis 5 collectes");
   });
 });

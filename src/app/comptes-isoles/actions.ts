@@ -136,7 +136,7 @@ export async function rattacherIdentite(
 
   if (construitUneIdentite && String(formData.get("confirme") ?? "") !== "oui") {
     return {
-      erreur: `« ${cible} » n'est connue que par un compte déjà rattaché. Lui en ajouter un second affirme qu'il s'agit de la même personne, et une coupure vaudra pour les deux. Confirmez pour continuer.`,
+      erreur: `« ${cible} » n'est connue que par un compte déjà rattaché. En ajouter un second revient à dire qu'il s'agit de la même personne. Une coupure portera sur les deux. Confirmez pour continuer.`,
       confirmationRequise: true,
     };
   }

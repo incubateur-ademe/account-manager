@@ -444,7 +444,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // annonce, et il les énumère un par un plutôt que de laisser chercher lesquels.
     const texte = texteRendu(page);
     expect(texte).toContain("2 systèmes couverts ne sont pas observés");
-    expect(texte).toContain("Une fiche sans compte sur ces systèmes ne dit rien des accès réels.");
+    expect(texte).toContain("Une personne sans compte affiché peut y avoir un accès.");
     expect(pucesRendues(page)).toEqual([
       "messagerie a échoué à la dernière collecte",
       "archives n'a jamais été lu, faute de collecte ou d'accès configuré",
@@ -509,7 +509,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // dire quelque chose : un système lu qui ne porte aucun compte
     expect(texteObserve).toContain("4 systèmes sur 4 lus dans les délais.");
     expect(texteObserve).not.toContain("non observé");
-    expect(texteObserve).not.toContain("Une fiche sans compte sur ces systèmes");
+    expect(texteObserve).not.toContain("Une personne sans compte affiché");
     expect(pucesRendues(observe)).toEqual([]);
     expect(lignesDuTableau(observe, "Comptes observés sur chaque système")[3]).toEqual([
       "archives",

@@ -122,7 +122,7 @@ describe("les gardes d'une exécution", () => {
     // When il en rend une autre : une collecte est passée entre l'approbation et le
     // départ, et ce qu'on exécuterait n'est plus ce qui a été relu
     const ecart = refusDEcart("abcd1234", "0000ffff", ISSUE_DOSSIER);
-    expect(ecart).toContain("plus ce qui a été approuvé");
+    expect(ecart).toContain("diffère de celui qui a été approuvé");
     expect(ecart).toContain("Rien n'a été exécuté");
 
     // Then il dit aussi ce qu'il reste à faire, et le geste nommé est celui que l'écran
@@ -132,7 +132,7 @@ describe("les gardes d'une exécution", () => {
     expect(ISSUE_DOSSIER).toContain("clôturez ce dossier");
     // La clôture refuse un plan dont une étape reste à faire : sans l'écart, suivre la
     // consigne mot pour mot mènerait à ce refus
-    expect(ISSUE_DOSSIER).toContain("écarté");
+    expect(ISSUE_DOSSIER).toContain("écartez");
 
     // Then un geste hors dossier reçoit la sienne, aucun dossier ne répondant de lui
     expect(refusDEcart("abcd1234", "0000ffff", ISSUE_GESTE)).toContain("reposez ce geste");

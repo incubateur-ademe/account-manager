@@ -58,15 +58,14 @@ export function EcartsToleres({ lignes }: { lignes: readonly LigneTolerance[] })
     <section className={fr.cx("fr-mt-6w")} id="toleres">
       <h2 className={fr.cx("fr-h6")}>Écarts tolérés</h2>
       <p className={fr.cx("fr-text--sm")}>
-        Ces écarts ne remontent plus dans la file tant que leur tolérance court. Chacun y revient de
-        lui-même le lendemain du dernier jour couvert.
+        Un écart toléré revient dans la file le lendemain du dernier jour couvert.
       </p>
 
       <TableCustom
         header={[
-          { children: "Ce qui est toléré" },
+          { children: "Écart" },
           { children: "Pourquoi" },
-          { children: "Qui répond" },
+          { children: "Responsable" },
           { children: "Jusqu'au" },
           { children: "" },
         ]}

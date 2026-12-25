@@ -223,7 +223,7 @@ describe("ce qu'une pose exige, et ce qu'une levée exige", () => {
       "ne se tolère pas",
     );
     expect(refus(poseAdmissible({ ...valable, raison: "  " }, new Set(), POSE))).toContain(
-      "pourquoi",
+      "raison de cette tolérance",
     );
     expect(refus(poseAdmissible({ ...valable, echeance: dans(-1) }, new Set(), POSE))).toContain(
       "déjà passée",

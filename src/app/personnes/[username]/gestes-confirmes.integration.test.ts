@@ -201,13 +201,13 @@ describe("les gestes confirmés que la fiche lit", () => {
     expect(fidele?.masse).toEqual({ executables: 0, seuil: expect.any(Number), depasse: false });
 
     // Then son étape dit que la voie du jour n'est plus celle qui a été figée,
-    expect(fidele?.etapes[0]?.voie).toMatch(/aujourd'hui cette étape est à faire à la main/u);
+    expect(fidele?.etapes[0]?.voie).toMatch(/Cette étape est maintenant à faire à la main/u);
 
     // Then le geste déplacé dit ce qui ferait refuser son lancement, sans prétendre que rien
     // n'a été tenté, sans masse, et reste pointable : écarter ses étapes est sa seule sortie,
     expect(deplace?.etat).toBe("PARTIALLY_EXECUTED");
     expect(deplace?.refus).toBe(
-      annonceDeRefus("Ce plan ne décrit plus ce qui a été approuvé.", ISSUE_GESTE),
+      annonceDeRefus("Ce plan diffère de celui qui a été approuvé.", ISSUE_GESTE),
     );
     expect(deplace?.refus).not.toMatch(/Rien n'a été/u);
     expect(deplace?.masse).toBeNull();

@@ -538,9 +538,12 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // montré : ses deux listes portent une étape, et cette phrase-là parle du dossier
     // entier
     const texteNominal = texteRendu(await rendre("dossier-1"));
-    expect(texteNominal).not.toContain("rien ne s'y coche");
-    expect(texteNominal).not.toContain("Cette page ne montre que ce qui vous revient");
+    expect(texteNominal).not.toContain("Ces étapes ne peuvent pas être cochées");
+    expect(texteNominal).not.toContain("Cette page ne montre que vos étapes et vos contrôles");
     expect(texteNominal).toContain("Cocher une étape n'exécute rien");
+    expect(texteNominal).toContain(
+      "Quelqu'un d'autre a déclaré ces étapes. Acceptez ou refusez sa déclaration.",
+    );
 
     // Then la requête n'a demandé que ces colonnes-là, et c'est cette liste qui garde la
     // route plutôt que l'écran : `declaredBy` s'y lit pour la seule garde de signature,
@@ -573,10 +576,11 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // un geste absent sans explication se cherche, et celle qui se tairait laisserait un
     // titre qui réclame un regard au-dessus de zéro commande
     const texteDuPlanClos = texteRendu(await rendre("dossier-1"));
+    expect(texteDuPlanClos).toContain("Ces étapes ne peuvent pas être cochées. Ce plan est clos.");
     expect(texteDuPlanClos).toContain(
-      "Ces étapes vous reviennent, mais rien ne s'y coche. Ce plan est clos.",
+      "Ces déclarations ne peuvent pas être contrôlées. Ce plan est clos.",
     );
-    expect(texteDuPlanClos).toContain("Rien ne s'y signe pour autant. Ce plan est clos.");
+    expect(texteDuPlanClos).not.toContain("Acceptez ou refusez sa déclaration");
 
     // Given ce plan encore en brouillon plutôt que clos
     dossier.etatDuPlan = "DRAFT";
@@ -586,11 +590,12 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // ferait dire « approuvé » à un plan qui est fini
     const texteDuBrouillon = texteRendu(await rendre("dossier-1"));
     expect(texteDuBrouillon).toContain(
-      "Ces étapes vous reviennent, mais rien ne s'y coche. Ce plan doit d'abord être confirmé.",
+      "Ces étapes ne peuvent pas être cochées. Ce plan doit d'abord être confirmé.",
     );
     expect(texteDuBrouillon).toContain(
-      "Rien ne s'y signe pour autant. Ce plan doit d'abord être confirmé.",
+      "Ces déclarations ne peuvent pas être contrôlées. Ce plan doit d'abord être confirmé.",
     );
+    expect(texteDuBrouillon).not.toContain("Acceptez ou refusez sa déclaration");
     dossier.etatDuPlan = "EXECUTING";
 
     // Given que c'est lui qui a déclaré l'étape dont il est le contrôleur
@@ -637,7 +642,7 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // Then rien ne lui est dit de ce qui n'est pas montré : il ne contrôle rien, mais
     // quatre étapes lui reviennent, et une seule liste vide ne fait pas un dossier vide
     expect(texteRendu(await rendre("dossier-1"))).not.toContain(
-      "Cette page ne montre que ce qui vous revient",
+      "Cette page ne montre que vos étapes et vos contrôles",
     );
 
     // Given une de ses étapes que le contrôle vient de refuser
@@ -657,7 +662,7 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // signataire
     const texteDuRefus = texteRendu(await rendre("dossier-1"));
     expect(texteDuRefus).toContain(
-      "Déclaration refusée. L'étape est de nouveau à faire. Demandez à qui la contrôle ce qui manque.",
+      "Déclaration refusée. L'étape est de nouveau à faire. Demandez l'élément manquant à la personne qui la contrôle.",
     );
     expect(texteDuRefus).not.toContain(
       "l'équipe transverse de l'incubateur vous dira ce qui manque",
@@ -684,7 +689,7 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     expect(idsRendus(await rendre("dossier-1"))).toEqual([]);
     expect(texteAVide).toContain("Aucune étape de ce dossier ne vous revient.");
     expect(texteAVide).toContain(
-      "Rien n'attend non plus votre regard. Cette page ne montre que ce qui vous revient et ce que vous avez à signer.",
+      "Aucune étape à contrôler non plus. Cette page ne montre que vos étapes et vos contrôles.",
     );
     expect(texteAVide).not.toContain("entre les mains de l'équipe transverse");
     expect(texteAVide).not.toContain("n'attend de geste de votre part");
@@ -709,7 +714,9 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     const texteDUneSeuleListe = texteRendu(await rendre("dossier-1"));
     expect(idsRendus(await rendre("dossier-1"))).toEqual(["charte"]);
     expect(texteDUneSeuleListe).toContain("Aucune étape de ce dossier ne vous revient.");
-    expect(texteDUneSeuleListe).not.toContain("Cette page ne montre que ce qui vous revient");
+    expect(texteDUneSeuleListe).not.toContain(
+      "Cette page ne montre que vos étapes et vos contrôles",
+    );
   });
 
   it("refuse sans jamais dire si le dossier existe, et ne renvoie que là où le lecteur peut aller", async () => {

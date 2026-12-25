@@ -57,8 +57,7 @@ export type RaisonNonEditable = "COLLECTEE" | "DECLAREE";
 export type Editabilite = { editable: true } | { editable: false; raison: RaisonNonEditable };
 
 export const RAISON_NON_EDITABLE: Record<RaisonNonEditable, string> = {
-  COLLECTEE:
-    "Cette fiche vient de l'espace-membre. Ce qui serait saisi ici disparaîtrait à la collecte suivante.",
+  COLLECTEE: "Cette fiche vient de l'espace-membre. La collecte suivante écraserait votre saisie.",
   DECLAREE: "Cette personne est déclarée dans la politique. Le fichier fait autorité sur sa fiche.",
 };
 

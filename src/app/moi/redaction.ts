@@ -34,7 +34,7 @@ export const MES_COMPTES = {
    */
   aucunCompte: (observes: readonly string[]): string =>
     observes.length === 0
-      ? "Aucun système couvert n'a été lu dans les délais. Cette liste ne dit rien des accès que vous détenez."
+      ? "Aucun système couvert n'a été lu dans les délais. Vos accès réels restent inconnus."
       : `Aucun compte ne vous est rattaché sur les systèmes lus dans les délais (${enumeration(observes)}).`,
 
   /**
@@ -55,7 +55,7 @@ export const MES_COMPTES = {
    * et il n'est rattaché à personne.
    */
   toutEstLu: (observes: readonly string[]): string =>
-    `Systèmes lus dans les délais ${enumeration(observes)}. Un compte que rien ne rattache à votre fiche n'apparaît pas ici.`,
+    `Systèmes lus dans les délais ${enumeration(observes)}. Un compte non rattaché à votre fiche n'apparaît pas ici.`,
 
   muets: {
     titre: (combien: number): string =>

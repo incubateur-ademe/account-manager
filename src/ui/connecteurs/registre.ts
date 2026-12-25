@@ -87,7 +87,7 @@ export function aUnePage(contrat: ConnectorContract): boolean {
  * vérifier ce qu'on nous dit immuable.
  */
 export const MENTION_SANS_ECRITURE =
-  "Cet écran ne modifie rien. Ce qui s'y règle vit dans le dépôt de configuration, où le changement se relit avant d'être appliqué.";
+  "Cet écran est en lecture seule. Ses réglages se modifient dans le dépôt de configuration.";
 
 /** Nulle dès que l'écran du connecteur déclare un geste : la page n'affirme alors rien. */
 export function mentionDeLecture(ecran: ModuleEcran | undefined): string | null {

@@ -68,23 +68,23 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     nom: "Arrivée",
     ouvrir: "Préparer l'arrivée",
     aideOuverture:
-      "Ouvrir un dossier d'arrivée et calculer la liste de ce qu'il faudra donner, système par système. Rien n'est exécuté et aucun accès n'est ouvert.",
+      "Ouvrir un dossier d'arrivée et calculer les accès à donner, système par système. Rien n'est exécuté.",
     ouvertureExplication:
-      "Un dossier est ouvert et la liste de ce qu'il faut donner est calculée. Rien n'est exécuté et aucun accès n'est ouvert. Le plan reste à confirmer avant que le moindre appel ne soit possible.",
+      "Un dossier s'ouvre avec la liste des accès à donner. Rien n'est exécuté tant que vous n'avez pas confirmé le plan.",
     dejaOuvert:
-      "Ce dossier était déjà ouvert, aucun second dossier n'a été créé. Une arrivée ne s'ouvre qu'une fois par personne tant qu'elle n'est pas close.",
+      "Un dossier d'arrivée était déjà ouvert pour cette personne. Le voici, aucun autre n'a été créé.",
     enCours: "Ouvrir le dossier d'arrivée en cours",
     cocher:
-      "Cocher une étape n'exécute rien. L'outil consigne ce que vous déclarez avoir fait. La collecte suivante dira si le compte est réellement apparu.",
+      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La collecte suivante dira si le compte est apparu.",
     droitPossibleSur: "une arrivée décidée et pas encore close",
-    aFaire: "Ce qu'il faudra donner",
-    restant: "Ce qu'il reste à donner",
-    propose: "Ce que ce plan proposait de donner",
+    aFaire: "Étapes à faire",
+    restant: "Étapes restantes",
+    propose: "Étapes proposées par ce plan",
     planVide:
-      "Aucune étape. Aucun profil n'a été retenu à l'ouverture, ou celui qui l'a été n'ouvre rien sur les systèmes couverts, et aucun modèle d'arrivée ne concerne cette personne. Le dossier est ouvert, sa liste viendra de l'un ou de l'autre.",
-    sansPlanIssue: " L'annuler est la seule issue, une nouvelle arrivée restant ouvrable ensuite.",
+      "Aucune étape. Le profil manque ou n'ouvre rien sur les systèmes couverts, et aucun modèle d'arrivée ne concerne cette personne. Complétez l'un ou l'autre pour remplir la liste.",
+    sansPlanIssue: " Annulez-la, puis ouvrez une nouvelle arrivée.",
     derive:
-      "Ce que les systèmes savent donner a changé depuis son calcul. Il ne peut plus être confirmé en l'état.",
+      "Les accès disponibles sur les systèmes ont changé depuis son calcul. Il ne peut plus être confirmé en l'état.",
     echecTitre: "Des accès n'ont pas été donnés",
     constat: {
       valeur: "deja-present",
@@ -95,39 +95,38 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     annuler: "Annuler cette arrivée",
     annulationTitre: "Cette arrivée a été annulée",
     annulationConsequence:
-      "Aucun accès n'a été ouvert par ce dossier, et une nouvelle arrivée reste ouvrable.",
-    annulationEffet:
-      "Aucun accès n'est ouvert ni retiré par ce geste. L'outil a seulement dit ce qu'il faudrait faire.",
+      "Ce dossier n'a ouvert aucun accès. Vous pouvez ouvrir une nouvelle arrivée.",
+    annulationEffet: "Annuler n'ouvre et ne retire aucun accès.",
     annulationSuite:
-      "Une nouvelle arrivée restera ouvrable ensuite, et la fiche de la personne cessera d'annoncer celle-ci.",
-    motif: "Pourquoi cette arrivée n'aura pas lieu",
+      "La fiche de la personne n'annoncera plus cette arrivée. Vous pourrez en ouvrir une nouvelle.",
+    motif: "Raison de l'annulation de cette arrivée",
     motifExemple: "Recrutement abandonné",
-    motifAttendu: "Dites pourquoi cette arrivée n'aura pas lieu.",
+    motifAttendu: "Indiquez la raison de l'annulation de cette arrivée.",
   },
   OFFBOARDING: {
     nom: "Départ",
     ouvrir: "Préparer le départ",
     aideOuverture:
-      "Ouvrir un dossier de départ et calculer la liste de ce qu'il faudra retirer, système par système. Rien n'est exécuté et aucun accès n'est coupé.",
+      "Ouvrir un dossier de départ et calculer les accès à retirer, système par système. Rien n'est exécuté.",
     ouvertureExplication:
-      "Un dossier est ouvert et la liste de ce qu'il faut retirer est calculée. Rien n'est exécuté et aucun accès n'est coupé. Le plan reste à confirmer, puis à cocher à la main.",
+      "Un dossier s'ouvre avec la liste des accès à retirer. Rien n'est exécuté. Il vous restera à confirmer le plan, puis à cocher les étapes.",
     dejaOuvert:
-      "Ce dossier était déjà ouvert, aucun second dossier n'a été créé. Un départ ne s'ouvre qu'une fois par personne tant qu'il n'est pas clos.",
+      "Un dossier de départ était déjà ouvert pour cette personne. Le voici, aucun autre n'a été créé.",
     enCours: "Ouvrir le dossier de départ en cours",
     cocher:
-      "Cocher une étape n'exécute rien. L'outil consigne ce que vous déclarez avoir fait. La collecte suivante dira si le compte a réellement disparu.",
+      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La collecte suivante dira si le compte a disparu.",
     droitPossibleSur: "un départ décidé et pas encore clos",
-    aFaire: "Ce qu'il faudra retirer",
-    restant: "Ce qu'il reste à retirer",
-    propose: "Ce que ce plan proposait de retirer",
+    aFaire: "Étapes à faire",
+    restant: "Étapes restantes",
+    propose: "Étapes proposées par ce plan",
     planVide:
       "Aucune étape. Aucun compte rattaché de façon sûre n'a été trouvé sur les systèmes couverts.",
-    sansPlanIssue: " L'annuler est la seule issue, un nouveau départ restant ouvrable ensuite.",
+    sansPlanIssue: " Annulez-le, puis ouvrez un nouveau départ.",
     // Sans nommer de cause, depuis qu'une tolérance peut écarter un système du calcul :
     // l'écart vient alors d'une décision humaine datée, et accuser les accès observés
     // enverrait chercher du côté de la collecte une différence que personne n'y trouvera.
     derive:
-      "Ce plan ne décrit plus ce que l'outil calculerait aujourd'hui. Il ne peut plus être confirmé en l'état.",
+      "Le calcul du jour donne une autre liste. Ce plan ne peut plus être confirmé en l'état.",
     echecTitre: "Des accès sont restés ouverts",
     constat: {
       valeur: "deja-absent",
@@ -138,14 +137,13 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     annuler: "Annuler ce départ",
     annulationTitre: "Ce départ a été annulé",
     annulationConsequence:
-      "Aucun accès n'a été coupé par ce dossier, et un nouveau départ reste ouvrable.",
-    annulationEffet:
-      "Aucun accès n'est coupé ni rouvert par ce geste. L'outil a seulement dit ce qu'il faudrait faire.",
+      "Ce dossier n'a coupé aucun accès. Vous pouvez ouvrir un nouveau départ.",
+    annulationEffet: "Annuler ne coupe et ne rouvre aucun accès.",
     annulationSuite:
-      "Un nouveau départ restera ouvrable ensuite, et la fiche de la personne cessera d'annoncer celui-ci.",
-    motif: "Pourquoi ce départ n'aura pas lieu",
+      "La fiche de la personne n'annoncera plus ce départ. Vous pourrez en ouvrir un nouveau.",
+    motif: "Raison de l'annulation de ce départ",
     motifExemple: "Mission prolongée jusqu'en…",
-    motifAttendu: "Dites pourquoi ce départ n'aura pas lieu.",
+    motifAttendu: "Indiquez la raison de l'annulation de ce départ.",
   },
 };
 

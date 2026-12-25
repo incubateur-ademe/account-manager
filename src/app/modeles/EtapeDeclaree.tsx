@@ -35,7 +35,7 @@ export function EtapeDeclaree({ etape }: { etape: Omit<EtapeAffichee, "id"> }) {
         </Badge>
       ) : null}
       <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
-        <em>C'est fait quand : {etape.critere}</em>
+        <em>Terminé quand : {etape.critere}</em>
       </p>
     </>
   );

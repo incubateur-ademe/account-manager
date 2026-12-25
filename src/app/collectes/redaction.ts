@@ -38,7 +38,7 @@ export interface Redaction {
  * reprendre là où il a déjà eu lieu, plus large.
  */
 const PORTEE =
-  " Elle ne vaut que pour la chute annoncée ici, dont elle emporte les nombres. Si la collecte suivante en trouve une plus profonde, elle reste sans effet, rien n'est daté, et il faut la reprendre sur les nombres du jour. Si elle n'en trouve plus du tout, ce garde-fou cesse d'être l'obstacle, et cette collecte date les disparitions du soir d'elle-même, sans décision et sans que le nombre annoncé ici le borne. La vôtre reste alors sans effet faute d'objet.";
+  " Votre décision ne vaut que pour la chute annoncée ici. Si la collecte suivante en trouve une plus profonde, votre décision reste sans effet et il faut la reprendre sur les nombres du jour. Si elle n'en trouve plus, la collecte date les disparitions sans votre décision, et leur nombre peut différer de celui annoncé ici.";
 
 /**
  * Les trois garde-fous d'un système cible comparent ce qu'une lecture vient de rendre à
@@ -46,9 +46,9 @@ const PORTEE =
  */
 const SYSTEME_CIBLE = {
   constat: (blocage: BlocageInstalle) =>
-    `La dernière lecture en a rendu ${blocage.observe} là où ${blocage.reference} sont tenues pour vivantes, une chute que le garde-fou juge trop forte pour conclure. Il refuse à l'identique depuis ${blocage.passages} collectes, et il ne se dénouera pas seul.`,
+    `La dernière lecture en a rendu ${blocage.observe} là où ${blocage.reference} sont tenues pour vivantes, une chute bloquée par le garde-fou depuis ${blocage.passages} collectes. Une décision est nécessaire pour la débloquer.`,
   consequence:
-    "Tant que cela dure, une disparition réelle sur ce système ne sera pas constatée, et les accès qu'elle emporte resteront tenus pour vivants.",
+    "En attendant, aucune disparition n'est constatée sur ce système, et les accès concernés restent affichés comme actifs.",
   suite:
     "Recopié au journal avec votre nom. La prochaine collecte datera les disparitions de ce système, une fois, puis le garde-fou reprendra.",
 } satisfies Omit<Redaction, "quoi">;
@@ -73,16 +73,16 @@ const SYSTEME_CIBLE = {
  */
 function ampleur(blocage: BlocageInstalle): string {
   if (blocage.datables === undefined) {
-    return "Le nombre de personnes qui seraient constatées parties n'a pas pu être compté cette nuit-là. Une décision posée maintenant restera sans effet faute d'ampleur à mesurer.";
+    return "Le nombre de personnes qui seraient constatées parties n'a pas pu être compté cette nuit-là. Une décision prise maintenant resterait sans effet.";
   }
 
   const personnes = `${blocage.datables} ${blocage.datables > 1 ? "personnes" : "personne"}`;
 
   if (blocage.cote === "population") {
-    return `Une datation constaterait aujourd'hui le départ de ${personnes}, et c'est cette ampleur-là que votre décision emporte, et que ce déclencheur mesure.`;
+    return `Votre décision constaterait aujourd'hui le départ de ${personnes}.`;
   }
 
-  return `Une datation constaterait aujourd'hui le départ de ${personnes}, et c'est cette ampleur-là que votre décision emporte. Elle ne se lit pas dans la différence des deux nombres ci-dessus, qui comparent deux tailles de listes.`;
+  return `Votre décision constaterait aujourd'hui le départ de ${personnes}. Ce nombre n'est pas la différence des deux nombres ci-dessus, qui comparent deux tailles de listes.`;
 }
 
 /**
@@ -101,7 +101,7 @@ function ampleur(blocage: BlocageInstalle): string {
  * où l'on tranche.
  */
 const GEL_DU_RELEVE = (passages: number, boucle: string) =>
-  `Aucune collecte complète depuis ${passages} collectes, et aucune ne le sera sans intervention. ${boucle}`;
+  `Aucune collecte complète depuis ${passages} collectes, et votre intervention est nécessaire. ${boucle}`;
 
 /**
  * Les deux déclencheurs du plancher du périmètre, chacun dans les termes de son monde.
@@ -116,9 +116,9 @@ const GEL_DU_RELEVE = (passages: number, boucle: string) =>
  */
 const COTE: Record<CoteDeChute, (blocage: BlocageInstalle) => string> = {
   releve: (blocage) =>
-    `La dernière collecte complète comptait ${blocage.reference} personnes suivies, la plus récente n'en a résolu que ${blocage.observe}, une chute que le garde-fou juge trop forte pour conclure. ${ampleur(blocage)} ${GEL_DU_RELEVE(blocage.passages, "Or c'est la dernière collecte complète qui sert de référence à ce refus, si bien que le garde-fou compare chaque nuit à celle d'avant la chute, et y retrouve la même chute.")}`,
+    `La dernière collecte complète comptait ${blocage.reference} personnes suivies, la plus récente n'en a résolu que ${blocage.observe}. Le garde-fou bloque cette chute. ${ampleur(blocage)} ${GEL_DU_RELEVE(blocage.passages, "Chaque nuit est comparée à la dernière collecte complète, donc la même chute est retrouvée.")}`,
   population: (blocage) =>
-    `Ce n'est pas la liste rendue ce soir qui a fait parler le garde-fou, c'est la base. ${blocage.reference} personnes y sont tenues pour présentes, comptes de service exclus, et il n'en resterait que ${blocage.observe} après la datation. ${ampleur(blocage)} ${GEL_DU_RELEVE(blocage.passages, "La référence de ce refus-ci, elle, se corrigerait d'elle-même dès qu'une collecte daterait, et c'est justement la datation que le refus retient.")}`,
+    `${blocage.reference} personnes sont présentes en base, comptes de service exclus. Il n'en resterait que ${blocage.observe} après la datation, et le garde-fou bloque cette chute. ${ampleur(blocage)} ${GEL_DU_RELEVE(blocage.passages, "La référence se corrigerait à la première datation, que ce garde-fou bloque.")}`,
 };
 
 /**
@@ -136,13 +136,13 @@ export const REDACTION: Record<FamilleDeChute, Redaction> = {
     quoi: "des objets possédés",
     ...SYSTEME_CIBLE,
     consequence:
-      "Tant que cela dure, un objet possédé qui disparaît de ce système reste tenu pour présent.",
+      "En attendant, un objet possédé qui disparaît de ce système reste affiché comme présent.",
   },
   perimetre: {
     quoi: "des personnes suivies",
     constat: (blocage) => COTE[blocage.cote ?? "releve"](blocage),
     consequence:
-      "Tant que cela dure, un départ réel n'est pas constaté et les accès qu'il emporte restent tenus pour vivants. Faute de collecte complète, la durée d'une absence, le sursis d'une fiche que la source n'a pas rendue, les sorties de startups et le verdict des arrivées décident contre un état périmé.",
+      "Tant que cela dure, un départ réel n'est pas constaté et ses accès restent affichés comme actifs. Les durées d'absence, le sursis des fiches non rendues par la source, les sorties de startups et le verdict des arrivées sont calculés sur un état périmé.",
     suite: `Recopié au journal avec votre nom. La prochaine collecte datera les disparitions, une fois, et servira ensuite de référence aux suivantes.${PORTEE}`,
   },
 };

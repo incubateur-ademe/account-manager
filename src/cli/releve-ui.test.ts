@@ -588,6 +588,27 @@ describe("ce que le relevé compte, et ce qu'il refuse de compter", () => {
     expect(compter("refus-en-forme-d-etiquette", "src/core/collecte.ts", machine)).toBe(0);
   });
 
+  it("voit un intitulé en « Ce que » où qu'il s'écrive, et laisse la phrase d'aide", () => {
+    const vu = (contenu: string): number => compter("intitules-en-ce-que", ECRAN, contenu);
+
+    // Given les places d'un intitulé : titre, légende, en-tête, libellé, table de rédaction.
+    expect(vu("<h2>Ce qui a été dit</h2>")).toBe(1);
+    expect(vu("<h2>\n  Ce que la startup {nom} demande\n</h2>")).toBe(1);
+    expect(vu("<h2>Ce que demande {nom}</h2>")).toBe(1);
+    expect(vu(`<Table caption="Ce que chaque système sait faire" />`)).toBe(1);
+    expect(vu(`const headers = ["Système", "Ce qu'il en est"];`)).toBe(1);
+    expect(vu(`<Input label="Ce qui manque ?" />`)).toBe(1);
+    expect(vu(`const T = { titre: \`Ce que \${qui} demande\` };`)).toBe(1);
+
+    // Then la phrase d'aide passe, comme l'intitulé nominal et la relative en milieu de texte.
+    expect(vu("<p>Ce que vous écrivez ici reste au journal.</p>")).toBe(0);
+    expect(vu("<h2>Demandé par la startup {nom}</h2>")).toBe(0);
+    expect(vu("<h2>Étapes, et ce qui les bloque</h2>")).toBe(0);
+    expect(
+      vu(`const s = z.string().meta({\n  description: "Ce que tient l'incubateur",\n});`),
+    ).toBe(0);
+  });
+
   it("n'exonère que la ligne qui emploie un composant, jamais le fichier entier", () => {
     // Given un fichier qui emploie CallOut et qui, ailleurs, en réécrit la classe à la main.
     const melange = `<CallOut title="X">y</CallOut>\n<div className={fr.cx("fr-callout")}>z</div>`;

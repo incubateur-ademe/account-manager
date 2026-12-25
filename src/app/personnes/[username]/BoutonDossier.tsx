@@ -15,7 +15,7 @@ import type { ChoixDeProfils } from "@/ui/profils";
  * Hors du composant, et une par sens : `createModal` enregistre la modale une fois
  * pour toutes, sous un identifiant qui doit rester unique dans la page.
  *
- * Elles restent locales à l'en-tête : le bloc « Ce qu'il y a à faire » déclare la
+ * Elles restent locales à l'en-tête : le bloc « À faire » déclare la
  * sienne, faute de quoi la fermeture rendrait le focus au bouton d'ici, qui est
  * rendu avant lui.
  */

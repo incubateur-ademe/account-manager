@@ -48,7 +48,7 @@ export async function ouvrirGeste(
   if (justification.length < JUSTIFICATION_MINIMALE) {
     return {
       erreur:
-        "La justification est ce qui restera quand personne ne se souviendra de la demande. Écrivez-la en clair.",
+        "La justification est trop courte. Écrivez-la de façon à être comprise sans contexte.",
     };
   }
 

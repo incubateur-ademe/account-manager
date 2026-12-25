@@ -409,6 +409,13 @@ const DEUX_POINTS_EXPLICATIF = / : [a-zà-ÿ]/;
 
 const compterMots = (texte: string): number => texte.trim().split(/\s+/).filter(Boolean).length;
 
+/*
+ * Un titre, une légende, un en-tête ou un libellé ne prend pas de point final. C'est ce qui le
+ * sépare ici d'une phrase d'aide, où la tournure reste permise. Lire la balise ou la prop raterait
+ * les intitulés rangés dans une table de rédaction, loin de l'écran qui les affiche.
+ */
+const INTITULE_EN_RELATIVE = /^Ce (?:que|qui|qu['’]|dont|à quoi)(?:.*[^.!\s])?$/su;
+
 function tousLesTextes(sources: readonly Source[]): Litteral[] {
   return sources.flatMap((source) => [...litterauxDe(source), ...textesNusDe(source)]);
 }
@@ -1255,6 +1262,13 @@ export const MESURES: readonly Mesure[] = [
           .flatMap(refusDe)
           .filter((r) => compterMots(r.texte) < 4 || FINIT_EN_ETIQUETTE.test(r.texte.trim())),
       ),
+  },
+  {
+    id: "intitules-en-ce-que",
+    libelle: "Intitulés qui s'ouvrent par « Ce que » ou « Ce qui »",
+    cible: "Un intitulé nomme son contenu par un groupe nominal court. Zéro.",
+    compter: (sources) =>
+      resultat(tousLesTextes(sources).filter((t) => INTITULE_EN_RELATIVE.test(t.texte.trim()))),
   },
   {
     id: "suppressions-de-diagnostic-de-plugin",

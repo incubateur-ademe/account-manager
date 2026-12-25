@@ -57,8 +57,8 @@ export const LIBELLE_DROITS = {
 } as const;
 
 export const LIBELLE_OCTROI = {
-  declencheur: "Laisser quelqu'un d'autre agir",
-  titre: "Laisser quelqu'un d'autre agir sur ce dossier",
+  declencheur: "Donner accès au dossier",
+  titre: "Donner accès à ce dossier",
   /**
    * L'écran du participant nomme la personne concernée et le sens du dossier dès son
    * titre, listes vides comprises : promettre qu'elle ne verra que ses étapes serait
@@ -66,7 +66,7 @@ export const LIBELLE_OCTROI = {
    * d'elle-même, et dans les mêmes mots.
    */
   effet:
-    "Elle verra de quel dossier il s'agit et qui il concerne, les étapes qui lui reviennent et celles qu'elle doit signer. Le reste ne lui est pas montré.",
+    "Cette personne verra l'objet du dossier, la personne concernée, ses étapes et celles qu'elle doit contrôler. Le reste ne lui est pas montré.",
   soumettre: "Accorder ce droit",
   enCours: "Enregistrement…",
   identifiant: {
@@ -75,14 +75,14 @@ export const LIBELLE_OCTROI = {
     manquant: "Indiquez qui reçoit ce droit.",
   },
   motif: {
-    label: "Pourquoi ce droit est accordé",
+    label: "Raison de ce droit",
     aide: "En une phrase. Elle s'affichera ici et restera au journal, avec votre nom.",
     exemple: "Doit valider la restitution du matériel",
-    manquant: "Dites pourquoi ce droit est accordé.",
+    manquant: "Indiquez la raison de ce droit.",
   },
   duree: {
     label: "Pour combien de jours",
-    aide: `${DUREE_MAX_JOURS} jours au maximum. Passé ce terme, l'accès s'arrête de lui-même, et vous pourrez le redonner.`,
+    aide: `${DUREE_MAX_JOURS} jours au maximum. L'accès s'arrête ensuite. Vous pourrez le redonner.`,
     /**
      * Le navigateur sert ce message sur toutes les violations du champ, dépassement du
      * plafond compris : « Indiquez une durée » répondait à qui venait d'en indiquer

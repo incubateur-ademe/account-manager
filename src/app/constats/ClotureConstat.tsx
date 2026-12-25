@@ -23,13 +23,13 @@ export function ClotureConstat({
     <form action={formAction}>
       <input type="hidden" name="dedupKey" value={dedupKey} />
       <Input
-        label="Ce qui a été fait"
+        label="Action effectuée"
         hintText="Restera au journal, avec votre nom."
         nativeInputProps={{
           name: "raison",
           required: true,
           placeholder: "Accès coupés le…",
-          ...messageObligatoire("Dites ce qui a été fait."),
+          ...messageObligatoire("Indiquez l'action effectuée avant de clore."),
         }}
         state={etat ? "error" : "default"}
         stateRelatedMessage={etat?.erreur}

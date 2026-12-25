@@ -105,7 +105,7 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
       <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
           <Input
-            label="Ce qu'il y a à faire"
+            label="Étape à faire"
             hintText={MODELE.champs.titre}
             nativeInputProps={{
               name: "titre",
@@ -120,7 +120,7 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
         </div>
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
           <Input
-            label="C'est fait quand"
+            label="Terminé quand"
             hintText={MODELE.champs.critere}
             nativeInputProps={{
               name: "critere",
@@ -128,7 +128,7 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
               value: valeurs.critere,
               autoComplete: "off",
               ...messageObligatoire(
-                "Dites ce qu'il faut constater pour cocher cette étape.",
+                "Indiquez le critère à vérifier avant de cocher cette étape.",
                 (evenement) => {
                   changer({ critere: evenement.target.value });
                 },
@@ -142,7 +142,7 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
         <div className={fr.cx("fr-col-12", "fr-col-md-8")}>
           <Input
             label="Marche à suivre"
-            hintText="Facultatif. Ce qu'il faut faire, pour quelqu'un qui ne l'a jamais fait."
+            hintText="Facultatif. Mode opératoire pour quelqu'un qui ne l'a jamais fait."
             textArea
             nativeTextAreaProps={{
               name: "marcheASuivre",
@@ -211,7 +211,7 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
           <Select
             key={`controleur-${envoi}`}
-            label="Qui contrôle ce qui y sera déclaré"
+            label="Contrôleur de la déclaration"
             hint={MODELE.champs.controleur(valeurs.controleur === valeurs.acteur)}
             state={controleurRetire === null ? "default" : "info"}
             stateRelatedMessage={

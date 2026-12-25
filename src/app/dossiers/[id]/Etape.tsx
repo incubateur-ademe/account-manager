@@ -160,8 +160,8 @@ export function Etape({
       {journal}
       {validation === "AWAITING" ? (
         <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
-          Cette déclaration attend le regard {controleur ?? "de quelqu'un d'autre"}. Tant qu'il n'a
-          pas eu lieu, l'étape n'est pas terminée et le dossier ne se clôt pas.
+          Cette déclaration attend le contrôle {controleur ?? "de quelqu'un d'autre"}. Sans ce
+          contrôle, l'étape n'est pas terminée et le dossier ne peut pas être clos.
         </p>
       ) : null}
       {pointable ? (

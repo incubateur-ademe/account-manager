@@ -139,7 +139,7 @@ export function FileDesConstats({
               children: (
                 <span className={styleActions["geste"]}>
                   {ligne.titre}
-                  <Aide>{`${ligne.explication} Ce qu'il y a à faire : ${ligne.action}`}</Aide>
+                  <Aide>{`${ligne.explication} À faire : ${ligne.action}`}</Aide>
                 </span>
               ),
             },
@@ -230,12 +230,11 @@ export function FileDesConstats({
             </p>
             <p className={fr.cx("fr-text--sm")}>{choisi.explication}</p>
             <p className={fr.cx("fr-text--sm")}>
-              <strong>Ce qu'il y a à faire :</strong> {choisi.action}
+              <strong>À faire :</strong> {choisi.action}
             </p>
             <p className={fr.cx("fr-text--sm")}>
-              Clore à la main dit qu'une situation qui dure a bien été traitée, pour qu'elle cesse
-              de revenir chaque nuit. La collecte rouvrira le constat le jour où elle constatera à
-              nouveau la situation.
+              Ce constat ne sera pas rouvert tant que la situation dure. Si elle cesse puis revient,
+              un constat est de nouveau ouvert.
             </p>
             <ClotureConstat
               key={`${ouvertureCloture}:${choisi.id}`}
@@ -263,9 +262,8 @@ export function FileDesConstats({
             </p>
             <p className={fr.cx("fr-text--sm")}>{tolere.explication}</p>
             <p className={fr.cx("fr-text--sm")}>
-              Tolérer ne dit pas que la situation est traitée, mais qu'elle est admise jusqu'à une
-              date. L'écart quitte la file et y revient de lui-même le lendemain du dernier jour
-              couvert, sans que personne ait à s'en souvenir.
+              L'écart est admis jusqu'à une date. Il quitte la file et y revient le lendemain du
+              dernier jour couvert.
             </p>
             <ToleranceConstat
               key={`${ouvertureTolerance}:${tolere.id}`}

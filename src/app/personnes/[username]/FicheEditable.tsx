@@ -72,9 +72,8 @@ export function FicheEditable({ fiche }: { fiche: ChampsSaisis }) {
       </div>
 
       <p className={fr.cx("fr-text--sm")}>
-        Tant que sa fiche est suivie, corriger le login ou les adresses rebranche les comptes encore
-        isolés et ceux à venir, jamais ceux déjà rattachés à quelqu'un d'autre, qui se détachent à
-        la main.
+        Tant que sa fiche est suivie, corriger le login ou les adresses rattache les comptes isolés
+        et ceux à venir. Les comptes déjà rattachés à quelqu'un d'autre se détachent à la main.
       </p>
 
       <Button type="submit" priority="secondary" disabled={pending}>

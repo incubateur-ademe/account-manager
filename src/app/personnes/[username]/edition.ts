@@ -326,8 +326,7 @@ export async function renommerFiche(
   }
   if (!renommable(personne, declaresLocaux())) {
     return {
-      erreur:
-        "Cet identifiant n'a pas été fabriqué ici. C'est un pivot d'identité, qu'aucun code ne met à jour.",
+      erreur: "Cet identifiant ne se modifie pas ici.",
     };
   }
 

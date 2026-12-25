@@ -16,7 +16,7 @@ export function CeQuIlYAAFaire({ motifs }: { motifs: readonly MotifDAction[] }) 
   return (
     <section className={fr.cx("fr-mb-4w")} aria-labelledby="a-faire">
       <h2 className={fr.cx("fr-h5")} id="a-faire">
-        Ce qu'il y a à faire
+        À faire
       </h2>
       {motifs.map((motif) => (
         <Alert

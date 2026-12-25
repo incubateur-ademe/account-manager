@@ -69,8 +69,8 @@ export function BasculeModeAide() {
     <Tooltip
       title={
         actif
-          ? "Les points d'interrogation expliquent ce que fait chaque geste avant de le déclencher. Cliquez pour les masquer."
-          : "Les explications des gestes sont masquées. Cliquez pour les rétablir."
+          ? "Les points d'interrogation expliquent chaque geste. Cliquez pour les masquer."
+          : "Les explications des gestes sont masquées. Cliquez pour les afficher."
       }
     >
       <button

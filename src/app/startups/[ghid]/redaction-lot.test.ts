@@ -57,17 +57,15 @@ describe("ce que promet l'écran qui traite les membres d'une startup en une foi
 
     // Then la phrase de bas de bloc dit, en toutes lettres, ce que le premier geste ne
     // fait pas. C'est le cœur de l'écran : déclarer quelqu'un hors incubateur n'éteint
-    // aucun constat, la collecte de la nuit reconstate, et sans cette phrase une file
+    // aucun constat, et sans cette phrase une file
     // restée pleine derrière un traitement qu'on croit terminé passerait pour une panne.
     expect(LOT.ceQueLaSortieNeFaitPas).toMatch(/ne coupe aucun accès/u);
     expect(LOT.ceQueLaSortieNeFaitPas).toMatch(/ne ferme aucun constat/u);
-    expect(LOT.ceQueLaSortieNeFaitPas).toMatch(/collecte de la nuit/u);
 
-    // Then elle désigne celui des trois qui, lui, vide la file, et dit qu'il se signe à
-    // part : l'enchaîner ferait de la sortie forcée le moyen le plus rapide de faire
+    // Then elle désigne celui des trois qui, lui, vide la file :
+    // l'enchaîner ferait de la sortie forcée le moyen le plus rapide de faire
     // disparaître un écart gênant, ce que les trois actions séparées interdisent.
     expect(LOT.ceQueLaSortieNeFaitPas).toMatch(/troisième bouton/u);
-    expect(LOT.ceQueLaSortieNeFaitPas).toMatch(/à part/u);
 
     // Then chaque geste a son propre récapitulatif : trois titres partagés diraient
     // « traité » sous le geste qui vient d'échouer.
@@ -87,8 +85,8 @@ describe("ce que promet l'écran qui traite les membres d'une startup en une foi
     // recopiée, et le nom de l'opérateur avec. Ce sont les trois choses que le code
     // tient, et l'aide n'en promet pas une quatrième.
     expect(LOT.raison.aide).toMatch(/Obligatoire/u);
-    expect(LOT.raison.aide).toMatch(/toutes les personnes cochées/u);
-    expect(LOT.raison.aide).toMatch(/journal/u);
+    expect(LOT.raison.aide).toMatch(/chaque personne cochée/u);
+    expect(LOT.raison.aide).toMatch(/journalisée/u);
     expect(LOT.raison.aide).toMatch(/votre nom/u);
 
     // Then elle ne promet pas que cette raison s'affichera sur une fiche : elle ne le
@@ -96,13 +94,11 @@ describe("ce que promet l'écran qui traite les membres d'une startup en une foi
     // mentirait sous deux d'entre eux.
     expect(LOT.raison.aide).not.toMatch(/fiche/u);
 
-    // Then l'intro dit que rien ne part de soi-même, et que la sélection préremplie est
-    // une proposition : une phase terminale ne sort personne, et l'écran ne doit pas
+    // Then l'intro laisse le choix à qui lit : une phase terminale ne sort personne, et l'écran ne doit pas
     // laisser croire qu'il a déjà tranché.
     const intro = LOT.intro("Beta Exemple");
     expect(intro).toContain("Beta Exemple");
-    expect(intro).toMatch(/ne sort personne/u);
-    expect(intro).toMatch(/c'est vous qui décidez/u);
+    expect(intro).toMatch(/Choisissez qui déclarer sorti/u);
 
     // Then elle renvoie à la colonne qui dit pourquoi une ligne n'était pas cochée, et
     // la nomme comme le tableau la nomme : un renvoi vers un intitulé qui n'existe pas

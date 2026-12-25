@@ -215,7 +215,7 @@ describe("un geste hors dossier naît, se confirme, s'exécute, et se refuse", (
       maintenant: APRES,
     });
     expect(enEcart.refus).toBeDefined();
-    expect(enEcart.refus).toContain("ne décrit plus ce qui a été approuvé");
+    expect(enEcart.refus).toContain("diffère de celui qui a été approuvé");
     expect(
       await prisma.planStep.findFirstOrThrow({
         where: { planId },
@@ -511,7 +511,7 @@ describe("l'ouverture d'un geste, depuis le formulaire", () => {
 
     // Then rien n'est écrit : la justification est ce qui restera quand plus personne ne se
     // souviendra de la demande, et le schéma ne dit que la forme
-    expect(bafouillee).toMatchObject({ erreur: expect.stringContaining("Écrivez-la en clair") });
+    expect(bafouillee).toMatchObject({ erreur: expect.stringContaining("comprise sans contexte") });
     expect(await prisma.plan.count()).toBe(0);
 
     // When elle est écrite en clair

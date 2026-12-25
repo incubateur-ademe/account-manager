@@ -123,7 +123,7 @@ export default async function DossiersPage() {
       </p>
 
       {ouverts.length === 0 ? (
-        <p>Aucun dossier ouvert. Ce qui attend chaque personne est sur sa fiche.</p>
+        <p>Aucun dossier ouvert. Les actions en attente sont sur la fiche de chaque personne.</p>
       ) : (
         <>
           <h2 className={fr.cx("fr-h5")}>

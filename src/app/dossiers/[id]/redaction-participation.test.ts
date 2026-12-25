@@ -47,8 +47,8 @@ describe("ce que l'écran des droits dit à qui saisit", () => {
     // puisqu'on le regarde
     // Then rien ne se lit comme une action sur le dossier lui-même, et le bouton de
     // soumission répond au retrait de la liste
-    expect(LIBELLE_OCTROI.declencheur).toBe("Laisser quelqu'un d'autre agir");
-    expect(LIBELLE_OCTROI.titre).toBe("Laisser quelqu'un d'autre agir sur ce dossier");
+    expect(LIBELLE_OCTROI.declencheur).toBe("Donner accès au dossier");
+    expect(LIBELLE_OCTROI.titre).toBe("Donner accès à ce dossier");
     expect(LIBELLE_OCTROI.soumettre).toBe("Accorder ce droit");
     expect(LIBELLE_DROITS.retrait.soumettre).toBe("Retirer ce droit");
     expect(TOUTE_LA_COPIE).not.toContain("Ouvrir ce dossier");
@@ -57,7 +57,7 @@ describe("ce que l'écran des droits dit à qui saisit", () => {
     // promet pas plus que ce que l'écran du participant tient : celui-là nomme la
     // personne concernée et le sens du dossier dès son titre, listes vides comprises
     expect(LIBELLE_OCTROI.effet).toBe(
-      "Elle verra de quel dossier il s'agit et qui il concerne, les étapes qui lui reviennent et celles qu'elle doit signer. Le reste ne lui est pas montré.",
+      "Cette personne verra l'objet du dossier, la personne concernée, ses étapes et celles qu'elle doit contrôler. Le reste ne lui est pas montré.",
     );
     expect(LIBELLE_OCTROI.effet).not.toContain("rien d'autre de ce dossier");
 
@@ -67,7 +67,7 @@ describe("ce que l'écran des droits dit à qui saisit", () => {
       "Son identifiant beta.gouv, ou celui que sa fiche porte ici. Un identifiant d'opérateur sera refusé.",
     );
     expect(LIBELLE_OCTROI.duree.aide).toBe(
-      `${DUREE_MAX_JOURS} jours au maximum. Passé ce terme, l'accès s'arrête de lui-même, et vous pourrez le redonner.`,
+      `${DUREE_MAX_JOURS} jours au maximum. L'accès s'arrête ensuite. Vous pourrez le redonner.`,
     );
 
     // Then le refus du champ de durée nomme la borne au lieu de réclamer ce qui est

@@ -33,8 +33,8 @@ export default function ErreurApplication({
           <h1>Cette page n'a pas pu s'afficher</h1>
           <p className={fr.cx("fr-text--sm", "fr-mb-3w")}>Erreur technique</p>
           <p className={fr.cx("fr-text--lead", "fr-mb-3w")}>
-            Le problème vient de l'application, pas de votre poste. Rien de ce qui est affiché ici
-            ne doit être tenu pour l'état réel des comptes.
+            Le problème vient de l'application, pas de votre poste. Cette page ne reflète pas l'état
+            réel des comptes.
           </p>
           <p className={fr.cx("fr-text--sm", "fr-mb-3w")}>
             Réessayez. Si l'erreur revient, repartez du tableau de bord, puis signalez-la au

@@ -1085,7 +1085,7 @@ describe("les gardes qui précèdent la moindre lecture", () => {
 
     // Then le refus est en bloc : exécuter les lignes inchangées reviendrait à laisser
     // quelqu'un approuver une liste dont on retirerait ensuite les gênantes
-    expect(refuse.refus).toContain("plus ce qui a été approuvé");
+    expect(refuse.refus).toContain("diffère de celui qui a été approuvé");
     expect(refuse.refus).toContain("Rien n'a été exécuté");
 
     // Then rien n'a été ni lu ni écrit sur un système : aucun précheck, aucun appel

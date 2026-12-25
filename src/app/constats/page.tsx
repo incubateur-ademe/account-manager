@@ -153,10 +153,10 @@ export default async function ConstatsPage({
           as="h2"
           severity="warning"
           className={fr.cx("fr-mb-3w")}
-          title="Ce que montre cet écran n'est plus à jour"
+          title="Données non à jour"
           description={
             fraicheur.heures === null
-              ? "Aucune collecte n'a encore abouti. Cette file ne dit rien des accès réels."
+              ? "Aucune collecte n'a encore abouti. Cette file ne reflète pas les accès réels."
               : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${collectStaleHours} heures admises. Les constats affichés datent de ce moment-là.`
           }
         />
@@ -166,16 +166,16 @@ export default async function ConstatsPage({
         <p className={fr.cx("fr-text--lead")}>
           {fraicheur.perimee
             ? "Aucun constat ouvert à la dernière collecte."
-            : "Aucun constat ouvert. Rien ne demande d'action à ce jour."}
+            : "Aucun constat ouvert."}
         </p>
       ) : (
         <>
           <p className={fr.cx("fr-text--lead")}>
             {lignes.length} constat{lignes.length > 1 ? "s" : ""} ouvert
-            {lignes.length > 1 ? "s" : ""}. Ils se referment d'eux-mêmes dès qu'une collecte ne les
-            vérifie plus.{" "}
+            {lignes.length > 1 ? "s" : ""}. Un constat se ferme dès qu'une collecte ne le vérifie
+            plus.{" "}
             <a className={fr.cx("fr-link")} href="#consignes">
-              Ce que dit chaque type de constat
+              Types de constat
             </a>
             .
           </p>
@@ -190,7 +190,7 @@ export default async function ConstatsPage({
           {/* Une consigne par type et non par ligne : répétée treize fois, elle
               cessait d'être lue dès la deuxième. */}
           <h2 className={fr.cx("fr-h6", "fr-mt-6w")} id="consignes">
-            Ce que dit chaque type de constat
+            Types de constat
           </h2>
 
           {[...parType.entries()].map(([kind, nombre]) => {
@@ -205,7 +205,7 @@ export default async function ConstatsPage({
                 </h3>
                 <p className={fr.cx("fr-mb-1w")}>{libelle.explication}</p>
                 <p className={fr.cx("fr-text--sm", "fr-mb-0")}>
-                  <strong>Ce qu'il y a à faire :</strong> {libelle.action}
+                  <strong>À faire :</strong> {libelle.action}
                 </p>
               </section>
             );

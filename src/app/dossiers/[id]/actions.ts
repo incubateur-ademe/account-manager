@@ -467,8 +467,8 @@ export async function pointerEtape(
     return {
       erreur:
         nouvelEtat === "SKIPPED"
-          ? "Dites pourquoi cette étape est écartée."
-          : "Dites ce qui a échoué, sinon personne ne saura quoi reprendre.",
+          ? "Indiquez pourquoi cette étape est écartée."
+          : "Indiquez la raison de l'échec.",
     };
   }
 
@@ -718,7 +718,7 @@ export async function validerEtape(
   // referait le même geste.
   if (avis === "REFUSED" && note.length < 3) {
     return {
-      erreur: "Dites ce qui manque.",
+      erreur: "Indiquez l'élément manquant pour refuser.",
     };
   }
 

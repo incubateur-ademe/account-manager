@@ -62,7 +62,7 @@ export async function cloreConstat(_etat: EtatCloture, formData: FormData): Prom
     return { erreur: "Aucun constat n'a été choisi. Rechargez la page." };
   }
   if (raison.length < 3) {
-    return { erreur: "Indiquez ce qui a été fait." };
+    return { erreur: "Indiquez l'action effectuée avant de clore." };
   }
 
   const constat = await prisma.finding.findUnique({
@@ -171,7 +171,7 @@ export async function tolererConstat(
   // Le verdict garantit la cible, que le typage ne sait pas suivre à travers lui.
   if (cible === null) {
     return {
-      erreur: "Cet écart ne se tolère pas. Il porte sur ce qui a été déclaré, pas sur un accès.",
+      erreur: "Cet écart ne se tolère pas. Il porte sur une déclaration, pas sur un accès.",
     };
   }
 

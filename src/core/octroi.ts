@@ -272,7 +272,7 @@ function examinerProfil<T extends SystemeOffrantOctroi>(
 
       if (premiere) {
         motifs.push(
-          `${examen.libelle} vise ce que ${premiere.libelle} vise déjà, déclaré au rang ${premiere.rang} de ce profil. Deux accès sur une même cible ne s'ajoutent pas, le second y remplacerait le rôle posé par le premier. Ne gardez que le rôle voulu.`,
+          `${examen.libelle} vise la même cible que ${premiere.libelle}, déclaré au rang ${premiere.rang} de ce profil. Le second accès remplacerait le rôle posé par le premier. Ne gardez que le rôle voulu.`,
         );
       } else {
         visees.set(cible, { rang, libelle: examen.libelle });

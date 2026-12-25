@@ -10,7 +10,7 @@ import { useCleDOuverture } from "@/ui/modale";
 import { RattacherStartup, type StartupProposable } from "./RattacherStartup";
 
 /**
- * Exportée : le bloc « Ce qu'il y a à faire » ouvre cette modale plutôt que d'en
+ * Exportée : le bloc « À faire » ouvre cette modale plutôt que d'en
  * déclarer une seconde, sans quoi le formulaire et son explication vivraient en deux
  * exemplaires sur le même écran.
  */
@@ -48,7 +48,7 @@ export function ModaleRattacherStartup({
         </Button>
         <Aide>
           {
-            "Rattacher cette personne à une startup par une décision datée, qui survit aux collectes et porte le nom de qui l'a prise. Peut repousser son échéance."
+            "Rattachement daté et à votre nom, conservé d'une collecte à l'autre. Peut repousser l'échéance de la personne."
           }
         </Aide>
       </span>
@@ -56,7 +56,7 @@ export function ModaleRattacherStartup({
       <modaleRattacherStartup.Component titleAs="h2" title="Rattacher à une startup" size="large">
         <p className={fr.cx("fr-text--sm")}>
           Un rattachement manuel porte obligatoirement une date de fin et le nom de qui l'a posé.
-          Aucune collecte ne l'efface, là où les startups collectées sont réécrites chaque nuit.
+          Aucune collecte ne l'efface.
         </p>
         <RattacherStartup
           key={ouverture}

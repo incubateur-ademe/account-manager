@@ -66,8 +66,7 @@ export default async function ComptesDeServicePage() {
       <h1>Comptes de service</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Bots, jetons d'intégration continue et clés d'API. Sans fin de mission, c'est la revue
-        périodique qui les remet en question, et une revue en retard vaut constat.
+        Bots, jetons d'intégration continue et clés d'API. Une revue en retard produit un constat.
       </p>
 
       <div className={fr.cx("fr-mb-4w")}>

@@ -184,8 +184,7 @@ export function FileDesComptesIsoles({
             ) : null}
             <p className={fr.cx("fr-text--sm")}>
               Un compte rattaché à la main pourra justifier une révocation, et le rattachement est
-              journalisé avec votre nom. Le plus souvent il manque une fiche, plutôt qu'un accès à
-              retirer.
+              journalisé avec votre nom. Le plus souvent, il manque une fiche.
             </p>
             <Rattacher
               key={`${ouverture}:${choisi.id}`}
