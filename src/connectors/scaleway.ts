@@ -136,7 +136,7 @@ export function avecReprise<A extends unknown[]>(
 
 const erreurSchema = z.object({ message: z.string().min(1) });
 
-async function interroger(url: URL, secret: string): Promise<unknown> {
+export async function interroger(url: URL, secret: string): Promise<unknown> {
   const reponse = await fetch(url, {
     headers: { "x-auth-token": secret, accept: "application/json" },
     // `fetch` n'a aucun délai par défaut : une réponse qui ne vient jamais gèlerait la
@@ -152,7 +152,12 @@ async function interroger(url: URL, secret: string): Promise<unknown> {
     );
   }
 
-  return reponse.json();
+  // Le message d'une erreur de syntaxe cite le corps, donc parfois une adresse IP du journal.
+  return reponse.json().catch((cause: unknown) => {
+    throw cause instanceof SyntaxError
+      ? new ErreurDeLecture("réponse illisible, JSON invalide", reponse.status)
+      : cause;
+  });
 }
 
 function lecteurDistant(secret: string, organisation: string): LecteurScaleway {
@@ -220,19 +225,16 @@ const cleSchema = z
 
 /**
  * Un événement porte aussi l'adresse IP, l'agent et le corps de la requête. Ils ne sont pas
- * lus, et rien ne doit les stocker. Une création refusée ne désigne pas d'application.
+ * lus, et rien ne doit les stocker.
  */
-const creationSchema = z
-  .object({
-    status_code: z.number().int(),
-    principal: z.object({ id: z.string().min(1) }).nullish(),
-    resources: z.array(z.object({ id: z.string().min(1) })).nullish(),
-  })
-  .refine(
-    ({ status_code, principal, resources }) =>
-      status_code >= 400 || (principal && resources && resources.length > 0),
-    { message: "la création ne désigne pas son auteur et son application" },
-  );
+const creationSchema = z.object({
+  status_code: z.number().int(),
+  principal: z.object({ id: z.string().min(1) }),
+  resources: z.array(z.object({ id: z.string().min(1) })).min(1),
+});
+
+/** Une création refusée peut ne désigner ni auteur ni application, elle s'écarte avant lecture. */
+const creationRefuseeSchema = z.object({ status_code: z.number().int().gte(400) });
 
 const pageDuJournalSchema = z.object({
   events: z.array(z.unknown()),
@@ -369,13 +371,13 @@ async function lireLesCreateurs(
         break;
       }
 
-      const creations = lireChaque(lue.data.events, creationSchema, "création");
+      const abouties = lue.data.events.filter(
+        (evenement) => !creationRefuseeSchema.safeParse(evenement).success,
+      );
+      const creations = lireChaque(abouties, creationSchema, "création");
       creations.erreurs.forEach(signaler);
-      for (const { status_code, principal, resources } of creations.items) {
-        if (status_code >= 400 || !principal) {
-          continue;
-        }
-        for (const { id } of resources ?? []) {
+      for (const { principal, resources } of creations.items) {
+        for (const { id } of resources) {
           parApplication.set(id, principal.id);
         }
       }

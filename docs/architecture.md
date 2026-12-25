@@ -1264,7 +1264,8 @@ comme une adresse ou un username se rattache d'office à une personne. Elle rest
 qu'un opérateur la déclare en compte de service ou la rattache à une personne, et sa startup, lue du tag `startup=`, s'affiche sans
 rien rattacher. Son créateur s'affiche de la même façon, « inconnu » quand le journal ne porte pas la
 création. Ce détail est relu à chaque collecte, donc un créateur connu redevient inconnu quand son
-événement sort du journal. L'adresse IP, l'agent
+événement sort du journal, et sa ligne disparaît le temps d'un passage où le journal est illisible.
+L'adresse IP, l'agent
 et le corps de la requête que porte un événement ne sont ni lus ni conservés. Un journal illisible
 rend le passage partiel. Les clés d'API ne sont que comptées, avec celles qui n'ont pas de date d'expiration.
 Ni leur identifiant ni leur secret n'est conservé. Un compte verrouillé reste relevé,

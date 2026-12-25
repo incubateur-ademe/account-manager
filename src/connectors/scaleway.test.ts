@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lisLesComptes } from "@/connectors";
 import { rapprocher } from "@/core/rapprochement";
@@ -8,6 +8,7 @@ import {
   CONTRAT_SCALEWAY,
   collecter,
   ErreurDeLecture,
+  interroger,
   type LecteurDuJournal,
   type LecteurScaleway,
   type ListeScaleway,
@@ -158,6 +159,10 @@ function journal(pages: Record<string, Reponse> = {}): LecteurDuJournal & { appe
 }
 
 describe("la collecte de Scaleway", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("relève chaque compte de l'organisation et chacune de ses appartenances à un groupe", async () => {
     // Given un propriétaire, un membre dans un groupe de startup, un membre verrouillé dans
     // deux groupes, un membre sans groupe, un groupe géré par Scaleway et un groupe vide
@@ -429,6 +434,7 @@ describe("la collecte de Scaleway", () => {
         creation(CMS.id, "a-fille"),
         creation(CAMILLE.id, "a-refusee", 403),
         { status_code: 403, principal: null, resources: [] },
+        { status_code: 403, principal: { id: "" }, resources: [{ id: "" }] },
       ]),
       "nl-ams": evenements([
         creation("u-parti", "a-orpheline"),
@@ -499,6 +505,14 @@ describe("la collecte de Scaleway", () => {
       expect.stringContaining("fr-par : création : élément 0 illisible"),
       "nl-ams : réponse illisible, sans liste d'événements",
     ]);
+
+    // Given un corps invalide qui porte une adresse IP : l'erreur ne le cite pas
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response('{"events":[{"source_ip":x"203.0.113.7"}]}')),
+    );
+    await expect(interroger(new URL("https://api.test/"), "factice")).rejects.toThrow(
+      /^réponse illisible, JSON invalide$/,
+    );
 
     const boucle = journal({
       "fr-par": evenements([], "encore"),
