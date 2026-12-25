@@ -110,7 +110,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     aideOuverture:
       "Ouvrir un dossier de départ et calculer la liste de ce qu'il faudra retirer, système par système. Rien n'est exécuté et aucun accès n'est coupé.",
     ouvertureExplication:
-      "Un dossier est ouvert et la liste de ce qu'il faut retirer est calculée à partir des comptes observés. Rien n'est exécuté et aucun accès n'est coupé. Le plan reste à confirmer, puis à cocher à la main.",
+      "Un dossier est ouvert et la liste de ce qu'il faut retirer est calculée. Rien n'est exécuté et aucun accès n'est coupé. Le plan reste à confirmer, puis à cocher à la main.",
     dejaOuvert:
       "Ce dossier était déjà ouvert, aucun second dossier n'a été créé. Un départ ne s'ouvre qu'une fois par personne tant qu'il n'est pas clos.",
     enCours: "Ouvrir le dossier de départ en cours",

@@ -603,12 +603,13 @@ export default async function DossierPage({
           as="h2"
           severity="warning"
           className={fr.cx("fr-mb-3w")}
-          title="Des comptes ne peuvent pas entrer dans ce plan"
+          title="Des comptes restent à confirmer"
           description={
             <>
               <p className={fr.cx("fr-mb-1w")}>
                 {actuel.nonConfirmes.join(", ")}. Ces comptes lui sont rattachés sur une simple
-                ressemblance de nom, jamais sur une preuve. Aucune étape ne les vise.
+                ressemblance de nom, jamais sur une preuve. Aucune étape ne les nomme, même quand le
+                plan demande un retrait à la main sur leur système.
               </p>
               <p className={fr.cx("fr-mb-0")}>
                 <Link href="/comptes-isoles">
