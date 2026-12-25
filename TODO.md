@@ -32,8 +32,8 @@ auteur, et non une suppression. Notion par connexion interne suit dans #149, fau
 ### Étendre la couverture au-delà de GitHub, Notion et Scalingo
 La valeur de l'outil est proportionnelle au nombre de systèmes couverts, pas à la finesse avec
 laquelle on en traite un. Huit connecteurs existent, `github`, `notion` par SCIM, `scalingo`, `monservicesecurise`, en
-lecture seule et sans les contributeurs, que son API ne liste pas, `scaleway`, en lecture seule sur les comptes de
-l'organisation et leurs groupes, puis `grafana`, sur les comptes de l'organisation et leurs équipes, `vaultwarden`,
+lecture seule et sans les contributeurs, que son API ne liste pas, `scaleway`, sur les comptes et les
+applications de l'organisation et leurs groupes, puis `grafana`, sur les comptes de l'organisation et leurs équipes, `vaultwarden`,
 sur les membres de l'organisation, et `teams-o365`, sur les membres de l'équipe Teams que son bot relève. Ces trois
 derniers lisent, et demandent le retrait à la main à chaque départ.
 Restent Notion par jeton de session, dont `.env.example` porte déjà les variables, puis `notion-trombi`,
