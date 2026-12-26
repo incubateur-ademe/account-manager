@@ -154,7 +154,7 @@ const CHARGES: Readonly<Record<string, readonly unknown[]>> = {
     champs({ username: PERSONNE, fullname: "Camille Exemple", githubLogin: "cexemple" }),
   ],
   renommerFiche: [null, champs({ username: PERSONNE, nouveau: "camille.exemple.2" })],
-  lancerCollecte: [],
+  lancerCollecte: [null, champs({ systeme: "github" })],
   autoriserDatation: [
     null,
     champs({

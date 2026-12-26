@@ -87,7 +87,8 @@ const coreSchema = z
 
     /**
      * Facultative pour la même raison. Clé API Scaleway, avec les droits nécessaires à la
-     * lecture des comptes et des groupes de l'organisation.
+     * lecture des comptes, des groupes, des applications, des clés d'API et du journal d'audit
+     * de l'organisation.
      */
     SCALEWAY_API_SECRET_KEY: jetonFacultatif,
 

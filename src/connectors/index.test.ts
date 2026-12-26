@@ -392,10 +392,14 @@ describe("la clé qu'un connecteur propose pour un compte machine", () => {
     );
     expect(mss.accountSlug({ handle: "Référent", externalId: "u-2" })).toBe("");
 
-    // Then Scaleway rend toujours une adresse, propriétaire comme membre.
+    // Then Scaleway rend l'adresse d'un compte, et le nom d'une application derrière un préfixe
+    // que la clé ne reprend pas.
     const scaleway = contratDe("scaleway");
     expect(scaleway.accountSlug({ handle: "incubateur@exemple.gouv.fr", externalId: "u-3" })).toBe(
       "incubateur-exemple-gouv",
+    );
+    expect(scaleway.accountSlug({ handle: "application NGC CMS", externalId: "a-1" })).toBe(
+      "ngc-cms",
     );
 
     // Then Grafana rend un login, qui est tantôt un identifiant court, tantôt une adresse.

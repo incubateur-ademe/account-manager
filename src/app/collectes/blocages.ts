@@ -1,12 +1,16 @@
-import { type BlocageInstalle, blocagesInstalles } from "@/core/collecte";
+import { CONNECTEURS } from "@/connectors";
+import { type BlocageInstalle, blocagesInstalles, FOURNISSEUR_PERIMETRE } from "@/core/collecte";
 import { prisma } from "@/lib/db";
 
-/**
- * Combien de passages l'écran des collectes relit, et sur lesquels il dit ce qui
- * bloque. Assez pour que la table des exécutions couvre plusieurs jours de tous les
- * systèmes à la fois, un blocage installé ne se lisant que dans une série.
- */
+/** Assez pour que la table des exécutions couvre plusieurs jours de tous les systèmes. */
 export const PASSAGES_AFFICHES = 60;
+
+/**
+ * Un blocage installé se lit dans la série des passages d'un même système. La fenêtre se
+ * compte donc par système : commune à tous, des collectes partielles répétées la
+ * rempliraient et feraient disparaître le blocage d'un système qu'elles ne lisent pas.
+ */
+const PASSAGES_PAR_SYSTEME = 10;
 
 /**
  * Les garde-fous dont le blocage tient, tels que l'écran des collectes les annonce en
@@ -19,11 +23,17 @@ export const PASSAGES_AFFICHES = 60;
  * empêcher.
  */
 export async function blocagesDuMoment(): Promise<BlocageInstalle[]> {
-  const runs = await prisma.syncRun.findMany({
-    orderBy: { startedAt: "desc" },
-    take: PASSAGES_AFFICHES,
-    select: { provider: true, error: true },
-  });
+  const systemes = [FOURNISSEUR_PERIMETRE, ...CONNECTEURS.map(({ contract }) => contract.key)];
+  const runs = await Promise.all(
+    systemes.map((provider) =>
+      prisma.syncRun.findMany({
+        where: { provider },
+        orderBy: { startedAt: "desc" },
+        take: PASSAGES_PAR_SYSTEME,
+        select: { provider: true, error: true },
+      }),
+    ),
+  );
 
-  return blocagesInstalles(runs);
+  return blocagesInstalles(runs.flat());
 }

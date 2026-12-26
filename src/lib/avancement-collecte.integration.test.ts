@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { CONNECTEURS } from "@/connectors";
 import { prisma } from "@/lib/db";
+import { executerSync } from "@/lib/sync/executer";
+import { politiqueJetable } from "@/test/politique-jetable";
 
 import { lireAvancementDeCollecte } from "./avancement-collecte";
 
@@ -12,6 +15,8 @@ import { lireAvancementDeCollecte } from "./avancement-collecte";
  * des étapes l'étant plus bas, dans `src/core/avancement-collecte.test.ts`.
  */
 
+politiqueJetable("avancement-collecte");
+
 const VEILLE = new Date("2026-11-19T02:00:00.000Z");
 const CLIC = new Date("2026-11-20T15:32:00.000Z");
 const DEBUT = new Date("2026-11-20T15:32:00.400Z");
@@ -20,7 +25,7 @@ async function tracer(
   action: string,
   at: Date,
   correlationId: string,
-  after?: Record<string, string | boolean>,
+  after?: Record<string, string | boolean | string[]>,
 ): Promise<void> {
   await prisma.auditEvent.create({
     data: {
@@ -97,5 +102,60 @@ describe("l'avancement de la dernière collecte, relu en base", () => {
       echec: false,
       lus: 2,
     });
+  });
+
+  it("ne lit que les systèmes choisis, et laisse aux autres leur dernier relevé", async () => {
+    // Given une nuit qui a tout lu
+    await releve("notion", VEILLE, true);
+    await releve("github", VEILLE, true);
+
+    // When une opératrice lance une collecte de GitHub seul, pas encore commencée
+    await tracer("sync.lancement", CLIC, "partielle", { systemes: ["github"] });
+
+    // Then le suivi n'annonce que le référentiel des personnes, GitHub et l'étape finale
+    expect(await lireAvancementDeCollecte(new Date(CLIC.getTime() + 100))).toMatchObject({
+      etat: "en-cours",
+      rang: 1,
+      total: 3,
+      suivant: "Lecture de GitHub",
+    });
+
+    // When elle se déroule jusqu'au bout, sans credential pour aucun système
+    await executerSync(DEBUT, "partielle", () => undefined, ["github"]);
+
+    // Then elle n'a ouvert de relevé que pour ces deux-là : un « non lu » écrit pour Notion
+    // remplacerait à l'écran son état de la nuit
+    const releves = await prisma.syncRun.findMany({
+      where: { startedAt: DEBUT },
+      select: { provider: true },
+    });
+    expect(releves.map(({ provider }) => provider).sort()).toEqual(["espace-membre", "github"]);
+
+    // Then le bilan se tient sur ces deux-là
+    expect(await lireAvancementDeCollecte(new Date())).toMatchObject({
+      etat: "terminee",
+      nonLus: ["GitHub"],
+    });
+
+    // When la suivante part sans choix
+    const complete = new Date(DEBUT.getTime() + 600_000);
+    await executerSync(complete, "complete", () => undefined);
+
+    // Then tous les systèmes du registre retrouvent un relevé
+    expect(await prisma.syncRun.count({ where: { startedAt: complete } })).toBe(
+      CONNECTEURS.length + 1,
+    );
+
+    // Then son bilan les compte tous, le choix de la précédente ne le restreignant plus
+    const tous = CONNECTEURS.map(({ contract }) => contract.label);
+    const bilan = await lireAvancementDeCollecte(new Date());
+    expect(bilan).toMatchObject({ etat: "terminee", nonLus: tous });
+
+    // When un lancement partiel se perd avant d'avoir commencé
+    const perdu = new Date(Date.now() + 60_000);
+    await tracer("sync.lancement", perdu, "perdue", { systemes: ["notion"] });
+
+    // Then passé le délai d'attente, l'écran rend le bilan entier de la collecte complète
+    expect(await lireAvancementDeCollecte(new Date(perdu.getTime() + 180_000))).toEqual(bilan);
   });
 });

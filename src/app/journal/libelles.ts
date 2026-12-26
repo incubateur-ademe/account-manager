@@ -64,6 +64,7 @@ const LIBELLE_ACTION: Record<string, string> = {
   "ressource.rattachement": "Rattachement d'une ressource à une startup",
   "ressource.detachement": "Détachement d'une ressource d'une startup",
   "retirer-de-l-organisation": "Retrait d'une organisation",
+  "retirer-les-applications": "Retrait des applications d'une personne",
 };
 
 const LIBELLE_CIBLE: Record<string, string> = {

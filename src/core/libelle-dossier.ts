@@ -75,7 +75,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
       "Un dossier d'arrivée était déjà ouvert pour cette personne. Le voici, aucun autre n'a été créé.",
     enCours: "Ouvrir le dossier d'arrivée en cours",
     cocher:
-      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La collecte suivante dira si le compte est apparu.",
+      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La prochaine lecture du système dira si le compte est apparu.",
     droitPossibleSur: "une arrivée décidée et pas encore close",
     aFaire: "Étapes à faire",
     restant: "Étapes restantes",
@@ -114,7 +114,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
       "Un dossier de départ était déjà ouvert pour cette personne. Le voici, aucun autre n'a été créé.",
     enCours: "Ouvrir le dossier de départ en cours",
     cocher:
-      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La collecte suivante dira si le compte a disparu.",
+      "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée. La prochaine lecture du système dira si le compte a disparu.",
     droitPossibleSur: "un départ décidé et pas encore clos",
     aFaire: "Étapes à faire",
     restant: "Étapes restantes",
