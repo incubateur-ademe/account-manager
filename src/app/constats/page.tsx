@@ -195,7 +195,7 @@ export default async function ConstatsPage({
 
           {/* Une consigne par type et non par ligne : répétée treize fois, elle
               cessait d'être lue dès la deuxième. */}
-          <h2 className={fr.cx("fr-h6", "fr-mt-6w")} id="consignes">
+          <h2 className={fr.cx("fr-h5", "fr-mt-6w")} id="consignes">
             Types de constat
           </h2>
 
@@ -206,7 +206,7 @@ export default async function ConstatsPage({
             }
             return (
               <section key={kind} className={fr.cx("fr-mt-3w")}>
-                <h3 className={fr.cx("fr-text--bold", "fr-mb-1v")}>
+                <h3 className={fr.cx("fr-h6", "fr-mb-1v")}>
                   {libelle.titre} ({nombre})
                 </h3>
                 <p className={fr.cx("fr-mb-1w")}>{libelle.explication}</p>

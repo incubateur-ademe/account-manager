@@ -56,7 +56,7 @@ export function EcartsToleres({ lignes }: { lignes: readonly LigneTolerance[] })
 
   return (
     <section className={fr.cx("fr-mt-6w")} id="toleres">
-      <h2 className={fr.cx("fr-h6")}>Écarts tolérés</h2>
+      <h2 className={fr.cx("fr-h5")}>Écarts tolérés</h2>
       <p className={fr.cx("fr-text--sm")}>
         Un écart toléré revient dans la file le lendemain du dernier jour couvert.
       </p>
