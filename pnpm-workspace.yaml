@@ -29,36 +29,41 @@ minimumReleaseAgeExclude:
 # qu'il en designe une anterieure a la 8, rien de ce qu'on installe ne corrige
 # CVE-2026-40345, l'epuisement de pile sur les graphes recursifs, et l'override reste
 # le seul levier. Il devient inutile le jour ou ses dependances designent la 8 ou plus,
-# ce qui se lit dans le lock. Cette version laisse intact l'export `deepmerge`, seule
-# chose qu'il en tire pour fusionner la configuration.
+# ce qui se lit dans son manifeste, le lock ne montrant que la version forcee. Cette
+# version laisse intact l'export `deepmerge`, seule chose qu'il en tire pour fusionner la
+# configuration.
 # `prisma` embarque les pilotes de toutes les bases qu'il sait servir et epingle celui de
 # MySQL en version exacte, laquelle porte une degradation d'authentification qui fuit des
 # identifiants en clair vers un serveur malveillant. Ce depot parle a PostgreSQL par
 # `@prisma/adapter-pg`, donc ce pilote n'est jamais charge et la faille n'est pas
 # atteignable ici : cet override tait une alerte, il ne repare pas un risque. Il devient
-# inutile le jour ou prisma releve sa propre broche, ce qui se lit dans le lock.
+# inutile le jour ou prisma releve sa propre broche, ce qui se lit dans son manifeste.
 #
-# Le plancher vise le second avis et pas le premier : deux failles distinctes ont ete
-# publiees sur ce paquet, corrigees en 3.22.0 puis en 3.23.1. Viser la plus ancienne
-# laisserait la resolution libre de choisir une 3.22.x encore faillible, et c'est le
-# hasard qui reglerait la surete.
+# Le plancher vise l'avis le plus recent : trois failles distinctes ont ete publiees sur ce
+# paquet, corrigees en 3.22.0, 3.23.1 puis 3.25.0. Viser une plus ancienne laisserait la
+# resolution libre de choisir une version encore faillible, et c'est le hasard qui
+# reglerait la surete.
+#
+# `effect` suit la meme regle : `@prisma/config` l'epingle en 3.20.0 jusque dans sa version
+# 7.10.1, sous le plancher que l'avis reclame. L'override devient inutile le jour ou il en
+# designe une version corrigee, ce qui se lit dans son manifeste.
 overrides:
   deepmerge-ts: ^8.0.0
-  mysql2: ^3.23.1
+  effect: ^3.22.1
+  mysql2: ^3.25.0
 
 # `@auth/core` et `next-auth` declarent nodemailer en peer optionnelle sur `^7.0.7 ||
-# ^8.0.5`, et la ligne 8 s'arrete a la 8.0.11 sans backport : les cinq avis publies sur
-# ce paquet ne s'y fermeront jamais, la montee en 9 sort donc de leur plage par
-# necessite. La plage est en retard, pas juste : tout ce que le fournisseur tire du
-# paquet est `createTransport(server)`, `sendMail({to, from, subject, text, html})` et la
-# lecture de `rejected` et `pending`, identiques en 8 et en 9, et les deux portes de
-# connexion ont ete constatees remettant leur message sur la 9.1.1. Aucune version amont
-# n'est a attendre, `@auth/core@latest` etant la 0.41.3 elle-meme.
+# ^8.0.5`, et aucune version de cette plage ne corrige les avis publies sur ce paquet : la
+# montee en 10 en sort donc par necessite. La plage est en retard, pas juste : tout ce que
+# le fournisseur tire du paquet est `createTransport(server)`, `sendMail({to, from, subject,
+# text, html})` et la lecture de `rejected` et `pending`, et les deux portes de connexion
+# ont ete constatees remettant leur message sur la 10.6.11.
 #
-# La regle nomme la ligne 9 et non un intervalle ouvert : une montee en 10 ferait
-# reapparaitre l'avertissement, et c'est voulu. Elle devient inutile le jour ou l'un des
-# deux paquets elargit sa propre plage, ce qui se lit dans le lock.
+# La regle nomme la ligne 10 et non un intervalle ouvert : une montee en 11 ferait
+# reapparaitre l'avertissement, et c'est voulu, cette ligne refusant des adresses que la 10
+# repare. Elle devient inutile le jour ou l'un des deux paquets elargit sa propre plage, ce
+# qui se lit dans le lock.
 peerDependencyRules:
   allowedVersions:
-    '@auth/core>nodemailer': '9'
-    'next-auth>nodemailer': '9'
+    '@auth/core>nodemailer': '10'
+    'next-auth>nodemailer': '10'

@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 
-import { audit } from "@/lib/audit";
+import { audit, auditAttendu } from "@/lib/audit";
 import { requireOperateur, type Utilisateur } from "@/lib/session";
 
 interface Trace<T> {
@@ -22,6 +22,11 @@ interface Trace<T> {
   after?: Record<string, unknown>;
   /** Chemins dont l'affichage dépend de cette écriture. */
   revalider?: readonly string[];
+  /**
+   * Pour un écran qui lit son état dans la trace elle-même : le rendu qui suit l'action
+   * peut sinon relire la base avant que la ligne y soit. Une panne du journal reste avalée.
+   */
+  attendreLaTrace?: boolean;
   ecrire: (utilisateur: Utilisateur) => Promise<T>;
 }
 
@@ -76,7 +81,11 @@ export async function actionTracee<T>(params: ActionTracee<T>): Promise<T> {
     after: { ...params.after, voie: utilisateur.voie },
   };
 
-  audit({ ...trace, result: "SUCCESS" });
+  if (params.attendreLaTrace) {
+    await auditAttendu({ ...trace, result: "SUCCESS" });
+  } else {
+    audit({ ...trace, result: "SUCCESS" });
+  }
 
   try {
     const resultat = await params.ecrire(utilisateur);
