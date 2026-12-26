@@ -31,7 +31,7 @@ décision avant de la reprendre : elle a peut-être déjà été tranchée dans 
 
 ## Stack
 
-Next 16.3.5 (App Router, `output: "standalone"`), React 19.2.8, TypeScript 7.0.2, Node 24 (`.nvmrc`),
+Next 16.4.6 (App Router, `output: "standalone"`), React 19.2.8, TypeScript 7.0.2, Node 24 (`.nvmrc`),
 pnpm 11.22.0. Le `tsconfig.json` étend `@tsconfig/strictest` et `@tsconfig/next` ; seule
 `exactOptionalPropertyTypes` est désactivée en surcharge, Prisma et NextAuth ne la respectent pas dans
 leurs propres types.
@@ -99,8 +99,8 @@ interrompu par une redirection, ici celle de la barrière de session, avec un co
 l'infini négatif. Défaut amont ouvert (`vercel/next.js#86060`), absent de la production, et le
 correctif appartient à React : le patch côté Next a été refusé pour cette raison.
 
-Aucune version de la ligne 16.3 n'y change rien, et la raison est mécanique : de 16.3.0 à 16.3.5,
-toutes embarquent le même client React (`19.3.0-canary-cbb046ab-20260731`), dont les branches
+La 16.4.6 n'y change rien, et la raison est mécanique : le client React qu'elle embarque
+(`19.3.0-canary-278794d7-20261002`) porte la même fonction que celui de la 16.3.5, dont les branches
 d'abandon et d'erreur appellent `performance.measure` sans le garde-fou que porte la branche de
 rendu normal. Monter `react` n'y ferait rien non plus, le code fautif étant celui que Next embarque
 et non celui du `package.json`. Côté React, le défaut est déposé (`react/react#37561`) et deux

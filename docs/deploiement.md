@@ -715,7 +715,7 @@ Dans les logs du conteneur, la séquence attendue est :
 [demarrage] application des migrations Prisma
 ... Applying migration `<timestamp>_init`
 [demarrage] migrations a jour
-   ▲ Next.js 16.3.5
+   ▲ Next.js 16.4.6
    - Local: http://0.0.0.0:3000
 ```
 

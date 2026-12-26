@@ -38,17 +38,17 @@
     "@mui/material": "^9.3.1",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
-    "next": "16.3.5",
+    "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
     "nodemailer": "^9.1.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "yaml": "^2.8.1",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.7",
-    "@next/env": "16.3.5",
+    "@next/env": "16.4.6",
     "@playwright/test": "^1.63.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
@@ -66,7 +66,7 @@
     "server-only": "^0.0.1",
     "tsx": "^4.20.5",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "packageManager": "pnpm@11.22.0+sha512.1ff870c4c6133dfd88fb2afc46dd13d47f09c9794b438c6fdb47ca98caf3bc16381ee0be93a091b8e3824cf01f889f46d7d9e20910fb0be1ab0fb5baa80dd621",
   "engines": {
