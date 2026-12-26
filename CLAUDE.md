@@ -20,8 +20,8 @@ tombe sous le sens quand il aligne le texte sur ce que le code tient déjà, pre
 rien trancher : une description qu'un lot date, un point ouvert qu'il referme, une affirmation que le
 code dément. Il se demande quand il tranche, c'est-à-dire quand il pose, change ou retire une
 décision, un invariant, un contrat ou une règle, ou quand deux formulations engageraient deux choses
-différentes. Appliqué sans question, il s'écrit quand même dans la description de PR, sous « Les
-décisions qui méritent une relecture », avec la section et la phrase avant et après.
+différentes. Appliqué sans question, il s'écrit quand même dans la description de PR, sous « Décisions
+à relire », avec la section et la phrase avant et après.
 
 **Les arbitrages datés vivent dans `docs/adr/`**, et ce qu'ils ont refusé compte autant que ce qu'ils
 ont retenu : la configuration à trois niveaux (0001), les trois rangements de ce qu'un connecteur
@@ -261,6 +261,10 @@ défauts ou de décisions s'écrit en puces, pas en paragraphes. Le cheminement 
 ce qui a été essayé puis abandonné n'apprend rien à qui relit, seul le résultat compte. Une
 description qu'on ne lit pas en entier ne protège de rien. Les deux endroits qui méritent d'être
 longs sont ce qui n'a pas été vérifié, et ce qui reste ouvert.
+
+**Une description de PR suit les mêmes règles de forme que les textes d'écran**, listées juste
+en dessous : titres en groupe nominal court, aucune justification après deux-points, aucune
+personnification. `pnpm cadre` ne lit pas les PR, donc la relecture se fait avant de publier.
 
 **Un texte d'écran dit quoi faire, jamais pourquoi la règle existe.** La règle « aucun commentaire sauf
 le POURQUOI non évident » vaut pour le code, pas pour l'interface. Un texte d'aide dit quoi saisir et ce
