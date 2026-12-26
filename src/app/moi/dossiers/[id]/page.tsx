@@ -81,8 +81,8 @@ export function EtapeDuParticipant({
         // `validatedBy`, et c'est une colonne que cette route ne lit pas.
         validation === "REFUSED" ? (
           <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
-            <strong>Déclaration refusée.</strong> L'étape est de nouveau à faire. Demandez à qui la
-            contrôle ce qui manque.
+            <strong>Déclaration refusée.</strong> L'étape est de nouveau à faire. Demandez l'élément
+            manquant à la personne qui la contrôle.
           </p>
         ) : null
       }
@@ -229,14 +229,14 @@ export default async function DossierDuParticipantPage({
 
       <Alert severity="info" className={fr.cx("fr-my-3w")} small description={mots.cocher} />
 
-      <h2 className={fr.cx("fr-h4")}>Ce qui vous revient</h2>
+      <h2 className={fr.cx("fr-h4")}>Vos étapes</h2>
 
       {siennes.length === 0 ? (
         <p>Aucune étape de ce dossier ne vous revient.</p>
       ) : (
         <>
           {raisonDuPlan === null ? null : (
-            <p>Ces étapes vous reviennent, mais rien ne s'y coche. {raisonDuPlan}</p>
+            <p>Ces étapes ne peuvent pas être cochées. {raisonDuPlan}</p>
           )}
           <ol>
             {siennes.map((etape) => (
@@ -257,12 +257,14 @@ export default async function DossierDuParticipantPage({
 
       {aControler.length === 0 ? null : (
         <>
-          <h2 className={fr.cx("fr-h4")}>Ce qui attend votre regard</h2>
+          <h2 className={fr.cx("fr-h4")}>Étapes à contrôler</h2>
           <p>
-            Quelqu'un d'autre a déclaré ces étapes. Vous dites ce que cette déclaration vaut, vous
-            ne la refaites pas.
+            Quelqu'un d'autre a déclaré ces étapes.
+            {raisonDuPlan === null ? " Acceptez ou refusez sa déclaration." : null}
           </p>
-          {raisonDuPlan === null ? null : <p>Rien ne s'y signe pour autant. {raisonDuPlan}</p>}
+          {raisonDuPlan === null ? null : (
+            <p>Ces déclarations ne peuvent pas être contrôlées. {raisonDuPlan}</p>
+          )}
           <ol>
             {aControler.map((etape) => (
               <EtapeDuParticipant
@@ -313,8 +315,7 @@ export default async function DossierDuParticipantPage({
           rôles. */}
       {siennes.length === 0 && aControler.length === 0 ? (
         <p>
-          Rien n'attend non plus votre regard. Cette page ne montre que ce qui vous revient et ce
-          que vous avez à signer.
+          Aucune étape à contrôler non plus. Cette page ne montre que vos étapes et vos contrôles.
         </p>
       ) : null}
     </main>

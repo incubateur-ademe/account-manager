@@ -142,7 +142,7 @@ RELEVE_VISUEL=1 POSTGRES_PORT=5433 pnpm test:e2e
 ```
 
 Trois minutes et demie, toutes les routes ouvertes en 1440 et en 375 sur un semis plein. Il tient les
-huit plafonds de `e2e/seuils-visuels.json` et rien de plus. Le lancer ne prouve pas qu'un ecran
+neuf plafonds de `e2e/seuils-visuels.json` et rien de plus. Le lancer ne prouve pas qu'un ecran
 montre la bonne chose, et ne solde donc pas l'assertion que l'echelon de l'etape 4 demandait.
 
 Une commande qui ne peut pas tourner se repare, elle ne s'omet pas. La base dediee et le navigateur
@@ -168,8 +168,8 @@ Chaque amendement se range d'un cote ou de l'autre.
 - **Il tranche** quand il pose, change ou retire une decision, un invariant, un contrat ou une
   regle, ou quand deux formulations engageraient deux choses differentes. Celui-la se demande.
 
-Un amendement applique sans question s'ecrit quand meme dans la description de PR, sous « Les
-decisions qui meritent une relecture », avec la section, la phrase avant et la phrase apres.
+Un amendement applique sans question s'ecrit quand meme dans la description de PR, sous « Decisions
+a relire », avec la section, la phrase avant et la phrase apres.
 
 **Un amendement qui tranche se demande, il ne se reporte pas.** Ecrit en reserve, il n'a aucune
 date de reprise. Le document continue alors de decrire ce que le code ne tient plus, et c'est lui
@@ -190,7 +190,7 @@ section visee, la phrase a reprendre et la formulation proposee. Trois options,
 - `Reformuler` sans texte ouvre un second appel, un seul, qui propose une formulation revue.
 - Une question refusee se retente une fois, apres l'avoir dit.
 - Part en reserve ce qui n'a pas ete retenu, un `Reformuler` reste sans texte, et une question
-  refusee deux fois ou restee sans reponse. La reserve, c'est « Ce qui reste ouvert » de la
+  refusee deux fois ou restee sans reponse. La reserve, c'est « Points ouverts » de la
   description de PR et « Reste ouvert » du rapport, avec la raison quand elle a ete donnee.
 - Aucun amendement qui tranche : n'ouvre aucune question. Aucun amendement du tout : le rapport
   porte « sans objet ».
@@ -200,6 +200,7 @@ section visee, la phrase a reprendre et la formulation proposee. Trois options,
 - Titre en Conventional Commits francais sans scope, verbe a l'infinitif et son objet, une
   cinquantaine de caracteres. **Il devient le message du squash sur `main`, il compte double.**
 - Description selon `.github/pull_request_template.md`, le pourquoi avant le quoi, en puces.
+- Titres et puces suivent les regles des textes d'ecran de `CLAUDE.md`. Relis-les avant de publier.
 - Le cheminement ne s'ecrit nulle part. Ce qui a ete essaye puis abandonne n'apprend rien.
 - Les deux endroits qui meritent d'etre longs : ce qui n'a pas ete verifie, et ce qui reste ouvert.
 - **Aucun trailer `Claude-Session`, aucun `Co-Authored-By`, aucune mention "Generated with Claude
@@ -209,8 +210,8 @@ section visee, la phrase a reprendre et la formulation proposee. Trois options,
   un tiret.
 
 Si le lot a modifie la doc ou la memoire hors `docs/architecture.md` et des ADR, passe par
-`/sync-docs`. Chaque amendement de l'etape 6 s'ecrit dans « Les decisions qui meritent une
-relecture », avec sa section, la phrase avant et la phrase apres, qu'il ait ete demande ou non.
+`/sync-docs`. Chaque amendement de l'etape 6 s'ecrit dans « Decisions a relire », avec sa section,
+la phrase avant et la phrase apres, qu'il ait ete demande ou non.
 
 ## 8. Attendre la review et repondre
 
@@ -258,7 +259,7 @@ et puces.
 | Verif | lint PASS, types PASS, tests N/N, build PASS |
 | Navigateur | releve visuel N ecrans, plafonds tenus, ou « sans objet, aucun ecran touche » |
 
-### Ce qui change
+### Changements
 - <une puce par changement, du point de vue de qui s'en sert>
 
 ### Trouvailles corrigees en chemin

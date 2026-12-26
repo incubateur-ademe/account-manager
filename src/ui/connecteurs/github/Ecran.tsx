@@ -31,7 +31,7 @@ export default function EcranGithub({ configuration }: ProprietesEcran) {
       <Alert
         severity="warning"
         small
-        description="Retirer une organisation fait dater, à la collecte suivante, la disparition des comptes qui n'y sont plus vus, et un dossier de départ cesse alors de proposer leur retrait. Au-delà de ce que le garde-fou tolère de perdre d'un coup, rien n'est daté tant qu'on ne l'y autorise pas. En ajouter une fait entrer ses membres dans le suivi."
+        description="Si vous retirez une organisation, la collecte suivante marque ses comptes comme disparus et les dossiers de départ ne proposent plus leur retrait. Au-delà du seuil du garde-fou, cette perte doit d'abord être autorisée. Si vous en ajoutez une, ses membres entrent dans le suivi."
       />
     </section>
   );

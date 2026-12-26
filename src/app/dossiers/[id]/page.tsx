@@ -133,9 +133,9 @@ function titreDuGroupe(proprietaire: string | null, nomsDeStartup: ReadonlyMap<s
     return "Sur les systèmes couverts";
   }
   if (proprietaire === CLE_INCUBATEUR) {
-    return "Ce que l'incubateur demande";
+    return "Demandé par l'incubateur";
   }
-  return `Ce que la startup ${nomsDeStartup.get(proprietaire) ?? proprietaire} demande`;
+  return `Demandé par la startup ${nomsDeStartup.get(proprietaire) ?? proprietaire}`;
 }
 
 /**
@@ -575,8 +575,8 @@ export default async function DossierPage({
           description={
             <>
               <p className={fr.cx("fr-mb-1w")}>
-                Il valait jusqu'au {dateLocale.format(plan?.expiresAt ?? maintenant)}. Ce qu'il
-                décrit a été constaté avant cette date.
+                Il valait jusqu'au {dateLocale.format(plan?.expiresAt ?? maintenant)}. Ses constats
+                datent d'avant.
               </p>
               {/* La date ne concerne plus le seul brouillon depuis que l'exécution la
                   regarde : un plan confirmé et périmé refuse de partir, et le découvrir
@@ -607,9 +607,8 @@ export default async function DossierPage({
           description={
             <>
               <p className={fr.cx("fr-mb-1w")}>
-                {actuel.nonConfirmes.join(", ")}. Ces comptes lui sont rattachés sur une simple
-                ressemblance de nom, jamais sur une preuve. Aucune étape ne les nomme, même quand le
-                plan demande un retrait à la main sur leur système.
+                {actuel.nonConfirmes.join(", ")}. Ces comptes lui sont rattachés sur une
+                ressemblance de nom. Aucune étape du plan ne les nomme.
               </p>
               <p className={fr.cx("fr-mb-0")}>
                 <Link href="/comptes-isoles">
@@ -677,7 +676,7 @@ export default async function DossierPage({
 
       <h2 className={fr.cx("fr-h4")}>
         {annule
-          ? "Ce qui n'aura pas lieu"
+          ? "Étapes abandonnées"
           : remplace
             ? mots.propose
             : brouillon
@@ -728,8 +727,8 @@ export default async function DossierPage({
           {brouillon ? (
             <>
               <p className={fr.cx("fr-text--sm")}>
-                Confirmer, c'est dire que vous répondez de cette liste. Elle ne bougera plus
-                ensuite, et chaque étape pourra être cochée.
+                En confirmant, vous répondez de cette liste. Elle ne changera plus, et chaque étape
+                pourra être cochée.
               </p>
               <BoutonConfirmer planId={plan.id} />
             </>
@@ -774,10 +773,9 @@ export default async function DossierPage({
 
       {actuel && actuel.ecartees.length > 0 ? (
         <section className={fr.cx("fr-mt-4w")}>
-          <h2 className={fr.cx("fr-h5")}>Ce que le calcul n'a pas retenu</h2>
+          <h2 className={fr.cx("fr-h5")}>Étapes écartées par le calcul</h2>
           <p className={fr.cx("fr-text--sm")}>
-            Ces étapes ont été proposées, le calcul du jour ne les a pas retenues. Si l'une d'elles
-            compte, elle est à traiter hors de ce plan.
+            Si l'une d'elles compte, traitez-la hors de ce plan.
           </p>
           <ul>
             {actuel.ecartees.map((ecartee) => (

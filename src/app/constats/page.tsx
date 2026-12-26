@@ -7,6 +7,7 @@ import type { ConstatKind } from "@/core/constat";
 import { TOLERANCE_MAX_JOURS } from "@/core/derogation";
 import { ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
+import { NOMMAGE } from "@/lib/acces";
 import { precisionsDesAccesEchus } from "@/lib/acces-echus";
 import { profilsOfferts } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
@@ -104,7 +105,7 @@ export default async function ConstatsPage({
       id: tolerance.id,
       cible:
         tolerance.cible.type === "identite"
-          ? `${tolerance.cible.provider} : ${handle ?? tolerance.cible.externalId}`
+          ? `${NOMMAGE.systeme(tolerance.cible.provider)} : ${handle ?? tolerance.cible.externalId}`
           : cle,
       introuvable: tolerance.cible.type === "identite" && handle === undefined,
       raison: tolerance.raison,
@@ -140,7 +141,12 @@ export default async function ConstatsPage({
       ? { username: constat.person.username, fullname: constat.person.fullname }
       : null,
     arriveeVivante: constat.person?.accessCases[0]?.id ?? null,
-    compte: constat.externalIdentity,
+    compte: constat.externalIdentity
+      ? {
+          systeme: NOMMAGE.systeme(constat.externalIdentity.provider),
+          handle: constat.externalIdentity.handle,
+        }
+      : null,
     precision: precisions.get(constat.dedupKey) ?? null,
   }));
 
@@ -153,10 +159,10 @@ export default async function ConstatsPage({
           as="h2"
           severity="warning"
           className={fr.cx("fr-mb-3w")}
-          title="Ce que montre cet écran n'est plus à jour"
+          title="Données non à jour"
           description={
             fraicheur.heures === null
-              ? "Aucune collecte n'a encore abouti. Cette file ne dit rien des accès réels."
+              ? "Aucune collecte n'a encore abouti. Cette file ne reflète pas les accès réels."
               : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${collectStaleHours} heures admises. Les constats affichés datent de ce moment-là.`
           }
         />
@@ -166,16 +172,16 @@ export default async function ConstatsPage({
         <p className={fr.cx("fr-text--lead")}>
           {fraicheur.perimee
             ? "Aucun constat ouvert à la dernière collecte."
-            : "Aucun constat ouvert. Rien ne demande d'action à ce jour."}
+            : "Aucun constat ouvert."}
         </p>
       ) : (
         <>
           <p className={fr.cx("fr-text--lead")}>
             {lignes.length} constat{lignes.length > 1 ? "s" : ""} ouvert
-            {lignes.length > 1 ? "s" : ""}. Ils se referment d'eux-mêmes dès qu'une collecte ne les
-            vérifie plus.{" "}
+            {lignes.length > 1 ? "s" : ""}. Un constat se ferme dès qu'une collecte ne le vérifie
+            plus.{" "}
             <a className={fr.cx("fr-link")} href="#consignes">
-              Ce que dit chaque type de constat
+              Types de constat
             </a>
             .
           </p>
@@ -189,8 +195,8 @@ export default async function ConstatsPage({
 
           {/* Une consigne par type et non par ligne : répétée treize fois, elle
               cessait d'être lue dès la deuxième. */}
-          <h2 className={fr.cx("fr-h6", "fr-mt-6w")} id="consignes">
-            Ce que dit chaque type de constat
+          <h2 className={fr.cx("fr-h5", "fr-mt-6w")} id="consignes">
+            Types de constat
           </h2>
 
           {[...parType.entries()].map(([kind, nombre]) => {
@@ -200,12 +206,12 @@ export default async function ConstatsPage({
             }
             return (
               <section key={kind} className={fr.cx("fr-mt-3w")}>
-                <h3 className={fr.cx("fr-text--bold", "fr-mb-1v")}>
+                <h3 className={fr.cx("fr-h6", "fr-mb-1v")}>
                   {libelle.titre} ({nombre})
                 </h3>
                 <p className={fr.cx("fr-mb-1w")}>{libelle.explication}</p>
                 <p className={fr.cx("fr-text--sm", "fr-mb-0")}>
-                  <strong>Ce qu'il y a à faire :</strong> {libelle.action}
+                  <strong>À faire :</strong> {libelle.action}
                 </p>
               </section>
             );

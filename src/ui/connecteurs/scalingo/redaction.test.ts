@@ -104,9 +104,9 @@ describe("un projet regroupe, il n'accueille personne", () => {
     // Then la phrase de regroupement porte ses deux moitiés : ce qu'un projet fait, et
     // où le geste se lit. La première seule laisserait chercher le geste, la seconde
     // seule laisserait croire qu'un projet en porte un aussi.
-    expect(MOTS_DE_SCALINGO.parc.regroupement).toContain("ne fait que regrouper");
+    expect(MOTS_DE_SCALINGO.parc.regroupement).toContain("regroupe des applications");
     expect(MOTS_DE_SCALINGO.parc.regroupement).toContain("n'a pas de membres");
-    expect(MOTS_DE_SCALINGO.parc.regroupement).toContain("la ligne d'une application");
+    expect(MOTS_DE_SCALINGO.parc.regroupement).toContain("application par application");
 
     // Then le libellé du bouton de rôle n'apparaît dans aucune phrase du parc : le geste
     // vit sur la ligne d'une application, et nulle part au niveau d'un projet.
@@ -114,18 +114,18 @@ describe("un projet regroupe, il n'accueille personne", () => {
 
     // Then le reste se nomme pour ce qu'il est, et ne se présente ni comme un projet ni
     // comme une anomalie.
-    expect(MOTS_DE_SCALINGO.parc.horsProjet).toContain("se lisent comme les autres");
+    expect(MOTS_DE_SCALINGO.parc.horsProjet).toContain("n'appartiennent à aucun projet");
 
-    // Then une liste vide dit qu'elle ne dit rien du parc réel : sans cette moitié de
+    // Then une liste vide nomme la collecte comme cause : sans cette moitié de
     // phrase, un écran sans collecte se lit comme un parc sans application.
-    expect(MOTS_DE_SCALINGO.parc.vide).toContain("faute de collecte");
+    expect(MOTS_DE_SCALINGO.parc.vide).toContain("Aucune application collectée");
     expect(MOTS_DE_SCALINGO.parc.datation).toContain("dernière collecte");
 
     // Then les trois refus que l'écran oppose sans attendre le clic donnent chacun leur
     // raison. Celui de la ressemblance donne en plus la conséquence et l'endroit où
     // trancher : un bouton absent sans explication est une énigme.
     expect(MOTS_DE_SCALINGO.role.ressemblance).toContain("ressemblance de nom");
-    expect(MOTS_DE_SCALINGO.role.ressemblance).toContain("coupe une partie de son accès");
+    expect(MOTS_DE_SCALINGO.role.ressemblance).toContain("avant de changer son rôle");
     expect(MOTS_DE_SCALINGO.role.ressemblance).toContain("comptes isolés");
     expect(MOTS_DE_SCALINGO.role.ressemblance).not.toContain(MOTS_DE_SCALINGO.role.bouton);
     expect(MOTS_DE_SCALINGO.role.proprietaire).toContain("ne se change pas ici");
@@ -160,21 +160,20 @@ describe("un projet regroupe, il n'accueille personne", () => {
 
     // Then celle de l'absence ne prétend pas qu'aucune collecte n'a tourné : l'écran ne
     // lit que ce sur quoi une coupure se décide, et il ne sait pas distinguer un système
-    // jamais collecté d'un système où plus rien ne vit. Elle dit donc laquelle des deux
-    // ignorances est la sienne, plutôt que de trancher à la place de qui lit.
+    // jamais collecté d'un système où plus rien ne vit. Elle nomme donc les deux causes
+    // possibles, plutôt que de trancher à la place de qui lit.
     expect(MOTS_DE_SCALINGO.parc.rienDeVivant).toContain("Aucun accès ni aucun compte vivant");
-    expect(MOTS_DE_SCALINGO.parc.rienDeVivant).toContain("ne distingue pas");
-    expect(MOTS_DE_SCALINGO.parc.rienDeVivant).toContain("ne dit rien du parc réel");
+    expect(MOTS_DE_SCALINGO.parc.rienDeVivant).toContain("Soit la collecte n'a jamais tourné");
+    expect(MOTS_DE_SCALINGO.parc.rienDeVivant).toContain("soit elle n'a plus rien trouvé");
     expect(MOTS_DE_SCALINGO.parc.rienDeVivant).not.toContain("Aucune collecte n'a");
 
-    // Then les trois phrases d'absence disent chacune qu'elles ne disent rien du réel :
+    // Then les trois phrases d'absence disent chacune qu'elles parlent du constaté :
     // une liste vide se lit sinon comme un parc vide, et un compte sans accès comme un
     // compte sans risque.
     expect(MOTS_DE_SCALINGO.parc.sansAcces).toContain("Aucun accès vivant");
-    expect(MOTS_DE_SCALINGO.comptes.vide).toContain("Rien ne dit pour autant");
     expect(MOTS_DE_SCALINGO.comptes.vide).toContain("dernier constat");
     expect(MOTS_DE_SCALINGO.comptes.sansAcces).toContain("Le compte existe");
-    expect(MOTS_DE_SCALINGO.comptes.sansAcces).toContain("dernier constat");
+    expect(MOTS_DE_SCALINGO.comptes.sansAcces).toContain("sans aucun accès vivant");
 
     // Then la marque de l'invitation dit l'attente et rien d'autre : la présenter comme
     // un accès en place ferait couper là où rien n'a encore été accordé.
@@ -253,7 +252,7 @@ describe("un projet regroupe, il n'accueille personne", () => {
     // rendraient le risque inexplicable.
     expect(variables).toHaveLength(2);
     expect(MOTS_DE_SCALINGO.role.plein).toContain("lit les variables d'environnement");
-    expect(MOTS_DE_SCALINGO.role.limite).toContain("rien des variables d'environnement");
+    expect(MOTS_DE_SCALINGO.role.limite).toContain("mais pas les variables d'environnement");
 
     // Then le rôle plein annonce l'échéance qu'un accès à risque élevé exige, faute de
     // quoi le refus n'arriverait qu'après la saisie.

@@ -756,7 +756,7 @@ describe("le geste qui engage : confirmer un plan", () => {
     // appellent des gestes différents. Sans nommer de cause, depuis qu'une tolérance peut
     // écarter un système du calcul : accuser les accès observés enverrait chercher du
     // côté de la collecte une différence qui vient d'une décision humaine.
-    expect(dementi.erreur).toContain("ne décrit plus ce que l'outil calculerait");
+    expect(dementi.erreur).toContain("Le calcul du jour donne une autre liste");
     expect(dementi.erreur).not.toContain("date de validité");
     expect(plan.state).toBe("DRAFT");
     expect(plan.confirmedDigest).toBeNull();
@@ -957,7 +957,7 @@ describe("pointer une étape, dans le sens du dossier", () => {
     );
 
     // Then le refus le dit : sans raison, une étape écartée devient un accès oublié
-    expect(muette.erreur).toContain("Dites pourquoi");
+    expect(muette.erreur).toContain("Indiquez pourquoi");
     expect(etape?.state).toBe("PENDING");
 
     // When on constate que l'accès n'existait déjà plus
@@ -1332,7 +1332,7 @@ describe("le contrôle d'une déclaration, étape par étape", () => {
     );
 
     // Then le refus du refus : sans motif, l'étape repartirait à faire sans dire quoi
-    expect(muet.erreur).toContain("Dites ce qui manque");
+    expect(muet.erreur).toContain("Indiquez l'élément manquant");
     expect(controlee.validation).toBe("AWAITING");
 
     // When elle refuse en le disant

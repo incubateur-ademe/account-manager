@@ -29,9 +29,9 @@ function monterLeFormulaireDAjout() {
 
   return {
     acteur: screen.getByLabelText(/Qui fait cette étape/) as HTMLSelectElement,
-    controleur: screen.getByLabelText(/Qui contrôle ce qui y sera déclaré/) as HTMLSelectElement,
-    titre: screen.getByLabelText(/y a à faire/) as HTMLInputElement,
-    critere: screen.getByLabelText(/est fait quand/) as HTMLInputElement,
+    controleur: screen.getByLabelText(/Contrôleur de la déclaration/) as HTMLSelectElement,
+    titre: screen.getByLabelText(/Étape à faire/) as HTMLInputElement,
+    critere: screen.getByLabelText(/Terminé quand/) as HTMLInputElement,
     saisieLibelle: screen.getByLabelText(MODELE.champs.saisieLibelle, {
       exact: false,
     }) as HTMLInputElement,

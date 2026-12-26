@@ -43,4 +43,18 @@ describe("les formateurs de dates rendent le jour de Paris", () => {
     // Then l'heure rendue est celle de Paris, une heure de plus qu'UTC en mars.
     expect(instantLocal.format(MINUIT_UTC)).toContain("01:00");
   });
+
+  it("rendent l'ordinal le premier du mois, et lui seul", () => {
+    // Given le premier du mois, avec et sans l'heure,
+    // Then le jour porte son ordinal, et l'heure n'en est pas touchée.
+    const premier = new Date("2026-03-01T00:01:00Z");
+    expect(dateFr.format(premier)).toBe("1er mars 2026");
+    expect(dateLocale.format(premier)).toBe("1er mars 2026");
+    expect(instantLocal.format(premier)).toBe("1er mars 2026 à 01:01");
+
+    // Then les autres jours qui finissent par un 1 restent cardinaux.
+    for (const jour of [11, 21, 31]) {
+      expect(dateFr.format(new Date(Date.UTC(2026, 2, jour)))).toBe(`${jour} mars 2026`);
+    }
+  });
 });

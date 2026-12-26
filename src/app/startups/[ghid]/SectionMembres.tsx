@@ -213,7 +213,7 @@ export function SectionMembres({
             className={fr.cx("fr-mt-2w")}
             severity="info"
             small
-            description="Aucune collecte du référentiel des personnes n'a encore abouti. Cette liste ne dit rien des personnes rattachées à cette startup."
+            description="Aucune collecte du référentiel des personnes n'a encore abouti. Les membres de cette startup restent inconnus."
           />
         ) : sortieLe ? (
           // Le vide d'une startup sortie ne prouve rien, et c'est arithmétique : la
@@ -226,7 +226,7 @@ export function SectionMembres({
             className={fr.cx("fr-mt-2w")}
             severity="warning"
             small
-            description="Cette startup a quitté l'incubateur, et la collecte ne lui rattache plus personne. Ne restent ici que les personnes sorties du référentiel et celles rattachées à la main. Pour les accès qui survivent, voyez la file des constats."
+            description="Cette startup a quitté l'incubateur, et la collecte ne lui rattache plus personne. Ne restent ici que les personnes sorties du référentiel et celles rattachées à la main. Les accès encore ouverts sont dans la file des constats."
           />
         ) : (
           <p className={fr.cx("fr-mt-2w")}>Aucune personne n'est rattachée à cette startup.</p>

@@ -3,12 +3,14 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Stepper } from "@codegouvfr/react-dsfr/Stepper";
 import { Table } from "@codegouvfr/react-dsfr/Table";
+import { cx } from "@codegouvfr/react-dsfr/tools/cx";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CONNECTEURS } from "@/connectors";
 import { type Avancement, dureesDesReleves } from "@/core/avancement-collecte";
 import { LIBELLE_ETAT_COLLECTE, LIBELLE_LECTURE_EN_COURS } from "@/core/lexique";
+import { NOMMAGE } from "@/lib/acces";
 import { lireAvancementDeCollecte } from "@/lib/avancement-collecte";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
@@ -18,6 +20,7 @@ import { aUnePage } from "@/ui/connecteurs/registre";
 import { BoutonCollecte } from "./BoutonCollecte";
 import { blocagesDuMoment, PASSAGES_AFFICHES } from "./blocages";
 import { GardeFouBloque } from "./GardeFouBloque";
+import style from "./page.module.css";
 import { SuiviDeCollecte } from "./SuiviDeCollecte";
 
 export const metadata: Metadata = { title: "Collectes" };
@@ -143,13 +146,16 @@ export default async function CollectesPage() {
       <h1>Collectes</h1>
 
       <p className={fr.cx("fr-text--sm")}>
-        Une collecte lit les systèmes couverts et le référentiel des personnes, puis en tire des
-        constats. Elle ne modifie aucun accès. Le traitement quotidien la lance chaque nuit ; ce
-        bouton sert quand on ne veut pas attendre la nuit.
+        Une collecte lit les systèmes couverts et le référentiel des personnes, puis met à jour les
+        constats. Elle ne modifie aucun accès. Elle est lancée chaque nuit.
       </p>
 
       {blocages.map((blocage) => (
-        <GardeFouBloque key={`${blocage.provider}:${blocage.famille}`} blocage={blocage} />
+        <GardeFouBloque
+          key={`${blocage.provider}:${blocage.famille}`}
+          blocage={blocage}
+          systeme={NOMMAGE.systeme(blocage.provider)}
+        />
       ))}
 
       <SuiviAffiche avancement={avancement} />
@@ -166,9 +172,8 @@ export default async function CollectesPage() {
         <p>Aucune collecte n'a encore eu lieu.</p>
       ) : (
         <Table
-          fixed
-          caption="Dernières exécutions, du plus récent au plus ancien"
-          headers={["Système", "Début", "Durée", "État", "Éléments", "Ce qui a été dit"]}
+          caption="Dernières collectes"
+          headers={["Système", "Début", "Durée", "État", "Éléments", "Message"]}
           data={runs.map((run) => {
             const ouvert = lectureEnCours(run, maintenant);
             const etat = ouvert ? LIBELLE_LECTURE_EN_COURS : LIBELLE_ETAT_COLLECTE[run.status];
@@ -177,10 +182,10 @@ export default async function CollectesPage() {
                  enverrait sur un refus. */
               aUneFiche.has(run.provider) ? (
                 <Link key="s" href={`/systemes/${run.provider}`}>
-                  <strong>{run.provider}</strong>
+                  <strong>{NOMMAGE.systeme(run.provider)}</strong>
                 </Link>
               ) : (
-                <strong key="s">{run.provider}</strong>
+                <strong key="s">{NOMMAGE.systeme(run.provider)}</strong>
               ),
               dateFr.format(run.startedAt),
               duree(durees.get(run.id)),
@@ -194,7 +199,7 @@ export default async function CollectesPage() {
               ) : (
                 run.itemsSeen
               ),
-              <span key="m" className={fr.cx("fr-text--sm")}>
+              <span key="m" className={cx(fr.cx("fr-text--sm"), style["message"])}>
                 {messages(run.error).join(" / ") || etat.explication}
               </span>,
             ];

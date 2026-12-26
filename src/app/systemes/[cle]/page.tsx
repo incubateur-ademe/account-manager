@@ -128,9 +128,9 @@ export default async function ConnecteurPage({ params }: Props) {
       ) : (
         <>
           <p className={fr.cx("fr-text--sm")}>
-            Telle qu'elle est résolue, défauts compris, et non telle que le fichier l'écrit. Elle
-            s'édite dans la clé <code>connectors.{contrat.key}</code> du fichier{" "}
-            <code>config.yaml</code> de la politique.
+            Valeurs appliquées, défauts compris. Elles se modifient dans la clé{" "}
+            <code>connectors.{contrat.key}</code> du fichier <code>config.yaml</code> de la
+            politique.
           </p>
           <pre
             className={fr.cx("fr-text--xs")}
@@ -150,14 +150,12 @@ export default async function ConnecteurPage({ params }: Props) {
       <h2 className={fr.cx("fr-h5", "fr-mt-4w")}>Fonctionnalités hors socle</h2>
 
       {fonctionnalites.length === 0 ? (
-        <p className={fr.cx("fr-text--sm")}>
-          Aucune. Ce connecteur ne fait que ce que le socle sait faire.
-        </p>
+        <p className={fr.cx("fr-text--sm")}>Aucune.</p>
       ) : (
         <Table
           fixed
           caption={`Fonctionnalités propres à ${contrat.label}`}
-          headers={["Fonctionnalité", "Disponibilité", "Ce qui manque"]}
+          headers={["Fonctionnalité", "Disponibilité", "Prérequis manquants"]}
           data={fonctionnalites.map(({ feature, available, missing }) => [
             <span key="f">
               <strong>{feature.label}</strong>
@@ -181,7 +179,7 @@ export default async function ConnecteurPage({ params }: Props) {
       {avecRevue.length === 0 ? (
         <p className={fr.cx("fr-text--sm")}>
           Aucun compte machine déclaré sur ce système. Un compte constaté se déclare depuis la file
-          des comptes isolés, et un jeton que rien ne relève depuis l'écran « Comptes de service ».
+          des comptes isolés, et un jeton non collecté depuis l'écran « Comptes de service ».
         </p>
       ) : (
         <Table

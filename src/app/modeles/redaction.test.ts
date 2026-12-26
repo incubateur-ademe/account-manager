@@ -25,7 +25,6 @@ describe("ce que les écrans des modèles promettent", () => {
     // sont recopiées à sa création, et la promesse inverse ferait croire qu'ajouter une
     // étape ce matin la fera apparaître dans un départ ouvert hier.
     expect(dit).toMatch(/ne change aucun plan déjà calculé/u);
-    expect(dit).toMatch(/figées/u);
 
     // Then elle sépare le brouillon du plan confirmé, parce que le code les sépare : le
     // premier se recalcule, le second garde ses étapes et signale l'écart. Les
@@ -33,7 +32,7 @@ describe("ce que les écrans des modèles promettent", () => {
     expect(dit).toMatch(/brouillon/u);
     expect(dit).toMatch(/recalcul/u);
     expect(dit).toMatch(/confirmé/u);
-    expect(dit).toMatch(/gardera les siennes/u);
+    expect(dit).toMatch(/garde ses étapes/u);
 
     // Then elle ne nomme ni le calcul du plan ni l'empreinte qui le garde : ce sont les
     // rouages, et personne n'a besoin de les connaître pour éditer un modèle.
@@ -53,14 +52,13 @@ describe("ce que les écrans des modèles promettent", () => {
     // Then la phrase constate d'abord ce qui se passe aujourd'hui, et elle ne promet pas
     // plus que le code : sans contrôleur, `validationApresPointage` rend « NONE », donc
     // l'étape est faite par qui la pointe, et rien n'attend derrière.
-    expect(quoiFaire).toMatch(/sans contrôleur/u);
-    expect(quoiFaire).toMatch(/la personne même qu'elle concerne/u);
+    expect(quoiFaire).toMatch(/peut déclarer seule ses propres étapes/u);
 
     // Then elle dit ensuite le geste, à l'impératif, et elle nomme le champ tel que le
     // formulaire l'écrit : une aide qui invente son propre mot fait chercher ce qui
     // n'existe pas.
-    expect(quoiFaire).toMatch(/Posez un contrôleur/u);
-    expect(quoiFaire).toMatch(/la personne concernée/u);
+    expect(quoiFaire).toMatch(/Ajoutez un contrôleur/u);
+    expect(quoiFaire).toMatch(/étapes de départ qui lui sont confiées/u);
 
     // Then elle ne dit pas pourquoi la règle existe. La garantie qu'elle tient a sa place
     // dans l'architecture, pas dans un écran, et l'y recopier ferait lire un exposé à qui
@@ -115,7 +113,7 @@ describe("ce que les écrans des modèles promettent", () => {
     // Then le titre annonce sa conséquence, qui est un dédoublonnage entre modèles, et
     // non le fait qu'il serve de clé : deux startups qui demandent le même geste ne le
     // font faire qu'une fois, et c'est cela qu'on a besoin de savoir en le saisissant.
-    expect(MODELE.champs.titre).toMatch(/même titre/u);
+    expect(MODELE.champs.titre).toMatch(/titre identique/u);
     expect(MODELE.champs.titre).toMatch(/qu'une fois/u);
     expect(MODELE.champs.titre).not.toMatch(/clé/u);
 
@@ -129,7 +127,7 @@ describe("ce que les écrans des modèles promettent", () => {
     for (const memeRole of [true, false]) {
       const dit = MODELE.champs.controleur(memeRole);
       expect(dit).toMatch(/n'est pas terminée/u);
-      expect(dit).toMatch(/ne se clôt pas/u);
+      expect(dit).toMatch(/ne peut pas être clos/u);
       expect(dit).not.toMatch(MOTS_DU_MODELE);
     }
 
@@ -158,7 +156,7 @@ describe("ce que les écrans des modèles promettent", () => {
     // servie deux paragraphes plus haut sur le même écran, et l'écran d'un dossier
     // confirmé montre ces étapes-là.
     expect(MODELE.orphelins.plusieurs).toMatch(/déjà calculés gardent/u);
-    expect(MODELE.effetSurLesPlans).toMatch(/gardera/u);
+    expect(MODELE.effetSurLesPlans).toMatch(/garde ses étapes/u);
     for (const dit of [MODELE.orphelins.plusieurs, MODELE.orphelins.seul]) {
       expect(dit).not.toMatch(MOTS_DU_MODELE);
     }
@@ -176,12 +174,12 @@ describe("ce que les écrans des modèles promettent", () => {
     // suffit. Dire « ce réglage est sans effet » expliquerait le rouage au lieu de dire
     // ce qui va se passer.
     expect(dit).toMatch(/Aucune valeur n'est demandée/u);
-    expect(dit).toMatch(/la case suffira/u);
+    expect(dit).toMatch(/au moment de cocher/u);
     expect(dit).not.toMatch(/sans effet|ignoré|désactivé/u);
 
     // Then elle donne le geste qui change la situation, et il est localisé : sans lui,
     // il reste à deviner qu'une valeur s'obtient en remplissant un autre champ.
-    expect(dit).toMatch(/Donnez un libellé/u);
+    expect(dit).toMatch(/donnez un libellé/u);
 
     // Then elle ne contredit pas la case qu'elle remplace : celle-ci parle d'une valeur
     // qui manquerait, celle-là d'une valeur qu'on ne demande pas. Les deux ne
@@ -221,10 +219,10 @@ describe("ce que les écrans des modèles promettent", () => {
       expect(dit).toMatch(/a été retiré/u);
 
       // Then elle donne les deux sorties, et elles sont exhaustives : en choisir un
-      // autre, ou assumer une étape qui se croit sur parole. Sans elles, il reste à
+      // autre, ou laisser cette étape sans contrôle. Sans elles, il reste à
       // deviner si l'étape est encore enregistrable.
       expect(dit).toMatch(/Choisissez-en un autre/u);
-      expect(dit).toMatch(/sur parole/u);
+      expect(dit).toMatch(/laissez cette étape sans contrôle/u);
 
       expect(dit).not.toMatch(MOTS_DU_MODELE);
     }

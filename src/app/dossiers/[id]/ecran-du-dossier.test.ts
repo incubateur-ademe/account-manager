@@ -518,8 +518,8 @@ describe("l'écran d'un dossier, avec un vrai plan", () => {
     // la startup y est nommée plutôt que réduite à son ghid
     expect(base.ghidsDemandes).toEqual(["oxygene"]);
     expect(titresDeGroupe(page)).toEqual([
-      "Ce que l'incubateur demande",
-      "Ce que la startup Oxygène demande",
+      "Demandé par l'incubateur",
+      "Demandé par la startup Oxygène",
       "Sur les systèmes couverts",
     ]);
 
@@ -530,7 +530,7 @@ describe("l'écran d'un dossier, avec un vrai plan", () => {
     // Then la phrase du brouillon paraît, avec le geste qu'elle annonce, et rien ne
     // se pointe encore : un plan que personne n'a confirmé n'offre aucune case
     expect(texte).toContain(
-      "Confirmer, c'est dire que vous répondez de cette liste. Elle ne bougera plus ensuite, et chaque étape pourra être cochée.",
+      "En confirmant, vous répondez de cette liste. Elle ne changera plus, et chaque étape pourra être cochée.",
     );
     expect(noeudsRendus(page, parType(BoutonConfirmer))).toHaveLength(1);
     expect(texte).not.toContain("Le dossier se clôt quand il n'en reste aucune.");
@@ -616,7 +616,7 @@ describe("l'écran d'un dossier, avec un vrai plan", () => {
     expect(badge?.texte).toContain("Valeur saisie : 5 mars 2026");
     expect(charte?.texte).toContain("Valeur saisie : Rendue en main propre");
     expect(badge?.texte).toContain(
-      "Cette déclaration attend le regard d'un opérateur. Tant qu'il n'a pas eu lieu, l'étape n'est pas terminée et le dossier ne se clôt pas.",
+      "Cette déclaration attend le contrôle d'un opérateur. Sans ce contrôle, l'étape n'est pas terminée et le dossier ne peut pas être clos.",
     );
 
     // Then le formulaire d'avis est bien là, mais grisé, et il dit pourquoi : celle
@@ -679,7 +679,7 @@ describe("l'écran d'un dossier, avec un vrai plan", () => {
 
     // Then la phrase du brouillon a disparu avec lui, et le titre de la liste dit
     // désormais ce qu'il reste plutôt que ce qu'il faudra
-    expect(texte).not.toContain("Confirmer, c'est dire que vous répondez de cette liste.");
+    expect(texte).not.toContain("En confirmant, vous répondez de cette liste.");
     expect(noeudsRendus(page, parType(BoutonConfirmer))).toEqual([]);
     expect(texte).toContain(LIBELLE_DOSSIER.OFFBOARDING.restant);
   });

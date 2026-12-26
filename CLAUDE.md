@@ -20,8 +20,8 @@ tombe sous le sens quand il aligne le texte sur ce que le code tient déjà, pre
 rien trancher : une description qu'un lot date, un point ouvert qu'il referme, une affirmation que le
 code dément. Il se demande quand il tranche, c'est-à-dire quand il pose, change ou retire une
 décision, un invariant, un contrat ou une règle, ou quand deux formulations engageraient deux choses
-différentes. Appliqué sans question, il s'écrit quand même dans la description de PR, sous « Les
-décisions qui méritent une relecture », avec la section et la phrase avant et après.
+différentes. Appliqué sans question, il s'écrit quand même dans la description de PR, sous « Décisions
+à relire », avec la section et la phrase avant et après.
 
 **Les arbitrages datés vivent dans `docs/adr/`**, et ce qu'ils ont refusé compte autant que ce qu'ils
 ont retenu : la configuration à trois niveaux (0001), les trois rangements de ce qu'un connecteur
@@ -171,14 +171,14 @@ pas tout seul. Le garde-fou vit dans l'étage unitaire pour se heurter à la pro
 l'écran, et non la veille d'une livraison. Ses exclusions portent leur raison, et une exclusion que
 plus aucun écran ne justifie le fait échouer aussi.
 
-**Huit règles de forme ne se tiennent que dans le navigateur**, et leurs plafonds vivent dans
+**Neuf règles de forme ne se tiennent que dans le navigateur**, et leurs plafonds vivent dans
 `e2e/seuils-visuels.json` : modales sans champ, modales au-delà de soixante mots par champ, modales
 qui ne s'ouvrent pas, écrans à plus d'un bouton primaire, tableaux dont les lignes dépassent 120 px
-en moyenne, colonnes au contenu identique partout, contenus répétés dans un écran, écrans qui débordent en
-375 px. Un dépassement fait échouer le relevé visuel. `POSER_LES_PLAFONDS=1` les fige, et comme ceux
-de `pnpm cadre`, ils ne remontent jamais.
+en moyenne, tableaux au contenu hors de sa cellule, colonnes au contenu identique partout, contenus
+répétés dans un écran, écrans qui débordent en 375 px. Un dépassement fait échouer le relevé visuel.
+`POSER_LES_PLAFONDS=1` les fige, et comme ceux de `pnpm cadre`, ils ne remontent jamais.
 
-Ces huit-là ne peuvent pas descendre dans `pnpm cadre`, et la raison vaut d'être connue avant d'essayer :
+Ces neuf-là ne peuvent pas descendre dans `pnpm cadre`, et la raison vaut d'être connue avant d'essayer :
 le contenu d'une modale vit dans des composants enfants qu'aucune lecture du source ne suit, et la
 hauteur d'une ligne dépend de ce qu'on y a mis. Une première version les mesurait en statique et
 comptait douze modales sans champ là où le navigateur en voit sept.
@@ -262,16 +262,24 @@ ce qui a été essayé puis abandonné n'apprend rien à qui relit, seul le rés
 description qu'on ne lit pas en entier ne protège de rien. Les deux endroits qui méritent d'être
 longs sont ce qui n'a pas été vérifié, et ce qui reste ouvert.
 
+**Une description de PR suit les mêmes règles de forme que les textes d'écran**, listées juste
+en dessous : titres en groupe nominal court, aucune justification après deux-points, aucune
+personnification. `pnpm cadre` ne lit pas les PR, donc la relecture se fait avant de publier.
+
 **Un texte d'écran dit quoi faire, jamais pourquoi la règle existe.** La règle « aucun commentaire sauf
 le POURQUOI non évident » vaut pour le code, pas pour l'interface. Un texte d'aide dit quoi saisir et ce
-qui va arriver ; un libellé de bouton dit ce que le clic fait, du point de vue de qui clique. Cinq
-interdits, tous constatés sur ce dépôt. Deux seulement se comptent, les deux premiers : les trois
-autres demandent de lire l'écran à côté du texte, et `pnpm cadre` ne sait pas le faire.
+qui va arriver ; un libellé de bouton dit ce que le clic fait, du point de vue de qui clique. Huit
+règles, toutes tirées de défauts constatés sur ce dépôt. `pnpm cadre` compte les trois premières. Les
+autres demandent de lire l'écran à côté du texte.
 
 - **Pas de deux-points suivis d'une explication.** Sur 144 emplois, 142 ouvrent une justification et 2
   une consigne. Les deux-points introduisent une consigne ou une donnée, rien d'autre.
 - **Pas de clause qui revient sur ce qu'on vient d'affirmer** : « ce qui ne dit rien de », « ce qui
   n'est pas la même chose que », « et ce silence n'est pas une réponse ». Annoncer le fait, s'arrêter.
+- **Un titre, une légende, un en-tête ou un libellé de champ est un groupe nominal court**, jamais une
+  tournure en « Ce que » ou « Ce qui ». « Message » et non « Ce qui a été dit ».
+- **Une légende de tableau nomme son contenu, sans décrire le tri.** « Dernières exécutions » suffit.
+- **Un état vide dit qu'il n'y a rien**, puis le geste possible s'il en existe un.
 - **Pas de phrase qui redit ce que l'écran montre déjà.** Un tableau n'a pas besoin qu'on le résume
   au-dessus, un bouton n'a pas besoin qu'on annonce son existence.
 - **Un chapeau porte un fait**, un chiffre, une date, un mécanisme invisible ailleurs. S'il paraphrase

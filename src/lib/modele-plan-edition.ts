@@ -192,7 +192,7 @@ function valider(valeurs: EtapeSaisie, cleFigee: string | null): EtapeValidee | 
   }
 
   if (!critere) {
-    return refus("Dites ce qu'il faut constater pour cocher cette étape.");
+    return refus("Indiquez le critère à vérifier avant de cocher cette étape.");
   }
 
   const lien = valeurs.lien?.trim() || null;
@@ -209,7 +209,7 @@ function valider(valeurs: EtapeSaisie, cleFigee: string | null): EtapeValidee | 
   // valide, d'où le test qui le laisse passer avant d'interroger la paire.
   if (valeurs.controleur !== null && !combinaisonValide(valeurs.acteur, valeurs.controleur)) {
     return refus(
-      `Cette répartition n'existe pas. Ce que fait ${LIBELLE_ACTEUR[valeurs.acteur]} ne peut pas être contrôlé par ${LIBELLE_ACTEUR[valeurs.controleur]}. La personne concernée ne contrôle jamais, et un délégué ne relit que la personne concernée.`,
+      `Cette répartition n'existe pas. Une étape faite par ${LIBELLE_ACTEUR[valeurs.acteur]} ne peut pas être contrôlée par ${LIBELLE_ACTEUR[valeurs.controleur]}. La personne concernée ne contrôle jamais, et un délégué ne relit que la personne concernée.`,
     );
   }
 

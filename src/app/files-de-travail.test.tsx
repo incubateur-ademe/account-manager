@@ -161,7 +161,7 @@ const MACHINE_GITHUB = {
 
 const ORPHELIN: LigneCompteIsole = {
   id: "id-marceau",
-  provider: "github",
+  systeme: "GitHub",
   handle: "m-marceau",
   tolere: null,
   ressemblance: false,
@@ -175,7 +175,7 @@ const ORPHELIN: LigneCompteIsole = {
 
 const RESSEMBLANT: LigneCompteIsole = {
   id: "id-brunel",
-  provider: "notion",
+  systeme: "Notion",
   handle: "solene.brunel@exemple.org",
   tolere: null,
   ressemblance: true,
@@ -260,7 +260,7 @@ const CONSTAT_COMPTE_PARTI: LigneConstat = {
   ouvertLe: "20/08/2025",
   personne: null,
   arriveeVivante: null,
-  compte: { provider: "github", handle: "m-marceau" },
+  compte: { systeme: "GitHub", handle: "m-marceau" },
 };
 
 function monterLaFileDesConstats() {
@@ -307,7 +307,7 @@ describe("La file des comptes isolés", () => {
     // constatés : c'est en les regardant qu'on tranche, et la ligne ne les donne
     // qu'abrégés.
     expect(
-      within(modale).getByText(`${RESSEMBLANT.provider} : ${RESSEMBLANT.handle}`),
+      within(modale).getByText(`${RESSEMBLANT.systeme} : ${RESSEMBLANT.handle}`),
     ).toBeDefined();
     expect(within(modale).getByText("Ressemblance non confirmée")).toBeDefined();
     for (const acces of RESSEMBLANT.acces) {
@@ -590,7 +590,7 @@ describe("La file des constats", () => {
     // Then la modale redit la cible et sert les trois textes du même type que la
     // colonne, sans jamais servir ceux de l'autre constat de la file.
     expect(within(modale).getByText("m-marceau")).toBeDefined();
-    expect(within(modale).getByText("github : m-marceau")).toBeDefined();
+    expect(within(modale).getByText("GitHub : m-marceau")).toBeDefined();
     expect(within(modale).getByText(COMPTE_PARTI.titre)).toBeDefined();
     expect(within(modale).getByText(COMPTE_PARTI.explication)).toBeDefined();
     expect(within(modale).getByText(COMPTE_PARTI.action, { exact: false })).toBeDefined();
@@ -599,7 +599,7 @@ describe("La file des constats", () => {
 
     // When on dit ce qui a été fait et qu'on clôt.
     await utilisateur.type(
-      within(modale).getByLabelText(/Ce qui a été fait/),
+      within(modale).getByLabelText(/Action effectuée/),
       "Accès coupés le 2 septembre",
     );
     await utilisateur.click(within(modale).getByRole("button", { name: "Clore" }));
@@ -619,7 +619,7 @@ describe("La file des constats", () => {
     // vidé le champ envoyé, si bien qu'il faut une saisie postérieure au refus pour voir
     // si le formulaire a été remonté. C'est la réouverture qui coûte, changer de ligne
     // remonte le formulaire de toute façon.
-    const champ = within(modale).getByLabelText(/Ce qui a été fait/) as HTMLInputElement;
+    const champ = within(modale).getByLabelText(/Action effectuée/) as HTMLInputElement;
     expect(champ.value).toBe("");
     // user-event garde sa propre trace de la saisie, que la remise à zéro du formulaire
     // n'efface pas. Sans `clear`, il taperait à la suite de la raison déjà envoyée.
@@ -634,7 +634,7 @@ describe("La file des constats", () => {
     // le verdict de la tentative précédente au-dessus d'un champ qu'on croit vierge.
     const rouverte = modaleDe(MODALE_CLOTURE);
     expect(within(rouverte).queryByText("Ce constat est déjà clos.")).toBeNull();
-    expect((within(rouverte).getByLabelText(/Ce qui a été fait/) as HTMLInputElement).value).toBe(
+    expect((within(rouverte).getByLabelText(/Action effectuée/) as HTMLInputElement).value).toBe(
       "",
     );
     expect(within(rouverte).getByText(COMPTE_PARTI.titre)).toBeDefined();
@@ -711,11 +711,9 @@ describe("le geste de tolérance dans la file des constats", () => {
 
     // Then la modale redit sur quoi elle porte, et dit ce que tolérer veut dire ici,
     // que la clôture ne dit pas.
-    expect(within(modale).getByText("github : m-marceau")).toBeDefined();
+    expect(within(modale).getByText("GitHub : m-marceau")).toBeDefined();
     expect(within(modale).getByText(COMPTE_PARTI.titre)).toBeDefined();
-    expect(
-      within(modale).getByText(/Tolérer ne dit pas que la situation est traitée/),
-    ).toBeDefined();
+    expect(within(modale).getByText(/L'écart est admis jusqu'à une date/)).toBeDefined();
 
     // And le champ de date porte la borne que le serveur a calculée, plutôt qu'une
     // calculée au rendu : deux horloges qui ne tombent pas sur le même jour feraient

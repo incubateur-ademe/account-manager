@@ -69,10 +69,10 @@ const RUNBOOK_LECTURE =
  * pas un registre.
  */
 const RUNBOOK_JETON =
-  "Générer le blob depuis le proxy à jetons restreints, en y posant le jeton d'API Scalingo, la cible et les chemins que cette étape nomme, le mode d'authentification « scalingo-exchange », et le terme en secondes. La page rend un blob et une clé. Remettre les deux à la personne, chacun par un canal différent, les deux valant l'accès ensemble et rien séparément. Saisir ensuite la fiche du compte machine depuis l'écran « Comptes de service », sur le système « scalingo », en y posant le détenteur et le terme porté par cette étape, et jamais la clé. Le proxy ne garde rien, et ce terme est la seule reprise qui existe.";
+  "Générer le blob depuis le proxy à jetons restreints, en y posant le jeton d'API Scalingo, la cible et les chemins que cette étape nomme, le mode d'authentification « scalingo-exchange », et le terme en secondes. La page rend un blob et une clé. Remettre les deux à la personne, chacun par un canal différent. L'accès exige les deux. Saisir ensuite la fiche du compte machine depuis l'écran « Comptes de service », sur le système « scalingo », en y posant le détenteur et le terme porté par cette étape, et jamais la clé. Le proxy ne garde rien, l'accès ne s'arrête qu'à ce terme.";
 
 const RUNBOOK_REPRISE_JETON =
-  "Ne pas faire tourner le jeton d'API Scalingo. Il est à portée compte entier, il est ce que chaque blob transporte chiffré, et il est celui de la collecte. Le faire tourner ne reprend pas un jeton à une personne, il éteint d'un coup tous les blobs vivants du parc, toutes les écritures et la lecture nocturne, jusqu'à ce que la nouvelle valeur soit posée et l'application redémarrée. Ce n'est pas une étape de départ, c'est un incident, et cela se décide ailleurs que dans un dossier. Le proxy n'offre ni révocation ni introspection. Il n'y a rien à appeler, rien à lister, et rien à couper. Attendre le terme est le seul recours, et un départ survenu avant ce terme ne se solde pas avant lui. Demander à la personne de détruire sa copie du blob et de sa clé, et vérifier que la fiche du compte machine porte bien le terme annoncé.";
+  "Ne pas faire tourner le jeton d'API Scalingo. Il couvre tout le compte, chaque blob le transporte chiffré et la collecte l'utilise. Le changer couperait tous les blobs vivants, les écritures et la lecture nocturne, jusqu'à la pose de la nouvelle valeur et au redémarrage de l'application. Une telle rotation se décide hors d'un dossier de départ. Le proxy ne permet ni de révoquer ni de lister les jetons émis. L'accès ne s'arrête qu'à son terme, et le départ ne se solde pas avant. Demander à la personne de détruire sa copie du blob et de sa clé, et vérifier que la fiche du compte machine porte le terme annoncé.";
 
 const RUNBOOK_TRANSFERT =
   "Depuis Paramètres > Collaborateurs de l'application, transférer la propriété au repreneur, qui doit déjà en être collaborateur. Scalingo peut laisser l'ancien propriétaire en collaboration, à retirer depuis le même écran.";
@@ -1042,7 +1042,7 @@ const CATALOGUE_DES_USAGES: Readonly<Record<CleDUsage, UsageDeJeton>> = {
 
 const NATURE = {
   description:
-    "Ce que cet accès ouvre : « collaboration » invite quelqu'un sur une application, « jeton » fait émettre un jeton restreint devant l'API.",
+    "Type d'accès : « collaboration » invite quelqu'un sur une application, « jeton » fait émettre un jeton restreint devant l'API.",
 };
 
 /**
@@ -1960,7 +1960,7 @@ export const CONTRAT_SCALINGO: ConnectorContract = {
       id: CREDENTIAL_FGP,
       source: "fgp",
       scopeNote:
-        "Adresse du proxy à jetons restreints, par lequel passe l'émission de jetons pour des tiers. Un blob rétrécit ce que peut faire son porteur, qui ne pourra appeler que les méthodes et les chemins listés à l'émission, sur une seule cible, et jusqu'à un terme. Il ne rétrécit pas ce que peut faire l'instance. Le jeton de compte Scalingo, à portée compte entier, voyage en clair jusqu'au proxy à l'émission et vit chiffré à l'intérieur du blob, si bien que l'instance le manipule en clair à chaque requête qu'elle relaie. Aucune révocation n'existe côté proxy, et un jeton émis se reprend en attendant son terme, par rien d'autre.",
+        "Adresse du proxy à jetons restreints, par lequel passe l'émission de jetons pour des tiers. Le porteur d'un blob ne peut appeler que les méthodes et les chemins listés à l'émission, sur une seule cible et jusqu'à un terme. L'instance manipule en clair le jeton de compte Scalingo, à portée compte entier, à l'émission et à chaque requête relayée. Le proxy n'offre aucune révocation, un jeton émis reste valable jusqu'à son terme.",
       // Ni nominatif ni personnel : c'est une adresse de service, et l'absence de jeton sur
       // la route de génération est un fait du proxy, pas un oubli de configuration.
       nominative: false,

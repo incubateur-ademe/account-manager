@@ -52,8 +52,8 @@ Chaque derive detectee se range d'un cote ou de l'autre. La meme regle vaut pour
 - **L'amendement tombe sous le sens** quand il aligne le document sur ce que le code tient deja,
   preuve a la ligne, sans rien trancher : une description que le lot date, un point ouvert qu'il
   referme, une affirmation que le code dement. Applique-le sans demander, et ecris-le dans la
-  description de PR, sous « Les decisions qui meritent une relecture », avec la section, la phrase
-  avant et la phrase apres.
+  description de PR, sous « Decisions a relire », avec la section, la phrase avant et la
+  phrase apres.
 - **L'amendement tranche** quand il pose, change ou retire une decision, un invariant, un contrat
   ou une regle, ou quand deux formulations engageraient deux choses differentes. Presente-le a
   l'utilisateur par `AskUserQuestion`, formulation proposee comprise, avec deux issues possibles :

@@ -180,7 +180,7 @@ export function Pointage({
             value={choix}
             disabled={!possible}
             onChange={(evenement) => setChoix(evenement.target.value)}
-            aria-label="Ce qui a été fait"
+            aria-label="État de l'étape"
           >
             <option value="fait">C'est fait</option>
             <option value={constat.valeur}>{constat.libelle}</option>
@@ -197,12 +197,12 @@ export function Pointage({
               required
               minLength={3}
               disabled={!possible}
-              placeholder={choix === "ignoree" ? "Pourquoi ?" : "Qu'est-ce qui a échoué ?"}
+              placeholder={choix === "ignoree" ? "Pourquoi ?" : "Raison de l'échec"}
               aria-label="Raison"
               {...messageObligatoire(
                 choix === "ignoree"
-                  ? "Dites pourquoi cette étape est écartée."
-                  : "Dites ce qui a échoué, sinon personne ne saura quoi reprendre.",
+                  ? "Indiquez pourquoi cette étape est écartée."
+                  : "Indiquez la raison de l'échec.",
               )}
             />
           </div>
@@ -256,14 +256,12 @@ export function Pointage({
  */
 const AVIS = {
   geste: {
-    objet:
-      "ce qui a été déclaré au-dessus dit que le geste a eu lieu, celui-ci dit ce que cela vaut",
+    consigne: "Votre avis sur cette déclaration",
     accepter: "La preuve est faite",
     refuser: "La preuve n'est pas faite",
   },
   ecart: {
-    objet:
-      "ce qui a été déclaré au-dessus dit pourquoi cette étape est écartée, celui-ci dit si cette raison tient",
+    consigne: "Votre avis sur la raison de l'écart",
     accepter: "L'écart est justifié",
     refuser: "L'écart n'est pas justifié",
   },
@@ -304,9 +302,7 @@ export function Validation({
     <form action={formAction} className={fr.cx("fr-mt-1w")}>
       <input type="hidden" name="etapeId" value={etapeId} />
 
-      <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
-        Votre avis sur cette déclaration : {mots.objet}.
-      </p>
+      <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>{mots.consigne}</p>
 
       <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
         <div className={fr.cx("fr-col-12", "fr-col-md-4")}>
@@ -317,7 +313,7 @@ export function Validation({
             value={choix}
             disabled={!possible}
             onChange={(evenement) => setChoix(evenement.target.value)}
-            aria-label="Ce que vaut cette déclaration"
+            aria-label="Verdict du contrôle"
           >
             <option value="accepter">{mots.accepter}</option>
             <option value="refuser">{mots.refuser}</option>
@@ -332,9 +328,9 @@ export function Validation({
               required
               minLength={3}
               disabled={!possible}
-              placeholder="Qu'est-ce qui manque ?"
+              placeholder="Élément manquant"
               aria-label="Motif du refus"
-              {...messageObligatoire("Dites ce qui manque.")}
+              {...messageObligatoire("Indiquez l'élément manquant pour refuser.")}
             />
           </div>
         ) : null}
@@ -529,7 +525,7 @@ export function BoutonClore({ dossierId, cloturable }: { dossierId: string; clot
       <modaleCloture.Component titleAs="h2" title="Clore ce dossier ?">
         {cloturable ? (
           <p className={fr.cx("fr-text--sm")}>
-            Un dossier clos ne se rouvre pas. Ce qui reste à faire devra passer par un nouveau
+            Un dossier clos ne se rouvre pas. Pour les étapes restantes, il faudra ouvrir un nouveau
             dossier.
           </p>
         ) : (

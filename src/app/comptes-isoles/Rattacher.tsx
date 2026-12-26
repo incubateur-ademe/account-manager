@@ -91,8 +91,8 @@ export function Rattacher({
               lit comme une étiquette ou un filtre, pas comme une action, et rien dans
               sa forme ne dit qu'un clic tranche pour de bon. */}
           <p className={fr.cx("fr-text--sm", "fr-mb-1w")}>
-            Un clic vaut décision, journalisée à votre nom. Le compte pourra dès lors justifier une
-            révocation.
+            Un clic rattache le compte, et la décision est journalisée à votre nom. Le compte pourra
+            ensuite justifier une révocation.
           </p>
           {groupes.map((groupe) => (
             <div className={fr.cx("fr-mb-1w")} key={groupe.motif}>
@@ -158,7 +158,7 @@ export function Rattacher({
         <RadioButtons
           small
           orientation="horizontal"
-          legend="Ou déclarer ce compte, si rien ne le porte encore"
+          legend="Ou déclarer ce compte, s'il n'a pas encore de fiche"
           hintText="Un bot et une personne ne se déclarent pas au même endroit, et se confondent facilement."
           options={[
             {
@@ -231,7 +231,7 @@ export function Rattacher({
             />
             <Input
               label="Usage"
-              hintText="Ce que ce compte fait, en une phrase lisible dans deux ans"
+              hintText="Usage du compte, en une phrase"
               nativeInputProps={{ name: "purpose", required: true }}
             />
             <Input
@@ -245,7 +245,7 @@ export function Rattacher({
             />
             <Input
               label="Revue tous les"
-              hintText="En jours. Un compte machine n'a pas de fin de mission, c'est la revue qui le remet en question."
+              hintText="En jours."
               nativeInputProps={{
                 name: "reviewEveryDays",
                 type: "number",

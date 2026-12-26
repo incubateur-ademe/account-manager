@@ -9,6 +9,7 @@ import type { LigneDInventaire } from "@/core/inventaire";
 import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
 import { echeanceEffective, startupsEffectives } from "@/core/rattachement-startup";
 import { statutDePersonne } from "@/core/statut";
+import { NOMMAGE } from "@/lib/acces";
 import { prisma } from "@/lib/db";
 import { chargerInventaire, FENETRE_JOURNAL_JOURS } from "@/lib/inventaire";
 import { policy } from "@/lib/policy";
@@ -165,10 +166,10 @@ export default async function AccueilPage() {
           as="h2"
           severity="warning"
           className={fr.cx("fr-mb-3w")}
-          title="Ce que montre cet outil n'est plus à jour"
+          title="Données non à jour"
           description={
             fraicheur.heures === null
-              ? "Aucune collecte n'a encore abouti. Ces écrans ne disent rien des accès réels."
+              ? "Aucune collecte n'a encore abouti. Ces écrans ne reflètent pas les accès réels."
               : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${thresholds.collectStaleHours} heures admises. Les échéances et les constats affichés datent de ce moment-là.`
           }
         />
@@ -187,12 +188,12 @@ export default async function AccueilPage() {
           description={
             <>
               <p className={fr.cx("fr-mb-1w")}>
-                Une fiche sans compte sur ces systèmes ne dit rien des accès réels.
+                Une personne sans compte affiché peut y avoir un accès.
               </p>
               <ul className={fr.cx("fr-mb-0")}>
                 {muets.map((muet) => (
                   <li key={muet.provider}>
-                    <strong>{muet.provider}</strong>{" "}
+                    <strong>{NOMMAGE.systeme(muet.provider)}</strong>{" "}
                     {muet.raison === "echec"
                       ? "a échoué à la dernière collecte"
                       : muet.raison === "non-lu"
@@ -256,8 +257,7 @@ export default async function AccueilPage() {
         <h2>Inventaire</h2>
 
         <p className={fr.cx("fr-text--sm")}>
-          Le tableau et les chiffres qui suivent sortent de la dernière collecte, jamais de l'état
-          du jour.
+          Le tableau et les chiffres qui suivent datent de la dernière collecte.
         </p>
 
         <p className={fr.cx("fr-text--sm")}>
@@ -275,10 +275,10 @@ export default async function AccueilPage() {
             "Dont administrateurs",
             "Dont membres",
             "Invitations en attente",
-            "Ce que vaut cette ligne",
+            "Dernière lecture",
           ]}
           data={inventaire.systemes.map((ligne) => [
-            <code key="s">{ligne.provider}</code>,
+            NOMMAGE.systeme(ligne.provider),
             ligne.comptes === null ? "non observé" : ligne.comptes,
             nombre(ligne, ligne.administrateurs),
             nombre(ligne, ligne.membres),
@@ -334,7 +334,7 @@ export default async function AccueilPage() {
             <Tile
               titleAs="h3"
               title={`${inventaire.startups.suivies} startup${inventaire.startups.suivies > 1 ? "s" : ""}`}
-              desc={`Dont ${inventaire.startups.terminales} en phase terminale portent encore quelqu'un, sans accès justifié.`}
+              desc={`Dont ${inventaire.startups.terminales} en phase terminale ${inventaire.startups.terminales > 1 ? "portent" : "porte"} encore quelqu'un, sans accès justifié.`}
               linkProps={{ href: "/startups" }}
               orientation="horizontal"
             />

@@ -123,7 +123,7 @@ describe("ce que le bloc de lancement dit à qui s'apprête à cliquer", () => {
     // Then et il dit où lire ce qui aurait été appelé. Sans cette queue de phrase, un
     // lancement en simulation passe pour un clic sans effet, alors que le journal porte
     // le détail étape par étape.
-    expect(simulee).toContain("le journal dit étape par étape ce qui aurait été appelé");
+    expect(simulee).toContain("Le journal liste, étape par étape, les appels simulés");
 
     // Given un lancement réel où trois appels sont partis et cinq étapes se sont
     // terminées : le décompte réunit celles que la vérification a soldées et celles
@@ -142,7 +142,7 @@ describe("ce que le bloc de lancement dit à qui s'apprête à cliquer", () => {
     expect(reelle).toContain("5 étapes terminées en tout");
     expect(reelle).not.toContain("sans appel d'écriture");
     expect(reelle).not.toContain("sans aucun appel d'écriture");
-    expect(reelle).toContain("celles que la vérification a trouvées déjà en place comprises");
+    expect(reelle).toContain("y compris celles déjà en place");
     expect(reelle).toContain("1 étape en échec.");
 
     // Then les accords suivent les nombres des deux côtés, un compte rendu au pluriel
@@ -150,7 +150,7 @@ describe("ce que le bloc de lancement dit à qui s'apprête à cliquer", () => {
     expect(
       compteRendu({ simulation: false, executees: 1, soldees: 1, echecs: 2, remises: [] }),
     ).toBe(
-      "1 appel parti vers les systèmes couverts. 1 étape terminée en tout, celles que la vérification a trouvées déjà en place comprises. 2 étapes en échec.",
+      "1 appel parti vers les systèmes couverts. 1 étape terminée en tout, y compris celles déjà en place. 2 étapes en échec.",
     );
   });
 
@@ -159,26 +159,24 @@ describe("ce que le bloc de lancement dit à qui s'apprête à cliquer", () => {
     // Then il se dit par ce qu'il fait et par ce qu'il refuse, jamais par son nom :
     // ce qui est déjà en place ne coûte aucun appel, et un état inattendu n'est jamais
     // exécuté, parce que redonner un accès déjà ouvert change le rôle en place
-    expect(LIBELLE_LANCEMENT.verification).toContain("que le système concerné sait relire");
-    expect(LIBELLE_LANCEMENT.verification).toContain("n'est jamais exécutée");
-    expect(LIBELLE_LANCEMENT.verification).toContain("changerait le rôle en place");
+    expect(LIBELLE_LANCEMENT.verification).toContain("que le système concerné permet de relire");
+    expect(LIBELLE_LANCEMENT.verification).toContain("n'est pas exécutée");
 
     // Then elle ne promet la relecture ni de toutes les étapes ni de celles qui se font
     // à la main. Une étape qui vient d'un modèle ne relève d'aucun système : rien ne la
     // relit, et la promesse inverse enverrait quelqu'un vérifier à la place de l'outil
     // une charte que l'outil n'a jamais regardée.
     expect(LIBELLE_LANCEMENT.verification).not.toMatch(/[Cc]haque étape est vérifiée/u);
-    expect(LIBELLE_LANCEMENT.verification).toContain("n'est relue par personne");
-    expect(LIBELLE_LANCEMENT.verification).toContain("c'est à vous de constater");
+    expect(LIBELLE_LANCEMENT.verification).toContain("ne sont pas relues");
+    expect(LIBELLE_LANCEMENT.verification).toContain("vérifiez-les vous-même");
 
     // Then « déjà en place » ne veut pas dire « terminée » quand un contrôleur est
     // nommé : l'étape attend son second regard comme les autres, et l'écran du dossier
     // dit déjà qu'un dossier ne se clôt pas tant qu'il n'a pas eu lieu. Deux écrans du
     // même produit qui se contredisent sur cet état-là, c'est celui-ci qui mentait.
     expect(LIBELLE_LANCEMENT.verification).toContain(
-      "est terminée sans le moindre appel, sauf si quelqu'un doit la contrôler",
+      "est terminée sans appel, sauf si elle attend un contrôle",
     );
-    expect(LIBELLE_LANCEMENT.verification).toContain("second regard");
 
     // Given un plan qui pose des termes, que la confrontation du lancement ne regarde pas
     // Then la phrase dit quand les lire plutôt que ce qui les en tient hors
@@ -244,27 +242,31 @@ describe("ce que l'écran promet d'une clé qu'il ne montrera qu'une fois", () =
     // Then l'affichage unique se dit sans nuance, et il nomme les endroits qui ne la
     // gardent pas : un opérateur qui croirait pouvoir la relire ailleurs ne la
     // recopierait pas maintenant, seul moment où c'est possible
-    expect(LIBELLE_REMISE.unSeulAffichage).toContain("une fois et une seule");
+    expect(LIBELLE_REMISE.unSeulAffichage).toContain("ne s'affiche qu'une fois");
     expect(LIBELLE_REMISE.unSeulAffichage).toContain("ni son journal");
-    expect(LIBELLE_REMISE.unSeulAffichage).toContain("plus personne ne pourra la relire");
+    expect(LIBELLE_REMISE.unSeulAffichage).toContain("ne la conservent");
 
     // Then la perte a une suite, et c'est celle que le code tient : réémettre, en
     // sachant que le jeton d'aujourd'hui vivra jusqu'à son terme
-    expect(LIBELLE_REMISE.perdue).toContain("ne se retrouve pas");
-    expect(LIBELLE_REMISE.perdue).toContain("émettre un nouveau jeton");
+    expect(LIBELLE_REMISE.perdue).toContain("Si elle est perdue");
+    expect(LIBELLE_REMISE.perdue).toContain("émettez un nouveau jeton");
     expect(LIBELLE_REMISE.perdue).toContain("jusqu'à son terme");
 
     // Then toute phrase qui parle de relire la clé ou de la retrouver dit que c'est
     // impossible. C'est la promesse la plus facile à trahir de ce bloc, et la seule
     // dont personne ne pourra constater la fausseté avant d'en avoir besoin
-    for (const phrase of deLaRemise.filter((une) => /relire|retrouve/u.test(une))) {
-      expect(phrase).toMatch(/plus personne ne pourra la relire|ne se retrouve pas/u);
+    const surLaRelecture = deLaRemise.filter((une) => /lisible|conservent/u.test(une));
+    expect(surLaRelecture).not.toEqual([]);
+    for (const phrase of surLaRelecture) {
+      expect(phrase).toMatch(/n'est plus lisible|ne la conservent/u);
     }
 
     // Then toute phrase qui parle de révocation la nie : rien, ni ici ni là-bas, ne
     // reprend un jeton émis avant son terme
-    for (const phrase of deLaRemise.filter((une) => /révoqu/u.test(une))) {
-      expect(phrase).toMatch(/rien ne sait ni le révoquer/u);
+    const surLaRevocation = deLaRemise.filter((une) => /révoqu|révocation/u.test(une));
+    expect(surLaRevocation).not.toEqual([]);
+    for (const phrase of surLaRevocation) {
+      expect(phrase).toMatch(/sans révocation possible/u);
     }
 
     // Given une émission réussie dont la fiche n'a pas pu s'écrire ici
@@ -276,7 +278,7 @@ describe("ce que l'écran promet d'une clé qu'il ne montrera qu'une fois", () =
 
     // Then il dit que la page porte la seule copie du jeton, et ce qu'on perd en
     // fermant l'onglet : non pas un accès, mais la trace qu'un accès existe
-    expect(LIBELLE_REMISE.echec.seuleCopie).toContain("la seule copie du jeton lui-même");
-    expect(LIBELLE_REMISE.echec.seuleCopie).toContain("plus rien ne dira qu'un jeton a été émis");
+    expect(LIBELLE_REMISE.echec.seuleCopie).toContain("la seule copie du jeton");
+    expect(LIBELLE_REMISE.echec.seuleCopie).toContain("il ne restera aucune trace de son émission");
   });
 });

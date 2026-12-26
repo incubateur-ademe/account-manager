@@ -218,11 +218,11 @@ export function poseAdmissible(
   if (demande.cible === null) {
     return {
       possible: false,
-      raison: "Cet écart ne se tolère pas. Il porte sur ce qui a été déclaré, pas sur un accès.",
+      raison: "Cet écart ne se tolère pas. Il porte sur une déclaration, pas sur un accès.",
     };
   }
   if (demande.raison.trim().length < 3) {
-    return { possible: false, raison: "Dites pourquoi cet écart est admis." };
+    return { possible: false, raison: "Indiquez la raison de cette tolérance." };
   }
 
   const jour = jourMetier(maintenant);

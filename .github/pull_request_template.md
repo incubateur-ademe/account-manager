@@ -11,18 +11,20 @@ Ajouter `!` avant les deux points pour une rupture : `feat!: ...`.
 Pas de scope : aucun commit de ce depot n'en porte.
 
 Supprimer les sections qui ne servent pas. Une PR d'une ligne n'a pas besoin de six titres.
+Titres et puces suivent les règles des textes d'écran de CLAUDE.md : groupe nominal court,
+jamais « Ce que » ni « Ce qui », aucune justification après deux-points.
 -->
 
-## Ce que ça change, et pourquoi
+## Contexte
 
 <!--
-Le pourquoi d'abord. Le quoi se lit dans le diff, le pourquoi ne se lit nulle part
-ailleurs et c'est lui qu'on cherchera quand ce code surprendra quelqu'un.
+Le problème d'abord, en une ou deux phrases, puis les changements en puces.
+Le diff montre déjà le code modifié. La raison ne se lit qu'ici.
 -->
 
 Closes #
 
-## Les décisions qui méritent une relecture
+## Décisions à relire
 
 <!--
 Ce qui a été tranché et qui aurait pu l'être autrement : une règle métier, un choix qui
@@ -38,7 +40,7 @@ main, dans un navigateur ou sur une base collectée, et ce qui ne l'a pas été.
 Un « non vérifié » écrit vaut mieux qu'un silence qui se lira comme un « vérifié ».
 -->
 
-## Ce qui reste ouvert
+## Points ouverts
 
 <!--
 Les défauts croisés sans les traiter, les points à trancher plus tard, ce qu'une issue

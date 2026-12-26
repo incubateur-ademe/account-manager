@@ -18,7 +18,7 @@ function Inventaire({ fusion }: { fusion: ApercuFusion }) {
       fusion.comptes.length === 0
         ? "aucun"
         : fusion.comptes
-            .map((compte) => `${compte.provider} ${compte.handle} (${compte.methode})`)
+            .map((compte) => `${compte.systeme} ${compte.handle} (${compte.methode})`)
             .join(", ")
     }`,
     `${fusion.constatsMigres} constat${fusion.constatsMigres > 1 ? "s" : ""} déplacé${fusion.constatsMigres > 1 ? "s" : ""}, dont ${fusion.clesReecrites} réattribué${fusion.clesReecrites > 1 ? "s" : ""} au nouvel identifiant et ${fusion.constatsFermes} fermé${fusion.constatsFermes > 1 ? "s" : ""} faute de place, leur clé étant déjà prise`,
@@ -41,8 +41,7 @@ function Inventaire({ fusion }: { fusion: ApercuFusion }) {
       </ul>
       {fusion.doublons.length > 0 ? (
         <p className={fr.cx("fr-mb-1w")}>
-          Les deux fiches ont un compte sur{" "}
-          {fusion.doublons.map((doublon) => doublon.provider).join(", ")}. La fiche cible en portera
+          Les deux fiches ont un compte sur {fusion.doublons.join(", ")}. La fiche cible en portera
           plusieurs sur le même système.
         </p>
       ) : null}
@@ -68,8 +67,7 @@ function Inventaire({ fusion }: { fusion: ApercuFusion }) {
         <p className={fr.cx("fr-mb-1w")}>Sa surcharge d'appartenance suit sur la fiche cible.</p>
       ) : null}
       <p className={fr.cx("fr-mb-0")}>
-        Un compte rattaché par ressemblance le reste, et ne pourra toujours pas justifier une
-        coupure.
+        Un compte rattaché par ressemblance ne pourra toujours pas justifier une coupure.
       </p>
     </>
   );
@@ -95,7 +93,7 @@ export function Identifiant({ username }: { username: string }) {
 
       <Input
         label="Corriger l'identifiant"
-        hintText="Cet identifiant a été fabriqué ici, faute de fiche beta.gouv. Le corriger vers un vrai username fera adopter la fiche par la collecte, qui réécrira nom, login et adresses depuis l'espace-membre."
+        hintText="Identifiant provisoire, créé ici faute de fiche beta.gouv. Avec un username beta.gouv, la collecte remplacera nom, login et adresses par ceux de l'espace-membre."
         nativeInputProps={{
           name: "nouveau",
           required: true,
@@ -128,8 +126,8 @@ export function Identifiant({ username }: { username: string }) {
             description={
               <>
                 <p className={fr.cx("fr-mb-1w")}>
-                  Confirmer fait passer tout ce qui suit sur « {fusion.cible} », et «{" "}
-                  {fusion.source} » disparaît. Le geste est tracé et ne se défait pas.
+                  Confirmer transfère les éléments suivants vers « {fusion.cible} », et «{" "}
+                  {fusion.source} » disparaît. La fusion est journalisée et irréversible.
                 </p>
                 <Inventaire fusion={fusion} />
               </>

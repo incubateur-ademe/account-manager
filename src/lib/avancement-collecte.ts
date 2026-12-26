@@ -7,7 +7,7 @@ import {
   type EtapePrevue,
   lancementTenuPourPerdu,
 } from "@/core/avancement-collecte";
-import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
+import { FOURNISSEUR_PERIMETRE, NOM_DU_PERIMETRE } from "@/core/collecte";
 import { prisma } from "@/lib/db";
 import { PEREMPTION_MINUTES } from "@/lib/sync/releves-ouverts";
 
@@ -22,7 +22,7 @@ function etapesPrevues(trace: unknown): EtapePrevue[] {
   return [
     {
       cle: FOURNISSEUR_PERIMETRE,
-      nom: "Référentiel des personnes",
+      nom: NOM_DU_PERIMETRE,
       titre: "Lecture du référentiel des personnes",
     },
     ...connecteursRetenus(choix.success ? choix.data.systemes : null).map(({ contract }) => ({

@@ -375,11 +375,11 @@ describe("un scope qui ne s'applique pas arrête la construction, jamais l'exéc
     // choisisse : l'échéance étant hors empreinte, elle ne se découvre pas plus tard
     expect(choix.offerts[0]?.ouvre).toEqual([
       {
-        systeme: "github",
+        systeme: "GitHub",
         scope: JSON.stringify(DEVELOPPEUSE.accesses[0]?.scope),
         echeance: "180 jours d'accès",
       },
-      { systeme: "notion", scope: "{}", echeance: "sans échéance" },
+      { systeme: "Notion", scope: "{}", echeance: "sans échéance" },
     ]);
   });
 });

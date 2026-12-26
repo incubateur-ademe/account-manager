@@ -39,7 +39,7 @@ export function peutExecuter(etat: EtatPlan): Verdict {
  * tient, un geste hors dossier n'ayant aucun dossier à clore.
  */
 export const ISSUE_DOSSIER =
-  "Cochez à la main ce qui a été fait, marquez le reste comme écarté avec sa raison, clôturez ce dossier, puis rouvrez-en un pour repartir d'un plan à jour.";
+  "Cochez les étapes faites, écartez les autres avec leur raison, clôturez ce dossier, puis ouvrez-en un nouveau.";
 
 const NE_SE_RECALCULE_PLUS = "Un plan confirmé ne se recalcule plus.";
 
@@ -59,7 +59,7 @@ export function annonceDeRefus(constat: string, issue: string): string {
 }
 
 export const ISSUE_GESTE =
-  "Cochez à la main ce qui a été fait, puis reposez ce geste pour repartir d'un plan à jour.";
+  "Cochez les étapes faites, puis reposez ce geste pour repartir d'un plan à jour.";
 
 /**
  * Un plan cesse de valoir de deux façons qu'il ne faut pas confondre, et la seconde
@@ -104,7 +104,7 @@ export function refusDEcart(
   issue: string,
 ): string | null {
   if (confirmedDigest === null) {
-    return "Ce plan ne porte aucune empreinte confirmée. Rien ne dit ce qui a été approuvé. Recalculez-le, puis confirmez-le.";
+    return "Ce plan ne porte aucune empreinte confirmée. Recalculez-le, puis confirmez-le.";
   }
   if (confirmedDigest === empreinteActuelle) {
     return null;
@@ -113,7 +113,7 @@ export function refusDEcart(
   return `${ECART} Rien n'a été exécuté, et un plan confirmé ne se recalcule plus. ${issue}`;
 }
 
-const ECART = "Ce plan ne décrit plus ce qui a été approuvé.";
+const ECART = "Ce plan diffère de celui qui a été approuvé.";
 
 export function ecartConstate(
   confirmedDigest: string | null,

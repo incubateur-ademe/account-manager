@@ -16,7 +16,7 @@ const CAUSE_ORPHELIN = (identifiant: "leur identifiant" | "cet identifiant"): st
 export const MODELE = {
   /** Ce qu'une modification fait, et ce qu'elle ne fait pas, aux plans qui existent. */
   effetSurLesPlans:
-    "Modifier un modèle ne change aucun plan déjà calculé. Ses étapes sont figées à sa création. Un brouillon se découvrira obsolète, et un recalcul le répare. Un plan confirmé gardera les siennes et dira ce qui n'y figure pas.",
+    "Modifier un modèle ne change aucun plan déjà calculé. Un brouillon devient obsolète, recalculez-le. Un plan confirmé garde ses étapes et signale celles qui lui manquent.",
 
   /**
    * Ce que devient une étape de startup quand l'incubateur ferme le moment. Le nombre
@@ -39,25 +39,24 @@ export const MODELE = {
    * qui le pose. La cause n'a pas sa place ici, un texte d'écran disant quoi faire.
    */
   secondRegard: {
-    titre: "Aucune étape de départ n'attend de second regard",
+    titre: "Aucune étape de départ n'est contrôlée",
     quoiFaire:
-      "Une étape de départ sans contrôleur se déclare faite par la personne même qu'elle concerne. Posez un contrôleur sur les étapes de départ confiées à la personne concernée.",
+      "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de départ qui lui sont confiées.",
   },
 
   orphelins: {
-    plusieurs: `Les plans déjà calculés gardent leurs étapes. ${CAUSE_ORPHELIN("leur identifiant")} Rien d'autre que cette liste ne mène à eux.`,
+    plusieurs: `Les plans déjà calculés gardent leurs étapes. ${CAUSE_ORPHELIN("leur identifiant")} Ils ne sont accessibles que depuis cette liste.`,
     seul: `${CAUSE_ORPHELIN("cet identifiant")} Redéclarez ces étapes sous le bon identifiant, puis retirez celles-ci.`,
   },
 
   champs: {
-    titre:
-      "Deux modèles qui écrivent le même titre demandent le même geste, qui n'entrera qu'une fois dans un plan.",
-    critere: "Ce qu'il faut constater pour cocher. Obligatoire.",
+    titre: "Deux étapes au titre identique ne comptent qu'une fois dans un plan.",
+    critere: "Obligatoire. Critère à vérifier avant de cocher.",
     acteur: "Quel que soit ce choix, un opérateur pourra toujours cocher à sa place.",
     controleur: (memeRole: boolean): string =>
       memeRole
-        ? "Tant que ce regard n'a pas eu lieu, l'étape n'est pas terminée et le dossier ne se clôt pas. Le même rôle des deux côtés exigera deux opérateurs différents, sur n'importe quel dossier."
-        : "Tant que ce regard n'a pas eu lieu, l'étape n'est pas terminée et le dossier ne se clôt pas.",
+        ? "Sans ce contrôle, l'étape n'est pas terminée et le dossier ne peut pas être clos. Le même rôle des deux côtés exigera deux opérateurs différents, sur n'importe quel dossier."
+        : "Sans ce contrôle, l'étape n'est pas terminée et le dossier ne peut pas être clos.",
     /**
      * Le contrôle qu'un changement d'acteur vient de rendre impossible, et que le
      * formulaire retire donc de lui-même. Sans cette phrase, le retrait passe pour une
@@ -65,7 +64,7 @@ export const MODELE = {
      * croyait lui avoir posé.
      */
     controleurRetire: (controleur: Acteur, acteur: Acteur): string =>
-      `Le contrôle par ${LIBELLE_ACTEUR[controleur]} a été retiré. Il ne s'applique pas à ce que fait ${LIBELLE_ACTEUR[acteur]}. Choisissez-en un autre, ou laissez cette étape se croire sur parole.`,
+      `Le contrôle par ${LIBELLE_ACTEUR[controleur]} a été retiré. Il ne s'applique pas à une étape faite par ${LIBELLE_ACTEUR[acteur]}. Choisissez-en un autre, ou laissez cette étape sans contrôle.`,
 
     /**
      * Ce qui remplace la case « sans cette valeur » tant qu'aucun libellé n'est saisi.
@@ -74,11 +73,11 @@ export const MODELE = {
      * rechargement, ce qui est exactement le geste d'un réglage qui ne prend pas.
      */
     saisieSansValeur:
-      "Aucune valeur n'est demandée au moment de cocher ; la case suffira à déclarer cette étape faite. Donnez un libellé à gauche pour en attendre une.",
+      "Aucune valeur n'est demandée au moment de cocher. Pour en demander une, donnez un libellé à gauche.",
 
     saisieLibelle: "Valeur demandée au moment de cocher",
     saisie:
-      "Facultatif. Le libellé de ce qu'on demandera de saisir, par exemple « Date de signature ». Laissez vide si cocher suffit.",
+      "Facultatif. Libellé du champ à remplir, par exemple « Date de signature ». Laissez vide si cocher suffit.",
   },
 
   saisieIllisible:
@@ -94,7 +93,7 @@ export const MODELE = {
    * reprend pas, et rien d'autre sur cet écran ne le montrerait.
    */
   dejaDemandee: (titre: string, sansControle: boolean): string =>
-    `« ${titre} » est déjà demandée par l'incubateur${sansControle ? ", sans le second regard posé ici" : ""}. Seul son exemplaire entre dans les plans.`,
+    `« ${titre} » est déjà demandée par l'incubateur${sansControle ? ", sans le contrôle prévu ici" : ""}. Seul son exemplaire entre dans les plans.`,
 
   /** Ce qu'un plan porte en plus des étapes que cet écran montre. */
   ceQuUnPlanAjoute:

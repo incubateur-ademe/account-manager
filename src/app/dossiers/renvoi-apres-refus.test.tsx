@@ -65,7 +65,7 @@ describe("une liste déroulante après un refus", () => {
       />,
     );
     const utilisateur = userEvent.setup();
-    const liste = screen.getByLabelText("Ce qui a été fait");
+    const liste = screen.getByLabelText("État de l'étape");
     await utilisateur.selectOptions(liste, "echec");
     await utilisateur.type(screen.getByLabelText("Raison"), "La console refuse le retrait");
 
@@ -77,7 +77,7 @@ describe("une liste déroulante après un refus", () => {
     // par un rendu plus tardif que celui où le refus paraît
     expect(vi.mocked(pointerEtape)).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => {
-      expect(aEnvoyer(screen.getByLabelText("Ce qui a été fait"))).toMatchObject({
+      expect(aEnvoyer(screen.getByLabelText("État de l'étape"))).toMatchObject({
         pointage: "echec",
       });
     });
@@ -90,7 +90,7 @@ describe("une liste déroulante après un refus", () => {
 
     // Then la liste renvoie encore l'échec
     await vi.waitFor(() => {
-      expect(aEnvoyer(screen.getByLabelText("Ce qui a été fait"))).toMatchObject({
+      expect(aEnvoyer(screen.getByLabelText("État de l'étape"))).toMatchObject({
         pointage: "echec",
       });
     });
@@ -100,10 +100,7 @@ describe("une liste déroulante après un refus", () => {
     // Given une déclaration soumise au regard, et un valideur qui la refuse avec un motif
     render(<Validation etapeId="etape-1" ecart={false} possible raison={null} />);
     const utilisateur = userEvent.setup();
-    await utilisateur.selectOptions(
-      screen.getByLabelText("Ce que vaut cette déclaration"),
-      "refuser",
-    );
+    await utilisateur.selectOptions(screen.getByLabelText("Verdict du contrôle"), "refuser");
     await utilisateur.type(screen.getByLabelText("Motif du refus"), "Le badge n'est pas rendu");
 
     // When le serveur refuse
@@ -116,7 +113,7 @@ describe("une liste déroulante après un refus", () => {
     for (const envois of [1, 2]) {
       await vi.waitFor(() => expect(vi.mocked(validerEtape)).toHaveBeenCalledTimes(envois));
       await vi.waitFor(() => {
-        expect(aEnvoyer(screen.getByLabelText("Ce que vaut cette déclaration"))).toMatchObject({
+        expect(aEnvoyer(screen.getByLabelText("Verdict du contrôle"))).toMatchObject({
           verdict: "refuser",
         });
       });

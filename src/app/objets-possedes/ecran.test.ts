@@ -26,7 +26,10 @@ const base = vi.hoisted(() => ({
 
 vi.mock("@/lib/session", async () => (await import("@/test/doubles/session")).sessionDe());
 
-vi.mock("@/connectors", () => ({ CONNECTEURS: base.connecteurs }));
+vi.mock("@/connectors", () => ({
+  CONNECTEURS: base.connecteurs,
+  connecteur: (cle: string) => base.connecteurs.find(({ contract }) => contract.key === cle),
+}));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -372,7 +375,7 @@ describe("l'écran des objets possédés", () => {
     expect(lu(sansRecensement)).toContain("Aucun système couvert ne recense les objets possédés.");
     expect(liens(sansRecensement)).toContainEqual({
       href: "/systemes",
-      texte: "Ce que chaque système sait faire",
+      texte: "Capacités par système",
     });
     expect(sectionsRendues(sansRecensement)).toEqual([]);
     expect(lu(sansRecensement)).not.toContain("Aucun objet possédé relevé");

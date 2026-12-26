@@ -103,7 +103,7 @@ export function RattacherStartup({
           className={fr.cx("fr-mb-2w")}
           severity="info"
           small
-          description="Cette startup ne fait plus partie de l'incubateur à la dernière collecte. Le rattachement reste possible, sa dernière phase connue continuant de faire foi."
+          description="Cette startup ne fait plus partie de l'incubateur à la dernière collecte. Le rattachement reste possible, sur la base de sa dernière phase connue."
         />
       ) : null}
 

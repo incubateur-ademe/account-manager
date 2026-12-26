@@ -44,15 +44,15 @@ function ChoixDeProfil({ profils, pending }: { profils: ChoixDeProfils; pending:
     <>
       {lus === null ? (
         <p className={fr.cx("fr-text--sm")}>
-          Le fichier de politique n'a pas pu être lu. Le dossier s'ouvre quand même, et son plan
-          n'ouvrira rien sur les systèmes couverts.
+          Le fichier de politique n'a pas pu être lu. Le dossier s'ouvrira sans accès aux systèmes
+          couverts.
         </p>
       ) : null}
 
       {lus !== null && lus.offerts.length === 0 ? (
         <p className={fr.cx("fr-text--sm")}>
-          Aucun profil applicable n'est déclaré. Ce dossier n'ouvrira rien sur les systèmes
-          couverts, et son plan ne portera que ce que les modèles d'arrivée déclarent.
+          Aucun profil applicable n'est déclaré. Le plan ne contiendra que les étapes des modèles
+          d'arrivée.
         </p>
       ) : null}
 
@@ -63,8 +63,8 @@ function ChoixDeProfil({ profils, pending }: { profils: ChoixDeProfils; pending:
           <label className={fr.cx("fr-label")} htmlFor={champ}>
             Profil appliqué
             <span className={fr.cx("fr-hint-text")}>
-              Il dit quel accès ouvrir sur quel système. Sans lui, le plan ne portera que ce que les
-              modèles déclarent.
+              Définit les accès à ouvrir par système. Sans profil, le plan ne contiendra que les
+              étapes des modèles.
             </span>
           </label>
           <select
@@ -111,8 +111,8 @@ function ChoixDeProfil({ profils, pending }: { profils: ChoixDeProfils; pending:
       ) : null}
 
       <p className={fr.cx("fr-text--sm")}>
-        Les profils viennent du fichier de politique, lu une seule fois au démarrage du serveur. Un
-        profil ajouté ou corrigé depuis n'apparaîtra qu'après un redémarrage.
+        Un profil ajouté ou corrigé dans le fichier de politique n'apparaît qu'après un redémarrage
+        du serveur.
       </p>
     </>
   );
@@ -146,8 +146,8 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
     <>
       <p className={fr.cx("fr-text--sm")}>{mots.ouvertureExplication}</p>
       <p className={fr.cx("fr-text--sm")}>
-        Le geste est tracé à votre nom. Si un dossier de ce sens est déjà ouvert sur cette personne,
-        vous y serez ramené plutôt que d'en créer un second.
+        L'ouverture est journalisée à votre nom. Si un dossier du même type est déjà ouvert pour
+        cette personne, vous y serez redirigé.
       </p>
 
       <form action={formAction}>

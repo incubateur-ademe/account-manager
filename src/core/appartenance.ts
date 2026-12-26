@@ -185,7 +185,7 @@ export const LIBELLE_APPARTENANCE: Record<
     libelle: "Dans l'incubateur, forcé",
     libelleCourt: "Forcé dans",
     precision:
-      "Un opérateur a décidé qu'elle en fait partie. Sa décision prime sur ce que les rattachements disent.",
+      "Un opérateur a décidé qu'elle en fait partie. Sa décision prime sur les rattachements.",
   },
   EXCLUSION_FORCEE: {
     libelle: "Hors incubateur, forcé",

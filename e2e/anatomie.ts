@@ -29,6 +29,7 @@ export interface Anatomie {
   readonly interactifs: number;
   readonly repetitions: readonly string[];
   readonly deborde: boolean;
+  readonly cellulesQuiDebordent: readonly string[];
 }
 
 export async function anatomieDe(page: Page): Promise<Anatomie> {
@@ -179,6 +180,50 @@ export async function anatomieDe(page: Page): Promise<Anatomie> {
       ).length;
     }
 
+    /*
+     * Un tableau à colonnes fixes ne s'élargit pas : un mot plus long que sa colonne se dessine
+     * par-dessus la voisine, sans que la page ne déborde. La mesure porte sur les rectangles du
+     * texte, la largeur de défilement d'une cellule comptant aussi les libellés réservés aux
+     * lecteurs d'écran, que personne ne voit dépasser. Un texte rogné par un parent ne compte que
+     * pour sa partie visible : le DSFR masque ainsi le libellé de ses boutons d'aide. Une entrée par
+     * tableau, et non par cellule, pour que le nombre de lignes semées ne change pas le compte.
+     */
+    const depasse = (cellule: Element): boolean => {
+      const { left, right } = cellule.getBoundingClientRect();
+      const textes = document.createTreeWalker(cellule, NodeFilter.SHOW_TEXT);
+      while (textes.nextNode()) {
+        const parent = textes.currentNode.parentElement;
+        if (parent === null || !seVoit(parent)) continue;
+        if (parent.closest(".fr-sr-only") !== null) continue;
+        if (getComputedStyle(parent).visibility === "hidden") continue;
+        let gauche = Number.NEGATIVE_INFINITY;
+        let droite = Number.POSITIVE_INFINITY;
+        for (let e: Element | null = parent; e !== null && e !== cellule; e = e.parentElement) {
+          if (getComputedStyle(e).overflowX === "visible") continue;
+          const cadre = e.getBoundingClientRect();
+          gauche = Math.max(gauche, cadre.left);
+          droite = Math.min(droite, cadre.right);
+        }
+        const etendue = document.createRange();
+        etendue.selectNodeContents(textes.currentNode);
+        for (const trait of etendue.getClientRects()) {
+          const debut = Math.max(trait.left, gauche);
+          const fin = Math.min(trait.right, droite);
+          if (fin > debut && (fin > right + 1 || debut < left - 1)) return true;
+        }
+      }
+      return false;
+    };
+    const cellulesQuiDebordent: string[] = [];
+    for (const table of document.querySelectorAll("table")) {
+      if (!seVoit(table)) continue;
+      const fautives = [...table.querySelectorAll("th, td")].filter((c) => seVoit(c) && depasse(c));
+      if (fautives[0] === undefined) continue;
+      cellulesQuiDebordent.push(
+        `${fautives.length} cellule(s) dans « ${texteDe(table.querySelector("caption") ?? table).slice(0, 40)} », dont « ${texteDe(fautives[0]).slice(0, 40)} »`,
+      );
+    }
+
     return {
       hauteur: hauteurPage,
       primaires: [...document.querySelectorAll("main .fr-btn")]
@@ -208,6 +253,7 @@ export async function anatomieDe(page: Page): Promise<Anatomie> {
         .filter(([, n]) => n > 1)
         .map(([texte, n]) => `${n}x  ${texte.slice(0, 90)}`),
       deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      cellulesQuiDebordent,
     };
   });
 }

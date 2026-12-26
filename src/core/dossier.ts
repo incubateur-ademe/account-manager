@@ -91,8 +91,7 @@ export function peutConfirmer(etat: EtatPlan, peremption: Peremption, etapes: nu
   if (peremption.perime) {
     return {
       possible: false,
-      raison:
-        "Ce plan a dépassé sa date de validité. Ce qu'il décrit a été constaté il y a trop longtemps.",
+      raison: "Ce plan a dépassé sa date de validité. Ses constats sont trop anciens.",
     };
   }
   if (peremption.obsolete) {
@@ -100,7 +99,7 @@ export function peutConfirmer(etat: EtatPlan, peremption: Peremption, etapes: nu
       possible: false,
       // Muet sur la cause, et pour les deux sens à la fois : l'écart d'un départ peut
       // venir d'une tolérance posée depuis, et non de ce que les systèmes rendent.
-      raison: "Ce plan ne décrit plus ce que l'outil calculerait aujourd'hui.",
+      raison: "Le calcul du jour donne une autre liste que ce plan.",
     };
   }
   return { possible: true };
@@ -364,7 +363,7 @@ export function peutValider(etape: EtapeAValider, valideur: ActeurNomme): Verdic
   if (valideur.role === "SUBJECT") {
     return {
       possible: false,
-      raison: "La personne concernée ne contrôle pas ce qu'on déclare sur son propre dossier.",
+      raison: "La personne concernée ne contrôle pas les déclarations de son propre dossier.",
     };
   }
   if (valideur.role === "DELEGATE" && etape.validationBy === "OPERATOR") {
@@ -574,7 +573,7 @@ export function peutAnnuler(dossier: EtatDossier, plan: EtatPlan | null): Verdic
     // ce que l'écran offre, et le redire ici en ferait la deuxième fois.
     return {
       possible: false,
-      raison: "Ce plan est engagé. L'annulation ne défait pas ce qui a été déclaré fait.",
+      raison: "Ce plan est engagé. L'annulation ne défait pas les étapes déclarées faites.",
     };
   }
   return { possible: true };

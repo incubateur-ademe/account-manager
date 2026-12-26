@@ -98,5 +98,5 @@ export function voieLisible(
     return manque === "" ? null : manque;
   }
 
-  return `Ce plan a figé « ${libelleDe(tierFige)} » ; aujourd'hui cette étape est ${libelleDe(tierDuJour)}, et c'est ce qui vaudra au lancement. ${manque}`.trim();
+  return `Ce plan a figé « ${libelleDe(tierFige)} ». Cette étape est maintenant ${libelleDe(tierDuJour)}, et sera lancée ainsi. ${manque}`.trim();
 }

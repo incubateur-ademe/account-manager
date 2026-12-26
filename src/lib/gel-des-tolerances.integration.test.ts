@@ -414,7 +414,7 @@ describe("une permanente livrée après la confirmation arrête le plan", () => 
       masseConfirmee: true,
       maintenant: APRES,
     });
-    expect(resultat.refus).toContain("ne décrit plus ce qui a été approuvé");
+    expect(resultat.refus).toContain("diffère de celui qui a été approuvé");
 
     // Then le refus nomme la sortie, la même que l'écran offre. Sans elle, le dossier
     // n'en aurait aucune, le recalcul n'étant ouvert qu'à un brouillon,

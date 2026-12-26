@@ -253,10 +253,10 @@ export default async function FicheStartupPage({ params }: Props) {
           as="h2"
           className={fr.cx("fr-mb-3w")}
           severity="warning"
-          title="Ce que montre cet écran n'est plus à jour"
+          title="Données non à jour"
           description={
             fraicheur.heures === null
-              ? "Aucune collecte n'a encore abouti. Rien de ce qu'affiche cette page ne vient d'une observation."
+              ? "Aucune collecte n'a encore abouti. Cette page ne repose sur aucune observation."
               : `La dernière collecte aboutie remonte à ${fraicheur.heures} heures, au-delà des ${thresholds.collectStaleHours} heures admises. La phase, les membres et leurs échéances sont gelés depuis.`
           }
         />
@@ -294,7 +294,7 @@ export default async function FicheStartupPage({ params }: Props) {
           className={fr.cx("fr-mb-3w")}
           severity="warning"
           title="Cette startup n'est plus rendue par l'incubateur"
-          description={`Dernière observation le ${dateFr.format(startup.lastSeenAt)}, disparition constatée le ${dateFr.format(startup.vanishedAt)}. La phase affichée est la dernière connue, pas un fait d'aujourd'hui. Une co-incubation retirée, un identifiant renommé et un abandon donnent ici le même symptôme.${lignes.length > 0 ? " Les personnes ci-dessous gardent leurs accès." : ""}`}
+          description={`Dernière observation le ${dateFr.format(startup.lastSeenAt)}, disparition constatée le ${dateFr.format(startup.vanishedAt)}. La phase affichée est la dernière connue. La co-incubation a pu être retirée, l'identifiant renommé ou la startup abandonnée.${lignes.length > 0 ? " Les personnes ci-dessous gardent leurs accès." : ""}`}
         />
       ) : null}
 

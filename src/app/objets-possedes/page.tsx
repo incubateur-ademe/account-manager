@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SECTIONS_D_OBJETS, type SectionDObjets } from "@/core/objets-possedes";
+import { NOMMAGE } from "@/lib/acces";
 import { lireLesObjetsPossedes, type ObjetPossede } from "@/lib/objets-possedes";
 import { requireOperateur } from "@/lib/session";
 import { Absent } from "@/ui/Absent";
@@ -109,14 +110,13 @@ export default async function ObjetsPossedesPage() {
       <h1>Objets possédés</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Un dépôt ou une page qu'une personne administre survit à son départ. La collecte de chaque
-        système fixe ce qu'il en advient.
+        Dépôts et pages administrés par une personne. Ils restent en place après son départ.
       </p>
 
       {recensent.length === 0 ? (
         <p>
           Aucun système couvert ne recense les objets possédés.{" "}
-          <Link href="/systemes">Ce que chaque système sait faire</Link>.
+          <Link href="/systemes">Capacités par système</Link>.
         </p>
       ) : total === 0 ? (
         <p>Aucun objet possédé relevé sur {recensent.join(", ")}.</p>
@@ -137,7 +137,7 @@ export default async function ObjetsPossedesPage() {
             headers={["Objet", "Système", "Compte", "Au départ"]}
             data={sections[cle].map(([objet, ...autres]) => [
               objetDe(objet),
-              objet.provider,
+              NOMMAGE.systeme(objet.provider),
               <div key="c">{[objet, ...autres].map(compteDe)}</div>,
               <div key="d">
                 {[...new Set([objet, ...autres].map(({ onOffboard }) => onOffboard))].map(

@@ -98,7 +98,7 @@ function FormulaireDeclaration({
       />
       <Input
         label="Objet"
-        hintText="Ce que ce compte fait, en une phrase"
+        hintText="Usage du compte, en une phrase"
         nativeInputProps={{ name: "purpose", required: true, defaultValue: saisie["purpose"] }}
       />
       <Input
@@ -112,7 +112,7 @@ function FormulaireDeclaration({
       />
       <Input
         label="Revue tous les"
-        hintText="En jours. Un compte machine n'a pas de fin de mission, c'est la revue qui le remet en question."
+        hintText="En jours."
         nativeInputProps={{
           name: "reviewEveryDays",
           type: "number",

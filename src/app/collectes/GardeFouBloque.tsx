@@ -28,7 +28,13 @@ import { REDACTION } from "./redaction";
  * page ne se rafraîchit pas, un passage de nuit peut avoir creusé la chute depuis
  * qu'elle est ouverte, et l'action les recalcule et refuse ce qui ne correspond plus.
  */
-export function GardeFouBloque({ blocage }: { blocage: BlocageInstalle }) {
+export function GardeFouBloque({
+  blocage,
+  systeme,
+}: {
+  blocage: BlocageInstalle;
+  systeme: string;
+}) {
   const redaction = REDACTION[blocage.famille];
   const idRaison = useId();
   const [etat, formAction, pending] = useActionState<EtatAutorisation, FormData>(
@@ -41,7 +47,7 @@ export function GardeFouBloque({ blocage }: { blocage: BlocageInstalle }) {
       as="h2"
       className={fr.cx("fr-mb-3w")}
       severity="warning"
-      title={`Sur ${blocage.provider}, plus aucune disparition ${redaction.quoi} n'est datée`}
+      title={`Plus aucune disparition ${redaction.quoi} n'est datée (${systeme})`}
       description={
         <>
           <p className={fr.cx("fr-mb-1w")}>{redaction.constat(blocage)}</p>

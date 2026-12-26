@@ -67,7 +67,7 @@ export function CeQuiAppelleUneAction({
   return (
     <section className={fr.cx("fr-mt-4w")} aria-labelledby="a-faire">
       <h2 className={fr.cx("fr-h5")} id="a-faire">
-        Ce qu'il y a à faire
+        À faire
       </h2>
       {motifs.map((motif) => (
         <Alert
@@ -149,8 +149,8 @@ export function CeQuiAppelleUneAction({
             {/* La fiche porte déjà le nom en titre : le redire ici serait la deuxième
                 fois sur le même écran. */}
             <p className={fr.cx("fr-text--sm")}>
-              Clore à la main dit qu'une situation qui dure a été traitée. La collecte ne le
-              rouvrira pas tant qu'elle la constate, et votre nom reste au journal avec la raison.
+              Ce constat ne sera pas rouvert tant que la situation dure. Si elle cesse puis revient,
+              un constat est de nouveau ouvert. Votre nom et la raison sont journalisés.
             </p>
             <ClotureConstat
               key={`${ouvertureCloture}:${choisi.dedupKey}`}

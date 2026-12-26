@@ -75,12 +75,12 @@ describe("ce que le modèle d'une startup déclare sans que cela entre dans un p
       { titre: "Signer la charte", sansControle: false },
     ]);
 
-    // Then la phrase dit quel exemplaire entre dans les plans, et ne parle du second
-    // regard que quand il est perdu
+    // Then la phrase dit quel exemplaire entre dans les plans, et ne parle du
+    // contrôle que quand il est perdu
     expect(MODELE.dejaDemandee("Présenter l'équipe", true)).toBe(
-      "« Présenter l'équipe » est déjà demandée par l'incubateur, sans le second regard posé ici. Seul son exemplaire entre dans les plans.",
+      "« Présenter l'équipe » est déjà demandée par l'incubateur, sans le contrôle prévu ici. Seul son exemplaire entre dans les plans.",
     );
-    expect(MODELE.dejaDemandee("Signer la charte", false)).not.toMatch(/second regard/u);
+    expect(MODELE.dejaDemandee("Signer la charte", false)).not.toMatch(/contrôle/u);
 
     // Given le même moment, fermé aux startups : leurs étapes sont neutralisées avant
     // toute comparaison, et l'alerte de fermeture le dit déjà avec leur nombre

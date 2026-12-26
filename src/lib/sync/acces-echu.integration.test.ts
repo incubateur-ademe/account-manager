@@ -149,7 +149,7 @@ describe("un accès gardé au-delà de son terme", () => {
     // Then l'écran sait dire quel accès est échu, le constat ne portant aucun compte
     const precisions = await precisionsDesAccesEchus([constat?.dedupKey ?? ""]);
     expect(precisions.get(constat?.dedupKey ?? "")).toBe(
-      "Il s'agit de « Inviter hugo.exemple dans incubateur-ademe avec le rôle admin », accordé jusqu'au 1 septembre 2026.",
+      "Il s'agit de « Inviter hugo.exemple dans incubateur-ademe avec le rôle admin », accordé jusqu'au 1er septembre 2026.",
     );
 
     // When le rôle cesse d'être constaté, et que la collecte repasse

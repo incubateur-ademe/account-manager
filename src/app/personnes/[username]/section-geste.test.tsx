@@ -216,7 +216,7 @@ describe("le geste confirmé sur la fiche de la personne", () => {
     expect(lance).toMatchObject({ planId: "pla-confirme" });
 
     // When on pointe l'étape à la main,
-    await utilisateur.selectOptions(screen.getByLabelText("Ce qui a été fait"), "fait");
+    await utilisateur.selectOptions(screen.getByLabelText("État de l'étape"), "fait");
     await utilisateur.click(screen.getByRole("button", { name: /Enregistrer/u }));
 
     // Then c'est l'étape du geste qui est pointée, sans dossier pour la porter.
@@ -276,7 +276,7 @@ describe("le geste confirmé sur la fiche de la personne", () => {
   it("remplace le lancement par son refus, et garde l'étape à écarter avec sa raison", async () => {
     // Given un geste dont l'empreinte a bougé depuis la confirmation, et une étape qui a
     // échoué au passage précédent,
-    const refus = "Ce plan ne décrit plus ce qui a été approuvé. Reposez ce geste.";
+    const refus = "Ce plan diffère de celui qui a été approuvé. Reposez ce geste.";
     monterEnCours({ refus, masse: null, etat: "PARTIALLY_EXECUTED" });
     const utilisateur = userEvent.setup();
 
@@ -287,7 +287,7 @@ describe("le geste confirmé sur la fiche de la personne", () => {
     expect(screen.getByRole("link", { name: GESTE.reposer("Scalingo") })).toBeDefined();
 
     // When on écarte l'étape avec sa raison, seule sortie d'un plan sans dossier,
-    await utilisateur.selectOptions(screen.getByLabelText("Ce qui a été fait"), "ignoree");
+    await utilisateur.selectOptions(screen.getByLabelText("État de l'étape"), "ignoree");
     await utilisateur.type(screen.getByLabelText("Raison"), "Accès donné par un autre geste");
     await utilisateur.click(screen.getByRole("button", { name: /Enregistrer/u }));
 
@@ -307,7 +307,7 @@ describe("le geste confirmé sur la fiche de la personne", () => {
 
     // Then plus rien ne se pointe ni ne se repose : les deux refuseraient.
     expect(screen.getByText(REFUS_DEPART_OUVERT)).toBeDefined();
-    expect(screen.queryByLabelText("Ce qui a été fait")).toBeNull();
+    expect(screen.queryByLabelText("État de l'étape")).toBeNull();
     expect(screen.queryByRole("link", { name: GESTE.reposer("Scalingo") })).toBeNull();
   });
 

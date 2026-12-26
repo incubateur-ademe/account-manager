@@ -52,7 +52,9 @@ test("une collecte lancee depuis l'ecran peuple le perimetre et leve ses constat
   await attendreLaFin(vue);
 
   // Then le referentiel a bien ete lu, et l'ecran des collectes le dit.
-  await expect(vue.getByRole("main")).toContainText("espace-membre");
+  await expect(vue.getByRole("row", { name: "Référentiel des personnes" })).toContainText(
+    "complète",
+  );
 
   // Then les personnes que la collecte a creees sont sur leur ecran, avec leur fiche.
   await vue.goto("/personnes");

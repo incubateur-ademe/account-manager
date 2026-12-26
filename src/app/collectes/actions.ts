@@ -6,6 +6,7 @@ import { after } from "next/server";
 
 import { connecteur } from "@/connectors";
 import { ampleurMesurable, estFamilleDeChute } from "@/core/collecte";
+import { NOMMAGE } from "@/lib/acces";
 import { actionTracee } from "@/lib/actions";
 import { deconnecter, prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
@@ -51,7 +52,7 @@ export async function lancerCollecte(
   if (enCours) {
     const minutes = Math.floor((maintenant.getTime() - enCours.depuis.getTime()) / 60_000);
     return {
-      erreur: `Une collecte est déjà en cours depuis ${minutes} minute${minutes > 1 ? "s" : ""} (${enCours.provider}).`,
+      erreur: `Une collecte est déjà en cours depuis ${minutes} minute${minutes > 1 ? "s" : ""} (${NOMMAGE.systeme(enCours.provider)}).`,
     };
   }
 

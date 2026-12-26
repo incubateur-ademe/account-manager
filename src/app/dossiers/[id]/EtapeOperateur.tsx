@@ -154,7 +154,7 @@ export function EtapeOperateur({
           ) : null}
           {aide.doneWhen ? (
             <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
-              <em>C'est fait quand : {aide.doneWhen}</em>
+              <em>Terminé quand : {aide.doneWhen}</em>
             </p>
           ) : null}
           {etape.grantExpiresAt ? (

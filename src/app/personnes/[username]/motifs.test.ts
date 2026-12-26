@@ -107,7 +107,7 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
           constat({
             kind: "ORPHAN",
             severity: "HIGH",
-            compte: { provider: "github", handle: "alex.dupuis" },
+            compte: { systeme: "GitHub", handle: "alex.dupuis" },
           }),
           constat({ kind: "SCOPE_EXIT", severity: "HIGH" }),
         ],
@@ -116,7 +116,7 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
 
     expect(nomsDesGestes(motifs[0]?.gestes)).toEqual(["clore"]);
     expect(motifs[0]?.description).toBe(
-      `${LIBELLE_CONSTAT.ORPHAN.action} Il s'agit du compte alex.dupuis sur github.`,
+      `${LIBELLE_CONSTAT.ORPHAN.action} Il s'agit du compte alex.dupuis sur GitHub.`,
     );
     expect(motifs[1]?.description).toBe(LIBELLE_CONSTAT.SCOPE_EXIT.action);
 
@@ -132,13 +132,14 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
           constat({
             kind: "EXPIRED_GRANT",
             severity: "HIGH",
-            precision: "Il s'agit de « Donner le rôle admin », accordé jusqu'au 1 septembre 2026.",
+            precision:
+              "Il s'agit de « Donner le rôle admin », accordé jusqu'au 1er septembre 2026.",
           }),
         ],
       }),
     );
     expect(echu[0]?.description).toBe(
-      `${LIBELLE_CONSTAT.EXPIRED_GRANT.action} Il s'agit de « Donner le rôle admin », accordé jusqu'au 1 septembre 2026.`,
+      `${LIBELLE_CONSTAT.EXPIRED_GRANT.action} Il s'agit de « Donner le rôle admin », accordé jusqu'au 1er septembre 2026.`,
     );
 
     expect(new Set(motifs.flatMap((motif) => nomsDesGestes(motif.gestes)))).toEqual(
@@ -357,6 +358,6 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
 
     expect(geleEtRetenu.map((motif) => motif.cle)).toEqual(["releve-fige", "sans-reponse"]);
     expect(geleEtRetenu[0]?.description).not.toContain("n'annonce aucune fiche non rendue");
-    expect(geleEtRetenu[0]?.description).toContain("dernière collecte qui s'est dite complète");
+    expect(geleEtRetenu[0]?.description).toContain("Aucune collecte complète depuis 5 collectes");
   });
 });

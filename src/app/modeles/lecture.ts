@@ -13,8 +13,8 @@ import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
 
 /** Les deux moments, dans l'ordre où ils se lisent. */
 export const MOMENTS = [
-  { moment: "ONBOARDING", titre: "Arrivée", quoi: "Ce qu'il faut faire quand quelqu'un arrive." },
-  { moment: "OFFBOARDING", titre: "Départ", quoi: "Ce qu'il faut faire quand quelqu'un part." },
+  { moment: "ONBOARDING", titre: "Arrivée", quoi: "Étapes d'une arrivée." },
+  { moment: "OFFBOARDING", titre: "Départ", quoi: "Étapes d'un départ." },
 ] as const satisfies readonly { moment: TemplateKind; titre: string; quoi: string }[];
 
 export interface EtapeAffichee {

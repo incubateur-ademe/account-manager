@@ -11,6 +11,7 @@ import {
 } from "@/core/octroi";
 import type { Profil } from "@/core/policy";
 import { adresseProuvee } from "@/core/rapprochement";
+import { NOMMAGE } from "@/lib/acces";
 import { prisma } from "@/lib/db";
 import { policy } from "@/lib/policy";
 import type { ChoixDeProfils, ProfilOffert } from "@/ui/profils";
@@ -132,7 +133,7 @@ export function profilsOfferts(): ChoixDeProfils {
         cle: profil.key,
         libelle: profil.label,
         ouvre: profil.accesses.map((acces) => ({
-          systeme: acces.system,
+          systeme: NOMMAGE.systeme(acces.system),
           scope: JSON.stringify(acces.scope),
           echeance:
             acces.expiresInDays === undefined

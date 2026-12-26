@@ -39,8 +39,8 @@ export default async function ModeleDeLIncubateurPage() {
       <h1>Le modèle de l'incubateur</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Ce que l'incubateur demande pour tout le monde. Ces étapes passent devant celles des
-        startups, et un geste qu'il demande déjà ne se demande pas une seconde fois.
+        Étapes demandées pour tout le monde. Elles passent devant celles des startups, et une étape
+        en double n'est demandée qu'une fois.
       </p>
 
       <p className={fr.cx("fr-text--sm")}>{MODELE.effetSurLesPlans}</p>

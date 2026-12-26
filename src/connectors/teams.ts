@@ -38,7 +38,7 @@ const RUNBOOK =
 const ACTION_RETRAIT = "retirer-de-l-equipe";
 
 const RUNBOOK_LECTURE =
-  "Vérifier que TEAMS_BOT_URL répond, que le jeton figure encore parmi les appelants du bot, et que le bot lit toujours Teams, ce que dit sa page d'administration. La collecte se relance par « pnpm sync ».";
+  "Vérifier que TEAMS_BOT_URL répond, que le jeton figure encore parmi les appelants du bot, et que sa page d'administration indique que le bot lit toujours Teams. La collecte se relance par « pnpm sync ».";
 
 /**
  * La lecture distante, séparée de l'assemblage : ce qui appelle le réseau d'un côté, ce

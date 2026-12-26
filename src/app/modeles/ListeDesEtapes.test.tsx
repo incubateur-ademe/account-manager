@@ -116,7 +116,7 @@ describe("La liste des étapes d'un modèle", () => {
     expect(premiere.getByText("valeur exigée")).not.toBeNull();
     expect(premiere.getByText(`à ${LIBELLE_ACTEUR.SUBJECT}`)).not.toBeNull();
     expect(premiere.getByText(`relue par ${LIBELLE_ACTEUR.OPERATOR}`)).not.toBeNull();
-    expect(premiere.getByText("C'est fait quand : Le badge est rendu à l'accueil")).not.toBeNull();
+    expect(premiere.getByText("Terminé quand : Le badge est rendu à l'accueil")).not.toBeNull();
     expect(premiere.getByText("Modifier « Restituer le badge »")).not.toBeNull();
 
     // Then l'étape ordinaire ne porte que le badge de sa valeur, et « demandée » plutôt
@@ -129,7 +129,7 @@ describe("La liste des étapes d'un modèle", () => {
     expect(seconde.queryByText("risque élevé")).toBeNull();
     expect(seconde.queryByText(BADGE_ACTEUR)).toBeNull();
     expect(seconde.queryByText(/^relue par /u)).toBeNull();
-    expect(seconde.getByText("C'est fait quand : La charte est classée")).not.toBeNull();
+    expect(seconde.getByText("Terminé quand : La charte est classée")).not.toBeNull();
 
     // Then l'étape déléguée nomme son acteur, ne porte aucun badge de valeur faute de
     // saisie, et ne prend pas « sensible » pour « élevé ».

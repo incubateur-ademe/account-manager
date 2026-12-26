@@ -100,6 +100,7 @@ vi.mock("@/lib/policy", () => ({
 
 vi.mock("@/connectors", () => ({
   CONNECTEURS: base.connecteurs,
+  connecteur: (cle: string) => base.connecteurs.find(({ contract }) => contract.key === cle),
   catalogueDOctroi: () => [],
   lisLesComptes: (cle: string) =>
     base.connecteurs.find(({ contract }) => contract.key === cle)?.contract.accesNonLus ===
@@ -407,7 +408,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // et trouvé personne, alors que la seule chose établie est qu'on n'a pas regardé.
     expect(lignesDuTableau(page, "Comptes observés sur chaque système")).toEqual([
       [
-        "atelier",
+        "Atelier",
         "3",
         "1",
         "1",
@@ -415,7 +416,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
         "Lu dans les délais",
       ],
       [
-        "annuaire",
+        "Annuaire",
         "2",
         "0",
         "2",
@@ -423,7 +424,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
         "Lu partiellement, sur des erreurs. Des comptes déjà partis peuvent y rester",
       ],
       [
-        "messagerie",
+        "Messagerie",
         "non observé",
         "non observé",
         "non observé",
@@ -431,7 +432,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
         "En échec à la dernière collecte",
       ],
       [
-        "archives",
+        "Archives",
         "non observé",
         "non observé",
         "non observé",
@@ -444,10 +445,10 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // annonce, et il les énumère un par un plutôt que de laisser chercher lesquels.
     const texte = texteRendu(page);
     expect(texte).toContain("2 systèmes couverts ne sont pas observés");
-    expect(texte).toContain("Une fiche sans compte sur ces systèmes ne dit rien des accès réels.");
+    expect(texte).toContain("Une personne sans compte affiché peut y avoir un accès.");
     expect(pucesRendues(page)).toEqual([
-      "messagerie a échoué à la dernière collecte",
-      "archives n'a jamais été lu, faute de collecte ou d'accès configuré",
+      "Messagerie a échoué à la dernière collecte",
+      "Archives n'a jamais été lu, faute de collecte ou d'accès configuré",
     ]);
 
     // Then le compte des systèmes lus s'accorde lui aussi, et il nomme les non observés
@@ -476,14 +477,14 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // Then un relevé réussi mais vieux vaut non observé au même titre qu'un échec : la
     // ligne perd ses chiffres, la puce dit depuis quand, et le compte suit
     expect(lignesDuTableau(perime, "Comptes observés sur chaque système")[0]).toEqual([
-      "atelier",
+      "Atelier",
       "non observé",
       "non observé",
       "non observé",
       "non observé",
       "Plus lu depuis 48 heures",
     ]);
-    expect(pucesRendues(perime)).toContain("atelier n'a pas été lu depuis 48 heures");
+    expect(pucesRendues(perime)).toContain("Atelier n'a pas été lu depuis 48 heures");
     expect(texteRendu(perime)).toContain("1 système sur 4 lu dans les délais, 3 non observés.");
 
     // Given un parc entièrement lu, le système qui n'avait jamais été vu compris
@@ -509,10 +510,10 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // dire quelque chose : un système lu qui ne porte aucun compte
     expect(texteObserve).toContain("4 systèmes sur 4 lus dans les délais.");
     expect(texteObserve).not.toContain("non observé");
-    expect(texteObserve).not.toContain("Une fiche sans compte sur ces systèmes");
+    expect(texteObserve).not.toContain("Une personne sans compte affiché");
     expect(pucesRendues(observe)).toEqual([]);
     expect(lignesDuTableau(observe, "Comptes observés sur chaque système")[3]).toEqual([
-      "archives",
+      "Archives",
       "0",
       "0",
       "0",
@@ -708,7 +709,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // tableau de nombres se lit comme l'état du jour alors qu'il date de la dernière
     // collecte, et c'est la première chose que cet écran a à dire.
     expect(texteRendu(page)).toContain(
-      "Le tableau et les chiffres qui suivent sortent de la dernière collecte, jamais de l'état du jour.",
+      "Le tableau et les chiffres qui suivent datent de la dernière collecte.",
     );
 
     // Then chaque tuile porte son chiffre sous son propre libellé et mène à l'écran qui

@@ -125,8 +125,8 @@ function Scope({
   if (scope.etat === "illisible") {
     return (
       <p className={fr.cx("fr-text--sm", "fr-mt-2w")}>
-        Le scope attendu n'a pas pu être rendu, le schéma de ce connecteur n'étant pas déclaratif.
-        C'est un défaut du connecteur, à corriger dans le code.
+        Le scope attendu ne peut pas être affiché. Le schéma de ce connecteur est à corriger dans le
+        code.
       </p>
     );
   }
@@ -134,8 +134,7 @@ function Scope({
   if (scope.champs.length === 0) {
     return (
       <p className={fr.cx("fr-text--sm", "fr-mt-2w")}>
-        Aucun champ de scope. Un accès ne s'y découpe pas, et un profil y laisse <code>scope</code>{" "}
-        vide.
+        Aucun champ de scope. Dans un profil, laissez <code>scope</code> vide.
       </p>
     );
   }
@@ -143,15 +142,14 @@ function Scope({
   return (
     <>
       <p className={fr.cx("fr-text--sm", "fr-mt-2w", "fr-mb-1w")}>
-        Ce qu'un profil de la politique écrit sous <code>accesses[].scope</code> pour viser ce
-        système. C'est le schéma du connecteur lui-même, pas une copie tenue à côté.{" "}
+        Champs à écrire sous <code>accesses[].scope</code> pour viser ce système.{" "}
         {scope.clesInconnuesRefusees ? "Toute clé absente de ce tableau est refusée." : ""}
       </p>
 
       <Table
         fixed
         caption={`Scope attendu par ${systeme}`}
-        headers={["Champ", "Attendu", "Ce que c'est"]}
+        headers={["Champ", "Attendu", "Description"]}
         data={scope.champs.map(({ nom, requis, attendu, description, exemple }) => [
           <span key="n">
             <code>{nom}</code>
@@ -250,14 +248,12 @@ export default async function SystemesPage() {
       <h1>Systèmes couverts</h1>
 
       <p className={fr.cx("fr-text--sm")}>
-        Ce que l'outil sait faire sur chaque système, tel que ses credentials le permettent
-        aujourd'hui et non tel que le code l'espère.
+        Capacités de chaque système avec ses credentials actuels.
       </p>
 
       {profils.etat === "illisible" ? (
         <p className={fr.cx("fr-text--sm")}>
-          La politique n'a pas pu être lue. Les profils déclarés ne sont pas affichés, le reste de
-          cet écran n'en dépend pas.
+          La politique n'a pas pu être lue. Les profils déclarés ne sont pas affichés.
         </p>
       ) : null}
 
@@ -282,11 +278,11 @@ export default async function SystemesPage() {
           {/* Le détail du contrat se replie : ce qu'un opérateur vient voir ici est l'état des
               lectures, et cette référence se lit une fois, le jour où l'on branche le système.
               Dépliée pour trois systèmes, elle faisait à elle seule quatre mille pixels. */}
-          <Accordion titleAs="h3" label={`Ce que ${contrat.label} sait faire, et ce qu'il attend`}>
+          <Accordion titleAs="h3" label={`Capacités et prérequis de ${contrat.label}`}>
             <Table
               fixed
               caption={`Capacités sur ${contrat.label}`}
-              headers={["Capacité", "Aujourd'hui", "Ce qui manque pour faire mieux"]}
+              headers={["Capacité", "Aujourd'hui", "Prérequis manquants"]}
               data={capacites.map(({ libelle, quoi, resolue }) => [
                 <span key="c">
                   <strong>{libelle}</strong>
@@ -346,7 +342,7 @@ export default async function SystemesPage() {
           {page ? (
             <p className={fr.cx("fr-text--sm")}>
               <Link href={`/systemes/${contrat.key}`}>
-                Ce que {contrat.label} regarde, et ce qu'il sait faire hors du socle
+                Configuration et fonctionnalités de {contrat.label}
               </Link>
             </p>
           ) : null}
@@ -355,7 +351,7 @@ export default async function SystemesPage() {
 
       {profils.etat === "lus" && profils.horsCatalogue.length > 0 ? (
         <section className={fr.cx("fr-mt-4w")}>
-          <h2 className={fr.cx("fr-h5")}>Des profils visent un système que rien ne porte</h2>
+          <h2 className={fr.cx("fr-h5")}>Profils visant un système non couvert</h2>
           <p className={fr.cx("fr-text--sm")}>
             Ces accès ne s'ouvriront jamais. Ils se corrigent dans <code>profiles</code>.
           </p>
@@ -374,7 +370,7 @@ export default async function SystemesPage() {
         severity="info"
         className={fr.cx("fr-mt-4w")}
         small
-        description="Un système absent de cette page n'est pas couvert, ni lu ni signalé. Dans la politique, c'est la clé connectors qui le déclare."
+        description="Un système absent de cette page n'est pas couvert. Déclarez-le dans la politique, sous la clé connectors."
       />
     </main>
   );

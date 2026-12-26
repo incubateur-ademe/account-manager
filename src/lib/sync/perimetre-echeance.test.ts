@@ -392,7 +392,7 @@ function echeance(username: string): Date | null {
   return trouvee.missionEnd;
 }
 
-/** Ce que la colonne « Ce qui a été dit » de l'écran des collectes affiche du run. */
+/** Ce que la colonne « Message » de l'écran des collectes affiche du run. */
 function ceQuiAEteDit(runId: string): string[] {
   const trace = base.runs.find((run) => run.id === runId)?.error;
   if (!trace || typeof trace !== "object" || !("messages" in trace)) {

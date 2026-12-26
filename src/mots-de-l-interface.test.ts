@@ -131,13 +131,13 @@ describe("ce qu'une phrase dit d'un plan dépassé", () => {
     // la collecte une différence que personne n'y trouverait,
     for (const phrase of [surUnDepart, surLaConfirmation]) {
       expect(phrase).not.toMatch(/accès observés/);
-      expect(phrase).toMatch(/calculerait aujourd'hui/);
+      expect(phrase).toMatch(/calcul du jour/);
     }
 
     // Then celle d'une arrivée, elle, reste vraie et ne bouge pas : une tolérance ne
     // touche jamais une arrivée, qui ne lit aucun compte. Lui retirer sa cause
     // appauvrirait la phrase sans rien corriger,
-    expect(LIBELLE_DOSSIER.ONBOARDING.derive).toMatch(/systèmes savent donner/);
+    expect(LIBELLE_DOSSIER.ONBOARDING.derive).toMatch(/accès disponibles sur les systèmes/);
 
     // Then et la péremption garde la sienne, qui parle du temps et non du contenu : les
     // deux appellent des gestes différents, et les confondre ferait relire un plan là où

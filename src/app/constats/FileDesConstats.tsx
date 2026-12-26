@@ -35,7 +35,7 @@ export interface LigneConstat {
   personne: { username: string; fullname: string } | null;
   /** Le dossier d'arrivée déjà ouvert pour cette personne, vers lequel renvoyer. */
   arriveeVivante: string | null;
-  compte: { provider: string; handle: string } | null;
+  compte: { systeme: string; handle: string } | null;
   /** Ce que le constat désigne quand ce n'est pas un compte, en une phrase. */
   precision?: string | null;
 }
@@ -126,7 +126,7 @@ export function FileDesConstats({
                   <br />
                   <span className={fr.cx("fr-text--sm")}>
                     {ligne.compte
-                      ? `${ligne.compte.provider} : ${ligne.compte.handle}`
+                      ? `${ligne.compte.systeme} : ${ligne.compte.handle}`
                       : (ligne.precision ?? ligne.personne?.username ?? "")}
                   </span>
                 </span>
@@ -139,7 +139,7 @@ export function FileDesConstats({
               children: (
                 <span className={styleActions["geste"]}>
                   {ligne.titre}
-                  <Aide>{`${ligne.explication} Ce qu'il y a à faire : ${ligne.action}`}</Aide>
+                  <Aide>{`${ligne.explication} À faire : ${ligne.action}`}</Aide>
                 </span>
               ),
             },
@@ -222,7 +222,7 @@ export function FileDesConstats({
             <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
               {choisi.personne ? choisi.personne.username : null}
               {choisi.personne && choisi.compte ? " · " : null}
-              {choisi.compte ? `${choisi.compte.provider} : ${choisi.compte.handle}` : null}
+              {choisi.compte ? `${choisi.compte.systeme} : ${choisi.compte.handle}` : null}
             </p>
 
             <p className={fr.cx("fr-mb-1w")}>
@@ -230,12 +230,11 @@ export function FileDesConstats({
             </p>
             <p className={fr.cx("fr-text--sm")}>{choisi.explication}</p>
             <p className={fr.cx("fr-text--sm")}>
-              <strong>Ce qu'il y a à faire :</strong> {choisi.action}
+              <strong>À faire :</strong> {choisi.action}
             </p>
             <p className={fr.cx("fr-text--sm")}>
-              Clore à la main dit qu'une situation qui dure a bien été traitée, pour qu'elle cesse
-              de revenir chaque nuit. La collecte rouvrira le constat le jour où elle constatera à
-              nouveau la situation.
+              Ce constat ne sera pas rouvert tant que la situation dure. Si elle cesse puis revient,
+              un constat est de nouveau ouvert.
             </p>
             <ClotureConstat
               key={`${ouvertureCloture}:${choisi.id}`}
@@ -255,7 +254,7 @@ export function FileDesConstats({
             <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
               {tolere.personne ? tolere.personne.username : null}
               {tolere.personne && tolere.compte ? " · " : null}
-              {tolere.compte ? `${tolere.compte.provider} : ${tolere.compte.handle}` : null}
+              {tolere.compte ? `${tolere.compte.systeme} : ${tolere.compte.handle}` : null}
             </p>
 
             <p className={fr.cx("fr-mb-1w")}>
@@ -263,9 +262,8 @@ export function FileDesConstats({
             </p>
             <p className={fr.cx("fr-text--sm")}>{tolere.explication}</p>
             <p className={fr.cx("fr-text--sm")}>
-              Tolérer ne dit pas que la situation est traitée, mais qu'elle est admise jusqu'à une
-              date. L'écart quitte la file et y revient de lui-même le lendemain du dernier jour
-              couvert, sans que personne ait à s'en souvenir.
+              L'écart est admis jusqu'à une date. Il quitte la file et y revient le lendemain du
+              dernier jour couvert.
             </p>
             <ToleranceConstat
               key={`${ouvertureTolerance}:${tolere.id}`}

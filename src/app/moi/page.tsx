@@ -47,7 +47,7 @@ export default async function MonEspacePage() {
         />
       ) : null}
 
-      <h2 className={fr.cx("fr-h4")}>Les dossiers qui vous sont ouverts</h2>
+      <h2 className={fr.cx("fr-h4")}>Vos dossiers</h2>
       {dossiers.length === 0 ? (
         <p>
           Aucun dossier ne vous est ouvert en ce moment. Un accès se demande à l'équipe transverse

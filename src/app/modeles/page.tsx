@@ -73,9 +73,9 @@ export default async function ModelesPage() {
       <h1>Modèles de plan</h1>
 
       <p className={fr.cx("fr-text--lead")}>
-        Un modèle porte ce qu'aucun système ne connaît, comme signer une charte ou ouvrir un accès
-        dans un outil non collecté. Ces étapes s'ajoutent à ce que les connecteurs proposent, à
-        l'ouverture d'un dossier.
+        Un modèle liste les étapes à faire à la main, comme signer une charte ou ouvrir un accès
+        dans un outil non collecté. Elles s'ajoutent aux étapes des connecteurs à l'ouverture d'un
+        dossier.
       </p>
 
       <p className={fr.cx("fr-text--sm")}>{MODELE.effetSurLesPlans}</p>
@@ -83,8 +83,8 @@ export default async function ModelesPage() {
       <section className={fr.cx("fr-mt-4w")}>
         <h2 className={fr.cx("fr-h5")}>Le modèle de l'incubateur</h2>
         <p>
-          Il s'applique à tout le monde, et ses étapes passent devant celles des startups. C'est lui
-          aussi qui décide, moment par moment, si les startups ont le droit de compléter.
+          Il s'applique à tout le monde, et ses étapes passent devant celles des startups. Il
+          autorise ou non les startups à compléter, pour les arrivées et pour les départs.
         </p>
 
         <Table
@@ -120,9 +120,8 @@ export default async function ModelesPage() {
       <section className={fr.cx("fr-mt-6w")}>
         <h2 className={fr.cx("fr-h5")}>Les modèles des startups</h2>
         <p>
-          Une startup déclare ce qui lui est propre. Ses étapes n'entrent dans un plan que si le
-          modèle de l'incubateur l'autorise pour ce moment, et un geste déjà demandé par
-          l'incubateur ne se demande pas deux fois.
+          Les étapes d'une startup n'entrent dans un plan que si le modèle de l'incubateur
+          l'autorise pour ce moment. Une étape déjà demandée par l'incubateur n'est pas répétée.
         </p>
 
         {startups.length === 0 ? (
