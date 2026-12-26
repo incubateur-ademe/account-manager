@@ -13,6 +13,7 @@ import {
   type ObservedResource,
   type PlannedStep,
 } from "@/core/connector";
+import { dateLongue } from "@/core/date-longue";
 import { lireChaque } from "@/core/lecture";
 import { env } from "@/lib/env";
 
@@ -397,10 +398,7 @@ async function lireLesCreateurs(
 
 const ETAT_VERROUILLE: ObservedDetail = { label: "État du compte", value: "verrouillé" };
 
-const DATE_FR = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeZone: "Europe/Paris",
-});
+const DATE_FR = dateLongue();
 
 /** `Intl` lève sur une date invalide, et une seule ferait échouer toute la collecte. */
 function dateLisible(valeur: string): string | null {

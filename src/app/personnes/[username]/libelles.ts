@@ -1,4 +1,5 @@
 import type { MotifAppartenance } from "@/core/appartenance";
+import type { FormatDeDate } from "@/core/date-longue";
 import type { Statut } from "@/core/statut";
 import type { PersonSource } from "@/generated/prisma/enums";
 
@@ -82,7 +83,7 @@ export const GESTE = {
    * non la fin du septième jour. La date seule promettrait des heures de validité que le
    * brouillon n'a pas.
    */
-  terme: (expiresAt: Date, format: Intl.DateTimeFormat): string =>
+  terme: (expiresAt: Date, format: FormatDeDate): string =>
     `Ce brouillon vaut jusqu'au ${format.format(expiresAt)}.`,
 
   avantDeConfirmer:
@@ -101,7 +102,7 @@ export const GESTE = {
 export const GESTE_CONFIRME = {
   titre: (systeme: string): string => `Geste en cours sur ${systeme}`,
 
-  confirme: (le: Date | null, par: string | null, format: Intl.DateTimeFormat): string =>
+  confirme: (le: Date | null, par: string | null, format: FormatDeDate): string =>
     `Confirmé${le ? ` le ${format.format(le)}` : ""}${par ? ` par ${par}` : ""}.`,
 
   echec: "Une étape au moins a échoué. Le geste reste en cours tant qu'elle n'est pas reprise.",
@@ -113,10 +114,10 @@ export const GESTE_CONFIRME = {
     etapes: number,
     le: Date | null,
     par: string | null,
-    format: Intl.DateTimeFormat,
+    format: FormatDeDate,
   ): string =>
     `${systeme}, ${etapes} étape${etapes > 1 ? "s" : ""}. ${GESTE_CONFIRME.confirme(le, par, format)}`,
 
-  terme: (terme: Date, format: Intl.DateTimeFormat): string =>
+  terme: (terme: Date, format: FormatDeDate): string =>
     `Accès accordé jusqu'au ${format.format(terme)}.`,
 } as const;

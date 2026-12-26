@@ -132,13 +132,14 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
           constat({
             kind: "EXPIRED_GRANT",
             severity: "HIGH",
-            precision: "Il s'agit de « Donner le rôle admin », accordé jusqu'au 1 septembre 2026.",
+            precision:
+              "Il s'agit de « Donner le rôle admin », accordé jusqu'au 1er septembre 2026.",
           }),
         ],
       }),
     );
     expect(echu[0]?.description).toBe(
-      `${LIBELLE_CONSTAT.EXPIRED_GRANT.action} Il s'agit de « Donner le rôle admin », accordé jusqu'au 1 septembre 2026.`,
+      `${LIBELLE_CONSTAT.EXPIRED_GRANT.action} Il s'agit de « Donner le rôle admin », accordé jusqu'au 1er septembre 2026.`,
     );
 
     expect(new Set(motifs.flatMap((motif) => nomsDesGestes(motif.gestes)))).toEqual(

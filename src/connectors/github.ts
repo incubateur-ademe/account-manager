@@ -20,6 +20,7 @@ import {
   type StepOutcome,
   type SubjectRef,
 } from "@/core/connector";
+import { dateLongue } from "@/core/date-longue";
 import type { ExamenDeScope } from "@/core/octroi";
 import { etapeDeReference } from "@/core/reference";
 import { env } from "@/lib/env";
@@ -206,11 +207,7 @@ interface InvitationApi {
   failed_reason?: string | null;
 }
 
-/** Le connecteur formate ses propres dates : le socle ne sait pas ce qu'elles disent. */
-const DATE_FR = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeZone: "Europe/Paris",
-});
+const DATE_FR = dateLongue();
 
 /**
  * Une date que le fournisseur rend mal formée ne coûte pas la collecte entière :
