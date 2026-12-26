@@ -40,7 +40,7 @@ Prisma 7.10 avec le générateur `prisma-client` (sortie dans `src/generated/pri
 `@prisma/adapter-pg` sur PostgreSQL. **L'URL de la base vit dans `prisma.config.ts`, pas dans
 `schema.prisma`.**
 
-NextAuth 5.0.0-beta.32 avec `@incubateur-ademe/next-auth-espace-membre-provider` et nodemailer 9.
+NextAuth 5.0.0-beta.32 avec `@incubateur-ademe/next-auth-espace-membre-provider` et nodemailer 10.
 `react-dsfr` 1.32.4 (nécessite `sass`, et `react-dsfr update-icons` en `predev`/`prebuild`).
 
 **Biome 2.5.7 remplace ESLint et Prettier.** Il n'y a ni `.eslintrc` ni `.prettierrc`, n'en crée pas.
