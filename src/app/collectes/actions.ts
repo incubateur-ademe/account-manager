@@ -64,6 +64,7 @@ export async function lancerCollecte(
     targetId: correlationId,
     after: { declenchement: "manuel", ...(systemes ? { systemes } : {}) },
     revalider: ["/collectes", "/"],
+    attendreLaTrace: true,
     ecrire: async () => {
       after(async () => {
         try {

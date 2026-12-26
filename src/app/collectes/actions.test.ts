@@ -40,6 +40,8 @@ const base = vi.hoisted(() => ({
   journal: [] as { action: string; targetId: string | null; result: string }[],
   /** Ce que chaque trace de lancement garde du choix, dans l'ordre des clics. */
   lancements: [] as unknown[],
+  /** Combien de lancements le journal porte quand l'écran se relit. */
+  lancementsAuRendu: [] as number[],
   /** Les systèmes demandés à chaque collecte partie, `null` valant pour tous. */
   collectes: [] as (readonly string[] | null | undefined)[],
 }));
@@ -117,13 +119,14 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-vi.mock("@/lib/audit", () => ({
-  audit: (entree: {
+vi.mock("@/lib/audit", () => {
+  interface Entree {
     action: string;
     targetId?: string | null;
     result: string;
     after?: unknown;
-  }) => {
+  }
+  const poser = (entree: Entree) => {
     if (entree.action === "sync.lancement") {
       base.lancements.push(entree.after);
     }
@@ -132,10 +135,29 @@ vi.mock("@/lib/audit", () => ({
       targetId: entree.targetId ?? null,
       result: entree.result,
     });
+  };
+  // La ligne d'un lancement n'est en base qu'après un aller-retour, attendu ou non.
+  const apresUnAllerRetour = async (entree: Entree) => {
+    await new Promise((suite) => setTimeout(suite, 5));
+    poser(entree);
+  };
+  return {
+    audit: (entree: Entree) => {
+      if (entree.action === "sync.lancement") {
+        void apresUnAllerRetour(entree);
+      } else {
+        poser(entree);
+      }
+    },
+    auditAttendu: apresUnAllerRetour,
+  };
+});
+
+vi.mock("next/cache", () => ({
+  revalidatePath: () => {
+    base.lancementsAuRendu.push(base.lancements.length);
   },
 }));
-
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/server", () => ({ after: (suite: () => Promise<void>) => suite() }));
 vi.mock("@/lib/sync/executer", () => ({
   collecteEnCours: () => Promise.resolve(null),
@@ -636,6 +658,7 @@ describe("les systèmes qu'une collecte lancée à la main va lire", () => {
     base.journal.length = 0;
     base.collectes.length = 0;
     base.lancements.length = 0;
+    base.lancementsAuRendu.length = 0;
   });
 
   it("lit ceux qui sont cochés, tous si rien ne l'est, et refuse une clé hors du registre", async () => {
@@ -652,6 +675,10 @@ describe("les systèmes qu'une collecte lancée à la main va lire", () => {
       message: "Collecte lancée.",
     });
     expect(base.collectes).toEqual([["github", "notion"]]);
+
+    // Then l'écran se relit une fois le lancement au journal : c'est là qu'il lit qu'une
+    // collecte tourne, et il ne se suivrait jamais sans cela
+    expect(base.lancementsAuRendu).toEqual([1, 1]);
 
     // Given aucune case cochée, Then la collecte est complète
     await lancerCollecte(null, cocher());
