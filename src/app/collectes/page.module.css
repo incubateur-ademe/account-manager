@@ -1,0 +1,6 @@
+/* Sans largeur plancher, la colonne se réduit à son mot le plus long en 375 px et chaque
+   ligne s'étire sur une dizaine de lignes de texte. */
+.message {
+  display: block;
+  min-width: 16rem;
+}

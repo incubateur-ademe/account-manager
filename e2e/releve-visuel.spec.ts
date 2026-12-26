@@ -122,6 +122,7 @@ test("relever ce qui ne se lit pas dans le code", async ({ browser }) => {
     "contenus-repetes-dans-un-ecran": [],
     "modales-qui-ne-s-ouvrent-pas": [],
     "ecrans-qui-debordent-en-375px": [],
+    "tableaux-au-contenu-hors-de-sa-cellule": [],
   };
 
   /*
@@ -186,6 +187,9 @@ test("relever ce qui ne se lit pas dans le code", async ({ browser }) => {
     }
     for (let i = 0; i < anatomie.colonnesConstantes; i += 1) {
       manquements["colonnes-au-contenu-identique-partout"]?.push(ecran.nom);
+    }
+    for (const tableau of anatomie.cellulesQuiDebordent) {
+      manquements["tableaux-au-contenu-hors-de-sa-cellule"]?.push(`${ecran.nom} : ${tableau}`);
     }
     for (const repetition of anatomie.repetitions) {
       manquements["contenus-repetes-dans-un-ecran"]?.push(`${ecran.nom} : ${repetition}`);
@@ -309,7 +313,12 @@ test("relever ce qui ne se lit pas dans le code", async ({ browser }) => {
   async function releverEnEtroit(vue: Page, ecran: { nom: string; chemin: string }): Promise<void> {
     await vue.goto(ecran.chemin, { waitUntil: "networkidle" });
     await vue.screenshot({ path: `${SORTIE}/etroit/${ecran.nom}.png`, fullPage: true });
-    const { deborde, hauteur } = await anatomieDe(vue);
+    const { deborde, hauteur, cellulesQuiDebordent } = await anatomieDe(vue);
+    for (const tableau of cellulesQuiDebordent) {
+      manquements["tableaux-au-contenu-hors-de-sa-cellule"]?.push(
+        `${ecran.nom} en 375px : ${tableau}`,
+      );
+    }
     if (deborde) {
       debordent.push(`  ${ecran.nom} (${hauteur}px)`);
       manquements["ecrans-qui-debordent-en-375px"]?.push(`${ecran.nom} (${hauteur}px)`);

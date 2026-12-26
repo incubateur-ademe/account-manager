@@ -3,6 +3,7 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Stepper } from "@codegouvfr/react-dsfr/Stepper";
 import { Table } from "@codegouvfr/react-dsfr/Table";
+import { cx } from "@codegouvfr/react-dsfr/tools/cx";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -19,6 +20,7 @@ import { aUnePage } from "@/ui/connecteurs/registre";
 import { BoutonCollecte } from "./BoutonCollecte";
 import { blocagesDuMoment, PASSAGES_AFFICHES } from "./blocages";
 import { GardeFouBloque } from "./GardeFouBloque";
+import style from "./page.module.css";
 import { SuiviDeCollecte } from "./SuiviDeCollecte";
 
 export const metadata: Metadata = { title: "Collectes" };
@@ -170,7 +172,6 @@ export default async function CollectesPage() {
         <p>Aucune collecte n'a encore eu lieu.</p>
       ) : (
         <Table
-          fixed
           caption="Dernières collectes"
           headers={["Système", "Début", "Durée", "État", "Éléments", "Message"]}
           data={runs.map((run) => {
@@ -198,7 +199,7 @@ export default async function CollectesPage() {
               ) : (
                 run.itemsSeen
               ),
-              <span key="m" className={fr.cx("fr-text--sm")}>
+              <span key="m" className={cx(fr.cx("fr-text--sm"), style["message"])}>
                 {messages(run.error).join(" / ") || etat.explication}
               </span>,
             ];

@@ -6,5 +6,6 @@
   "colonnes-au-contenu-identique-partout": 0,
   "contenus-repetes-dans-un-ecran": 1,
   "modales-qui-ne-s-ouvrent-pas": 0,
-  "ecrans-qui-debordent-en-375px": 0
+  "ecrans-qui-debordent-en-375px": 0,
+  "tableaux-au-contenu-hors-de-sa-cellule": 0
 }

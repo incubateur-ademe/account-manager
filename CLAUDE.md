@@ -171,14 +171,14 @@ pas tout seul. Le garde-fou vit dans l'étage unitaire pour se heurter à la pro
 l'écran, et non la veille d'une livraison. Ses exclusions portent leur raison, et une exclusion que
 plus aucun écran ne justifie le fait échouer aussi.
 
-**Huit règles de forme ne se tiennent que dans le navigateur**, et leurs plafonds vivent dans
+**Neuf règles de forme ne se tiennent que dans le navigateur**, et leurs plafonds vivent dans
 `e2e/seuils-visuels.json` : modales sans champ, modales au-delà de soixante mots par champ, modales
 qui ne s'ouvrent pas, écrans à plus d'un bouton primaire, tableaux dont les lignes dépassent 120 px
-en moyenne, colonnes au contenu identique partout, contenus répétés dans un écran, écrans qui débordent en
-375 px. Un dépassement fait échouer le relevé visuel. `POSER_LES_PLAFONDS=1` les fige, et comme ceux
-de `pnpm cadre`, ils ne remontent jamais.
+en moyenne, tableaux au contenu hors de sa cellule, colonnes au contenu identique partout, contenus
+répétés dans un écran, écrans qui débordent en 375 px. Un dépassement fait échouer le relevé visuel.
+`POSER_LES_PLAFONDS=1` les fige, et comme ceux de `pnpm cadre`, ils ne remontent jamais.
 
-Ces huit-là ne peuvent pas descendre dans `pnpm cadre`, et la raison vaut d'être connue avant d'essayer :
+Ces neuf-là ne peuvent pas descendre dans `pnpm cadre`, et la raison vaut d'être connue avant d'essayer :
 le contenu d'une modale vit dans des composants enfants qu'aucune lecture du source ne suit, et la
 hauteur d'une ligne dépend de ce qu'on y a mis. Une première version les mesurait en statique et
 comptait douze modales sans champ là où le navigateur en voit sept.

@@ -142,7 +142,7 @@ RELEVE_VISUEL=1 POSTGRES_PORT=5433 pnpm test:e2e
 ```
 
 Trois minutes et demie, toutes les routes ouvertes en 1440 et en 375 sur un semis plein. Il tient les
-huit plafonds de `e2e/seuils-visuels.json` et rien de plus. Le lancer ne prouve pas qu'un ecran
+neuf plafonds de `e2e/seuils-visuels.json` et rien de plus. Le lancer ne prouve pas qu'un ecran
 montre la bonne chose, et ne solde donc pas l'assertion que l'echelon de l'etape 4 demandait.
 
 Une commande qui ne peut pas tourner se repare, elle ne s'omet pas. La base dediee et le navigateur
