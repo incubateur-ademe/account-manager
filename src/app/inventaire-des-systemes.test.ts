@@ -709,7 +709,7 @@ describe("ce que l'inventaire dit d'un système, et ce qu'il refuse d'en dire", 
     // tableau de nombres se lit comme l'état du jour alors qu'il date de la dernière
     // collecte, et c'est la première chose que cet écran a à dire.
     expect(texteRendu(page)).toContain(
-      "Le tableau et les chiffres qui suivent sortent de la dernière collecte, jamais de l'état du jour.",
+      "Le tableau et les chiffres qui suivent datent de la dernière collecte.",
     );
 
     // Then chaque tuile porte son chiffre sous son propre libellé et mène à l'écran qui

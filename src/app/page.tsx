@@ -257,8 +257,7 @@ export default async function AccueilPage() {
         <h2>Inventaire</h2>
 
         <p className={fr.cx("fr-text--sm")}>
-          Le tableau et les chiffres qui suivent sortent de la dernière collecte, jamais de l'état
-          du jour.
+          Le tableau et les chiffres qui suivent datent de la dernière collecte.
         </p>
 
         <p className={fr.cx("fr-text--sm")}>
