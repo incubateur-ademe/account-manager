@@ -256,12 +256,12 @@ export function Pointage({
  */
 const AVIS = {
   geste: {
-    objet: "contrôle de la déclaration ci-dessus",
+    consigne: "Votre avis sur cette déclaration",
     accepter: "La preuve est faite",
     refuser: "La preuve n'est pas faite",
   },
   ecart: {
-    objet: "contrôle de la raison donnée pour écarter l'étape",
+    consigne: "Votre avis sur la raison de l'écart",
     accepter: "L'écart est justifié",
     refuser: "L'écart n'est pas justifié",
   },
@@ -302,9 +302,7 @@ export function Validation({
     <form action={formAction} className={fr.cx("fr-mt-1w")}>
       <input type="hidden" name="etapeId" value={etapeId} />
 
-      <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
-        Votre avis sur cette déclaration : {mots.objet}.
-      </p>
+      <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>{mots.consigne}</p>
 
       <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
         <div className={fr.cx("fr-col-12", "fr-col-md-4")}>

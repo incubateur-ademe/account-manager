@@ -334,7 +334,7 @@ export default async function AccueilPage() {
             <Tile
               titleAs="h3"
               title={`${inventaire.startups.suivies} startup${inventaire.startups.suivies > 1 ? "s" : ""}`}
-              desc={`Dont ${inventaire.startups.terminales} en phase terminale portent encore quelqu'un, sans accès justifié.`}
+              desc={`Dont ${inventaire.startups.terminales} en phase terminale ${inventaire.startups.terminales > 1 ? "portent" : "porte"} encore quelqu'un, sans accès justifié.`}
               linkProps={{ href: "/startups" }}
               orientation="horizontal"
             />
