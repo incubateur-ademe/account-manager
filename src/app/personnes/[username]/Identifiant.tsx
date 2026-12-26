@@ -18,7 +18,7 @@ function Inventaire({ fusion }: { fusion: ApercuFusion }) {
       fusion.comptes.length === 0
         ? "aucun"
         : fusion.comptes
-            .map((compte) => `${compte.provider} ${compte.handle} (${compte.methode})`)
+            .map((compte) => `${compte.systeme} ${compte.handle} (${compte.methode})`)
             .join(", ")
     }`,
     `${fusion.constatsMigres} constat${fusion.constatsMigres > 1 ? "s" : ""} déplacé${fusion.constatsMigres > 1 ? "s" : ""}, dont ${fusion.clesReecrites} réattribué${fusion.clesReecrites > 1 ? "s" : ""} au nouvel identifiant et ${fusion.constatsFermes} fermé${fusion.constatsFermes > 1 ? "s" : ""} faute de place, leur clé étant déjà prise`,
@@ -41,8 +41,7 @@ function Inventaire({ fusion }: { fusion: ApercuFusion }) {
       </ul>
       {fusion.doublons.length > 0 ? (
         <p className={fr.cx("fr-mb-1w")}>
-          Les deux fiches ont un compte sur{" "}
-          {fusion.doublons.map((doublon) => doublon.provider).join(", ")}. La fiche cible en portera
+          Les deux fiches ont un compte sur {fusion.doublons.join(", ")}. La fiche cible en portera
           plusieurs sur le même système.
         </p>
       ) : null}

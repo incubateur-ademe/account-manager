@@ -303,6 +303,8 @@ export function fraicheurDe(
  */
 export const FOURNISSEUR_PERIMETRE = "espace-membre";
 
+export const NOM_DU_PERIMETRE = "Référentiel des personnes";
+
 export interface ReleveSysteme {
   provider: string;
   startedAt: Date;

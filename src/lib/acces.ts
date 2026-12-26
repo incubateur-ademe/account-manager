@@ -1,9 +1,13 @@
 import { connecteur } from "@/connectors";
 import type { CompteAvecSesAcces, Nommage } from "@/core/acces";
+import { FOURNISSEUR_PERIMETRE, NOM_DU_PERIMETRE } from "@/core/collecte";
 import { prisma } from "@/lib/db";
 
 export const NOMMAGE: Nommage = {
-  systeme: (provider) => connecteur(provider)?.contract.label ?? provider,
+  systeme: (provider) =>
+    provider === FOURNISSEUR_PERIMETRE
+      ? NOM_DU_PERIMETRE
+      : (connecteur(provider)?.contract.label ?? provider),
   role: (provider, role) => connecteur(provider)?.contract.libelleDuRole?.(role) ?? role,
 };
 

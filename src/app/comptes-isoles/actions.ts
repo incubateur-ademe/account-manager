@@ -2,6 +2,7 @@
 
 import { type MembreDetaille, rattachementDeclare } from "@/core/membre";
 import { normaliserEmail } from "@/core/rapprochement";
+import { NOMMAGE } from "@/lib/acces";
 import { actionTracee } from "@/lib/actions";
 import { audit } from "@/lib/audit";
 import { messageDeCollision } from "@/lib/collision";
@@ -94,7 +95,7 @@ export async function rattacherIdentite(
   // machine, et un rattachement croisé l'y ferait apparaître sous le mauvais.
   if (compte && compte.provider !== identite.provider) {
     return {
-      erreur: `« ${cible} » est un compte de service ${compte.provider}, et celui-ci est relevé sur ${identite.provider}.`,
+      erreur: `« ${cible} » est un compte de service ${NOMMAGE.systeme(compte.provider)}, et celui-ci est relevé sur ${NOMMAGE.systeme(identite.provider)}.`,
     };
   }
 

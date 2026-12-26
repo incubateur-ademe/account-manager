@@ -296,7 +296,12 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
     kind: constat.kind,
     dedupKey: constat.dedupKey,
     severity: constat.severity,
-    compte: constat.externalIdentity,
+    compte: constat.externalIdentity
+      ? {
+          systeme: NOMMAGE.systeme(constat.externalIdentity.provider),
+          handle: constat.externalIdentity.handle,
+        }
+      : null,
     precision: precisions.get(constat.dedupKey),
   }));
   const fermes = personne.findings.filter((constat) => constat.closedAt !== null);

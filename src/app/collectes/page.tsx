@@ -9,6 +9,7 @@ import Link from "next/link";
 import { CONNECTEURS } from "@/connectors";
 import { type Avancement, dureesDesReleves } from "@/core/avancement-collecte";
 import { LIBELLE_ETAT_COLLECTE, LIBELLE_LECTURE_EN_COURS } from "@/core/lexique";
+import { NOMMAGE } from "@/lib/acces";
 import { lireAvancementDeCollecte } from "@/lib/avancement-collecte";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
@@ -148,7 +149,11 @@ export default async function CollectesPage() {
       </p>
 
       {blocages.map((blocage) => (
-        <GardeFouBloque key={`${blocage.provider}:${blocage.famille}`} blocage={blocage} />
+        <GardeFouBloque
+          key={`${blocage.provider}:${blocage.famille}`}
+          blocage={blocage}
+          systeme={NOMMAGE.systeme(blocage.provider)}
+        />
       ))}
 
       <SuiviAffiche avancement={avancement} />
@@ -176,10 +181,10 @@ export default async function CollectesPage() {
                  enverrait sur un refus. */
               aUneFiche.has(run.provider) ? (
                 <Link key="s" href={`/systemes/${run.provider}`}>
-                  <strong>{run.provider}</strong>
+                  <strong>{NOMMAGE.systeme(run.provider)}</strong>
                 </Link>
               ) : (
-                <strong key="s">{run.provider}</strong>
+                <strong key="s">{NOMMAGE.systeme(run.provider)}</strong>
               ),
               dateFr.format(run.startedAt),
               duree(durees.get(run.id)),

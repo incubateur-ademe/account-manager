@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { connecteur } from "@/connectors";
 import { propositionDeMachine } from "@/core/compte-de-service";
 import { type SuggestionRattachement, suggererRattachements } from "@/core/suggestion-rattachement";
+import { NOMMAGE } from "@/lib/acces";
 import { OU_NON_REVOCABLE } from "@/lib/comptes-isoles";
 import { prisma } from "@/lib/db";
 import { toleranceDesComptes } from "@/lib/derogation";
@@ -129,7 +130,7 @@ export default async function ComptesIsolesPage() {
 
   const lignes: LigneCompteIsole[] = isoles.map((identite) => ({
     id: identite.id,
-    provider: identite.provider,
+    systeme: NOMMAGE.systeme(identite.provider),
     handle: identite.handle,
     tolere: tolerance(couverts, identite),
     ressemblance: identite.matchMethod === "HEURISTIC",
@@ -139,7 +140,8 @@ export default async function ComptesIsolesPage() {
     // ne visait rien de précis porte la ressource que le socle réserve, et dont le libellé
     // le dit.
     acces: identite.grants.map(
-      (acces) => `« ${acces.role} » ${acces.resource.provider} (${acces.resource.label})`,
+      (acces) =>
+        `« ${acces.role} » ${NOMMAGE.systeme(acces.resource.provider)} (${acces.resource.label})`,
     ),
     metadonnees: metadonnees(identite.details),
     // Nul quand aucun connecteur enregistré ne sert ce système : la déclaration n'aurait

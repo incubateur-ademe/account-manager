@@ -15,6 +15,7 @@ import {
   validerChamps,
 } from "@/core/fiche-manuelle";
 import { enCours } from "@/core/rattachement-startup";
+import { NOMMAGE } from "@/lib/acces";
 import { actionTracee } from "@/lib/actions";
 import { audit } from "@/lib/audit";
 import { messageDeCollision } from "@/lib/collision";
@@ -35,8 +36,8 @@ export interface ApercuFusion {
   source: string;
   cible: string;
   blocage: string | null;
-  comptes: readonly { provider: string; handle: string; methode: string }[];
-  doublons: readonly { provider: string; source: readonly string[]; cible: readonly string[] }[];
+  comptes: readonly { systeme: string; handle: string; methode: string }[];
+  doublons: readonly string[];
   constatsMigres: number;
   clesReecrites: number;
   constatsFermes: number;
@@ -233,11 +234,11 @@ function apercuDe(plan: PlanFusion, aujourdHui: Date): ApercuFusion {
     cible: plan.cible,
     blocage: plan.blocage,
     comptes: plan.comptes.map((compte) => ({
-      provider: compte.provider,
+      systeme: NOMMAGE.systeme(compte.provider),
       handle: compte.handle,
       methode: compte.matchMethod,
     })),
-    doublons: plan.doublons,
+    doublons: plan.doublons.map(({ provider }) => NOMMAGE.systeme(provider)),
     constatsMigres: plan.constatsMigres.length,
     clesReecrites: plan.clesReecrites.length,
     constatsFermes: plan.constatsFermes.length,

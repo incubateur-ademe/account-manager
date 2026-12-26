@@ -107,7 +107,7 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
           constat({
             kind: "ORPHAN",
             severity: "HIGH",
-            compte: { provider: "github", handle: "alex.dupuis" },
+            compte: { systeme: "GitHub", handle: "alex.dupuis" },
           }),
           constat({ kind: "SCOPE_EXIT", severity: "HIGH" }),
         ],
@@ -116,7 +116,7 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
 
     expect(nomsDesGestes(motifs[0]?.gestes)).toEqual(["clore"]);
     expect(motifs[0]?.description).toBe(
-      `${LIBELLE_CONSTAT.ORPHAN.action} Il s'agit du compte alex.dupuis sur github.`,
+      `${LIBELLE_CONSTAT.ORPHAN.action} Il s'agit du compte alex.dupuis sur GitHub.`,
     );
     expect(motifs[1]?.description).toBe(LIBELLE_CONSTAT.SCOPE_EXIT.action);
 

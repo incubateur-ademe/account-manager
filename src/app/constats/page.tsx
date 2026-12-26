@@ -7,6 +7,7 @@ import type { ConstatKind } from "@/core/constat";
 import { TOLERANCE_MAX_JOURS } from "@/core/derogation";
 import { ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
+import { NOMMAGE } from "@/lib/acces";
 import { precisionsDesAccesEchus } from "@/lib/acces-echus";
 import { profilsOfferts } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
@@ -104,7 +105,7 @@ export default async function ConstatsPage({
       id: tolerance.id,
       cible:
         tolerance.cible.type === "identite"
-          ? `${tolerance.cible.provider} : ${handle ?? tolerance.cible.externalId}`
+          ? `${NOMMAGE.systeme(tolerance.cible.provider)} : ${handle ?? tolerance.cible.externalId}`
           : cle,
       introuvable: tolerance.cible.type === "identite" && handle === undefined,
       raison: tolerance.raison,
@@ -140,7 +141,12 @@ export default async function ConstatsPage({
       ? { username: constat.person.username, fullname: constat.person.fullname }
       : null,
     arriveeVivante: constat.person?.accessCases[0]?.id ?? null,
-    compte: constat.externalIdentity,
+    compte: constat.externalIdentity
+      ? {
+          systeme: NOMMAGE.systeme(constat.externalIdentity.provider),
+          handle: constat.externalIdentity.handle,
+        }
+      : null,
     precision: precisions.get(constat.dedupKey) ?? null,
   }));
 

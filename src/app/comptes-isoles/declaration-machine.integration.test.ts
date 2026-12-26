@@ -225,8 +225,8 @@ describe("déclarer une machine depuis la file des comptes isolés", () => {
 
     // Then c'est refusé, et le message nomme les deux systèmes : sans eux, le refus se
     // lirait comme une clé mal saisie.
-    expect(refus?.erreur).toContain("scalingo");
-    expect(refus?.erreur).toContain("github");
+    expect(refus?.erreur).toContain("Scalingo");
+    expect(refus?.erreur).toContain("GitHub");
 
     // Then rien n'a bougé. La fiche d'un système liste ses comptes machine, et un
     // rattachement croisé y ferait apparaître ce compte sous le mauvais.

@@ -35,7 +35,7 @@ export interface LigneConstat {
   personne: { username: string; fullname: string } | null;
   /** Le dossier d'arrivée déjà ouvert pour cette personne, vers lequel renvoyer. */
   arriveeVivante: string | null;
-  compte: { provider: string; handle: string } | null;
+  compte: { systeme: string; handle: string } | null;
   /** Ce que le constat désigne quand ce n'est pas un compte, en une phrase. */
   precision?: string | null;
 }
@@ -126,7 +126,7 @@ export function FileDesConstats({
                   <br />
                   <span className={fr.cx("fr-text--sm")}>
                     {ligne.compte
-                      ? `${ligne.compte.provider} : ${ligne.compte.handle}`
+                      ? `${ligne.compte.systeme} : ${ligne.compte.handle}`
                       : (ligne.precision ?? ligne.personne?.username ?? "")}
                   </span>
                 </span>
@@ -222,7 +222,7 @@ export function FileDesConstats({
             <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
               {choisi.personne ? choisi.personne.username : null}
               {choisi.personne && choisi.compte ? " · " : null}
-              {choisi.compte ? `${choisi.compte.provider} : ${choisi.compte.handle}` : null}
+              {choisi.compte ? `${choisi.compte.systeme} : ${choisi.compte.handle}` : null}
             </p>
 
             <p className={fr.cx("fr-mb-1w")}>
@@ -254,7 +254,7 @@ export function FileDesConstats({
             <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
               {tolere.personne ? tolere.personne.username : null}
               {tolere.personne && tolere.compte ? " · " : null}
-              {tolere.compte ? `${tolere.compte.provider} : ${tolere.compte.handle}` : null}
+              {tolere.compte ? `${tolere.compte.systeme} : ${tolere.compte.handle}` : null}
             </p>
 
             <p className={fr.cx("fr-mb-1w")}>

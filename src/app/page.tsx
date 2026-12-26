@@ -9,6 +9,7 @@ import type { LigneDInventaire } from "@/core/inventaire";
 import { LIBELLE_ETAT_COLLECTE } from "@/core/lexique";
 import { echeanceEffective, startupsEffectives } from "@/core/rattachement-startup";
 import { statutDePersonne } from "@/core/statut";
+import { NOMMAGE } from "@/lib/acces";
 import { prisma } from "@/lib/db";
 import { chargerInventaire, FENETRE_JOURNAL_JOURS } from "@/lib/inventaire";
 import { policy } from "@/lib/policy";
@@ -192,7 +193,7 @@ export default async function AccueilPage() {
               <ul className={fr.cx("fr-mb-0")}>
                 {muets.map((muet) => (
                   <li key={muet.provider}>
-                    <strong>{muet.provider}</strong>{" "}
+                    <strong>{NOMMAGE.systeme(muet.provider)}</strong>{" "}
                     {muet.raison === "echec"
                       ? "a échoué à la dernière collecte"
                       : muet.raison === "non-lu"
@@ -278,7 +279,7 @@ export default async function AccueilPage() {
             "Dernière lecture",
           ]}
           data={inventaire.systemes.map((ligne) => [
-            <code key="s">{ligne.provider}</code>,
+            NOMMAGE.systeme(ligne.provider),
             ligne.comptes === null ? "non observé" : ligne.comptes,
             nombre(ligne, ligne.administrateurs),
             nombre(ligne, ligne.membres),

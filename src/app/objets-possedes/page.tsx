@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SECTIONS_D_OBJETS, type SectionDObjets } from "@/core/objets-possedes";
+import { NOMMAGE } from "@/lib/acces";
 import { lireLesObjetsPossedes, type ObjetPossede } from "@/lib/objets-possedes";
 import { requireOperateur } from "@/lib/session";
 import { Absent } from "@/ui/Absent";
@@ -136,7 +137,7 @@ export default async function ObjetsPossedesPage() {
             headers={["Objet", "Système", "Compte", "Au départ"]}
             data={sections[cle].map(([objet, ...autres]) => [
               objetDe(objet),
-              objet.provider,
+              NOMMAGE.systeme(objet.provider),
               <div key="c">{[objet, ...autres].map(compteDe)}</div>,
               <div key="d">
                 {[...new Set([objet, ...autres].map(({ onOffboard }) => onOffboard))].map(

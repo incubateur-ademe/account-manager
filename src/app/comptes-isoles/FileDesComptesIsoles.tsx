@@ -16,7 +16,7 @@ import { Rattacher } from "./Rattacher";
 
 export interface LigneCompteIsole {
   id: string;
-  provider: string;
+  systeme: string;
   handle: string;
   tolere: string | null;
   ressemblance: boolean;
@@ -70,7 +70,7 @@ export function FileDesComptesIsoles({
         body={lignes.map((ligne) => ({
           key: ligne.id,
           row: [
-            { children: ligne.provider },
+            { children: ligne.systeme },
             {
               children: (
                 <div>
@@ -145,7 +145,7 @@ export function FileDesComptesIsoles({
                 se voit pas en lisant le composant. */}
             <div className={fr.cx("fr-mb-1w")}>
               <strong>
-                {choisi.provider} : {choisi.handle}
+                {choisi.systeme} : {choisi.handle}
               </strong>
               {choisi.ressemblance ? (
                 <>

@@ -26,7 +26,10 @@ const base = vi.hoisted(() => ({
 
 vi.mock("@/lib/session", async () => (await import("@/test/doubles/session")).sessionDe());
 
-vi.mock("@/connectors", () => ({ CONNECTEURS: base.connecteurs }));
+vi.mock("@/connectors", () => ({
+  CONNECTEURS: base.connecteurs,
+  connecteur: (cle: string) => base.connecteurs.find(({ contract }) => contract.key === cle),
+}));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
