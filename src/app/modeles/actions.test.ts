@@ -4,12 +4,13 @@ import type { EtapeSaisie } from "@/lib/modele-plan-edition";
 
 import { ajouterEtapeAuModele } from "./actions";
 
-const recu = vi.hoisted(() => ({ saisies: [] as EtapeSaisie[] }));
+const recu = vi.hoisted(() => ({ saisies: [] as EtapeSaisie[], proprietaires: [] as string[] }));
 
 vi.mock("@/lib/session", async () => (await import("@/test/doubles/session")).sessionDe());
 
 vi.mock("@/lib/modele-plan-edition", () => ({
-  ajouterEtape: (_proprietaire: string, _moment: string, valeurs: EtapeSaisie) => {
+  ajouterEtape: (proprietaire: string, _moment: string, valeurs: EtapeSaisie) => {
+    recu.proprietaires.push(proprietaire);
     recu.saisies.push(valeurs);
     return Promise.resolve({ ok: true });
   },
@@ -31,6 +32,7 @@ function formulaire(champs: Record<string, string>): FormData {
 
 beforeEach(() => {
   recu.saisies.length = 0;
+  recu.proprietaires.length = 0;
 });
 
 /**
@@ -84,6 +86,23 @@ describe("les deux rôles, tels que le formulaire des modèles les exprime", () 
     // de tout ce qui se croit sur parole, et l'écran l'offre en premier.
     expect(surParole.erreur).toBeUndefined();
     expect(recu.saisies.at(-1)).toMatchObject({ acteur: "SUBJECT", controleur: null });
+  });
+
+  it("range l'étape sous la clé de profil exacte, et refuse un modèle non choisi", async () => {
+    // Given une clé libre, dont l'espace final fait partie
+    const posee = await ajouterEtapeAuModele(
+      null,
+      formulaire({ proprietaire: "*profil:data & ia " }),
+    );
+
+    // Then elle arrive entière à l'écriture
+    expect(posee.erreur).toBeUndefined();
+    expect(recu.proprietaires).toEqual(["*profil:data & ia "]);
+
+    // When le champ caché est vide, then rien de plus ne part
+    const refus = await ajouterEtapeAuModele(null, formulaire({ proprietaire: "" }));
+    expect(refus.erreur).toContain("Rechargez la page");
+    expect(recu.proprietaires).toHaveLength(1);
   });
 
   it("lit les consignes telles que saisies, et refuse un délai ou une nature illisible sans rien écrire", async () => {

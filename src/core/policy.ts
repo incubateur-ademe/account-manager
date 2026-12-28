@@ -103,6 +103,9 @@ const profileSchema = z
     key: z
       .string()
       .min(1)
+      // Un navigateur résout ces deux segments, encodés ou non : le modèle d'un tel profil
+      // n'aurait aucune adresse.
+      .regex(/^(?!\.{1,2}$)/, "Une clé de profil ne peut être ni « . » ni « .. ».")
       .meta({
         description:
           "Identifiant stable du profil, qui est ce qu'un dossier et un modèle d'étapes désignent. Le changer ne renomme rien : les dossiers déjà ouverts continuent de citer l'ancien, et les étapes déclarées sous l'ancien ne s'appliquent plus au nouveau.",

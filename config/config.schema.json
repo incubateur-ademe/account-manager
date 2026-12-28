@@ -232,6 +232,7 @@
           "key": {
             "type": "string",
             "minLength": 1,
+            "pattern": "^(?!\\.{1,2}$)",
             "description": "Identifiant stable du profil, qui est ce qu'un dossier et un modèle d'étapes désignent. Le changer ne renomme rien : les dossiers déjà ouverts continuent de citer l'ancien, et les étapes déclarées sous l'ancien ne s'appliquent plus au nouveau.",
             "examples": [
               "developpeur"

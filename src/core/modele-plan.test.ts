@@ -574,6 +574,17 @@ describe("étapes issues des modèles déclarés", () => {
       expect(assemblage([...modeles].reverse(), moment).empreinte).toBe(plan.empreinte);
     }
 
+    // Then les profils suivent l'ordre des points de code, celui que porte le dossier, là où
+    // un tri selon la langue rangerait « data » avant « Relations »
+    const casses = assemblage(
+      [
+        modele(proprietaireDeProfil("data"), [declaree("Ouvrir l'entrepôt")]),
+        modele(proprietaireDeProfil("Relations"), [declaree("Présenter les partenaires")]),
+      ],
+      "ONBOARDING",
+    );
+    expect(casses.origines).toEqual(["modele:profil:Relations", "modele:profil:data"]);
+
     // Then une startup autorisée passe après les profils et ne reprend pas leur étape
     const ouvert = assemblage(
       [

@@ -529,7 +529,9 @@ export async function profilsDesDernieresArrivees(
 ): Promise<Map<string, readonly string[]>> {
   const arrivees = await prisma.accessCase.findMany({
     where: { personId: { in: [...personIds] }, kind: "ONBOARDING", state: "DONE" },
-    orderBy: [{ closedAt: "desc" }, { id: "desc" }],
+    // Un dossier clos avant que la date de clôture existe n'en porte pas, et PostgreSQL
+    // range les NULL en tête d'un tri décroissant.
+    orderBy: [{ closedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
     distinct: ["personId"],
     select: { personId: true, profileKeys: true },
   });

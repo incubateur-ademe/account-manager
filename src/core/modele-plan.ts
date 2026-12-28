@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Capability, PlannedStep, RiskLevel } from "@/core/connector";
 import type { Acteur } from "@/core/dossier";
 import type { EtapeEcartee, OrigineDEtapes, OrigineEtape } from "@/core/plan";
+import { comparerClesDeProfil } from "@/core/profils";
 import {
   type PlanKind,
   type RiskLevel as RisqueDeclare,
@@ -454,11 +455,16 @@ export function etapesDepuisModeles({
     retenir("modele:incubateur", etapesPlanifiees(incubateur, moment));
   }
 
-  const autres = modeles
-    .filter(({ proprietaire }) => proprietaire !== CLE_INCUBATEUR)
-    .sort((a, b) => a.proprietaire.localeCompare(b.proprietaire, "fr"));
+  const deType = (type: Proprietaire["type"]) =>
+    modeles.filter(({ proprietaire }) => lireProprietaire(proprietaire).type === type);
+  const profils = deType("profil").sort((a, b) =>
+    comparerClesDeProfil(a.proprietaire, b.proprietaire),
+  );
+  const startups = deType("startup").sort((a, b) =>
+    a.proprietaire.localeCompare(b.proprietaire, "fr"),
+  );
 
-  for (const modele of autres) {
+  for (const modele of [...profils, ...startups]) {
     const porteur = lireProprietaire(modele.proprietaire);
     const preparees = etapesPlanifiees(modele, moment);
 

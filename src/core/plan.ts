@@ -1,5 +1,6 @@
 import type { PlannedStep, Tier } from "@/core/connector";
 import { type Acteur, combinaisonValide } from "@/core/dossier";
+import { comparerClesDeProfil } from "@/core/profils";
 import { jourMetier } from "@/core/statut";
 
 /**
@@ -168,6 +169,8 @@ export interface Assemblage {
   ecartees: readonly EtapeEcartee[];
 }
 
+const RANG_DES_PROFILS = 1;
+
 /**
  * Rang d'une origine dans le plan assemblé, et clé de départage à rang égal.
  *
@@ -185,7 +188,7 @@ function rangDeLOrigine(origine: OrigineEtape): [number, string] {
     return [3, ""];
   }
   if (origine.startsWith("modele:profil:")) {
-    return [1, origine.slice("modele:profil:".length)];
+    return [RANG_DES_PROFILS, origine.slice("modele:profil:".length)];
   }
   return [2, origine.slice("modele:startup:".length)];
 }
@@ -213,7 +216,12 @@ export function assembler({ origines }: { origines: readonly OrigineDEtapes[] })
   const triees = [...origines].sort((a, b) => {
     const [rangA, cleA] = rangDeLOrigine(a.origine);
     const [rangB, cleB] = rangDeLOrigine(b.origine);
-    return rangA - rangB || cleA.localeCompare(cleB, "fr");
+    if (rangA !== rangB) {
+      return rangA - rangB;
+    }
+    return rangA === RANG_DES_PROFILS
+      ? comparerClesDeProfil(cleA, cleB)
+      : cleA.localeCompare(cleB, "fr");
   });
 
   const etapes: EtapeAssemblee[] = [];

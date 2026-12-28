@@ -36,7 +36,7 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     return { erreur: "Aucune personne n'a été choisie. Rechargez la page." };
   }
 
-  const coches = formData.getAll("profil").map((cle) => String(cle).trim());
+  const coches = formData.getAll("profil").map(String);
   const profils = profilsAAppliquer(sens, coches.filter(Boolean));
   if (profils === null) {
     return { erreur: REFUS_POLITIQUE_ILLISIBLE };
