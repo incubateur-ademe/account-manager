@@ -1055,12 +1055,17 @@ export async function corrigerDateDArrivee(
     revalider: [`/dossiers/${dossier.id}`],
     ecrire: async () => {
       const { count } = await prisma.accessCase.updateMany({
-        where: { id: dossier.id, state: { in: [...ETATS_VIVANTS] } },
+        where: {
+          id: dossier.id,
+          state: { in: [...ETATS_VIVANTS] },
+          // La trace, déjà écrite, nomme cette date comme celle qu'on remplace.
+          effectiveDate: dossier.effectiveDate,
+        },
         data: { effectiveDate: date },
       });
 
       if (count === 0) {
-        throw new Error("Ce dossier a changé d'état pendant la correction de sa date.");
+        throw new Error("Ce dossier a changé pendant la correction de sa date.");
       }
     },
   });

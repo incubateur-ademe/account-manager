@@ -458,11 +458,20 @@ vi.mock("@/lib/db", () => ({
         where,
         data,
       }: {
-        where: { id: string; state: { in: readonly EtatDossier[] } };
+        where: {
+          id: string;
+          state: { in: readonly EtatDossier[] };
+          effectiveDate?: Date | null;
+        };
         data: { state?: EtatDossier; effectiveDate?: Date | null };
       }) => {
         const dossier = base.dossiers.find(
-          (candidat) => candidat.id === where.id && where.state.in.includes(candidat.state),
+          (candidat) =>
+            candidat.id === where.id &&
+            where.state.in.includes(candidat.state) &&
+            (where.effectiveDate === undefined ||
+              (candidat.effectiveDate?.getTime() ?? null) ===
+                (where.effectiveDate?.getTime() ?? null)),
         );
         if (!dossier) {
           return Promise.resolve({ count: 0 });
@@ -1996,6 +2005,16 @@ describe("la correction d'une date d'arrivée", () => {
     expect(base.journal.at(-1)).toMatchObject({
       before: { date: "2027-01-04" },
       after: { date: null },
+    });
+
+    // Then deux corrections parties de la même date ne passent pas toutes les deux : la
+    // seconde journaliserait comme remplacée une date qui ne l'était déjà plus
+    const croisees = await Promise.allSettled([corriger("2027-01-11"), corriger("2027-01-18")]);
+    expect(croisees.map((issue) => issue.status)).toEqual(["fulfilled", "rejected"]);
+    expect(dossier.effectiveDate).toEqual(new Date("2027-01-11T00:00:00.000Z"));
+    expect(base.journal.at(-1)).toMatchObject({
+      result: "FAILURE",
+      after: { date: "2027-01-18" },
     });
 
     // Then un jour qui n'existe pas, un dossier disparu, un départ et un dossier clos se
