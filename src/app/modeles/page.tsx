@@ -10,7 +10,7 @@ import type { TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
 
-import { departSansSecondRegard, MOMENTS } from "./lecture";
+import { departSansSecondRegard, etapesAAutomatiser, MOMENTS } from "./lecture";
 import { MODELE } from "./redaction";
 
 export const metadata: Metadata = { title: "Modèles de plan" };
@@ -29,7 +29,7 @@ function etapes(comptes: Comptes, moment: TemplateKind): string {
 export default async function ModelesPage() {
   await requireOperateur();
 
-  const [modeles, startups, sansSecondRegard] = await Promise.all([
+  const [modeles, startups, sansSecondRegard, aAutomatiser] = await Promise.all([
     prisma.planTemplate.findMany({
       select: {
         ownerKey: true,
@@ -43,6 +43,7 @@ export default async function ModelesPage() {
       select: { ghid: true, name: true, vanishedAt: true },
     }),
     departSansSecondRegard(),
+    etapesAAutomatiser(),
   ]);
 
   const parProprietaire = new Map<string, Comptes>();
@@ -67,6 +68,11 @@ export default async function ModelesPage() {
   const orphelins = [...parProprietaire.keys()]
     .filter((proprietaire) => proprietaire !== CLE_INCUBATEUR && !connues.has(proprietaire))
     .sort((a, b) => a.localeCompare(b, "fr"));
+
+  const nomDuProprietaire = (proprietaire: string) =>
+    proprietaire === CLE_INCUBATEUR
+      ? "Incubateur"
+      : (startups.find((startup) => startup.ghid === proprietaire)?.name ?? proprietaire);
 
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
@@ -156,6 +162,30 @@ export default async function ModelesPage() {
           />
         )}
       </section>
+
+      {aAutomatiser.length > 0 ? (
+        <section className={fr.cx("fr-mt-6w")}>
+          <h2 className={fr.cx("fr-h5")}>Étapes à automatiser</h2>
+          <Table
+            headers={["Étape", "Modèle", "Moment", "Remplacée par"]}
+            data={aAutomatiser.map((etape) => [
+              etape.titre,
+              <Link
+                key="m"
+                href={
+                  etape.proprietaire === CLE_INCUBATEUR
+                    ? "/modeles/incubateur"
+                    : `/startups/${encodeURIComponent(etape.proprietaire)}/modele`
+                }
+              >
+                {nomDuProprietaire(etape.proprietaire)}
+              </Link>,
+              MOMENTS.find(({ moment }) => moment === etape.moment)?.titre,
+              etape.remplaceePar,
+            ])}
+          />
+        </section>
+      ) : null}
 
       {orphelins.length > 0 ? (
         <Alert

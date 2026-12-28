@@ -24,6 +24,12 @@ const lu = vi.hoisted(() => ({
   relues: 0,
   startups: [] as { ghid: string; vanishedAt?: Date }[],
   modeles: [] as { ownerKey: string; kind: "ONBOARDING" | "OFFBOARDING" }[],
+  aAutomatiser: [] as {
+    id: string;
+    title: string;
+    replacedBy: string;
+    template: { ownerKey: string; kind: "ONBOARDING" | "OFFBOARDING" };
+  }[],
 }));
 
 vi.mock("@/lib/session", async () => (await import("@/test/doubles/session")).sessionDe());
@@ -52,7 +58,10 @@ vi.mock("@/lib/db", async () => {
           })),
         ),
     },
-    planTemplateStep: { count: () => Promise.resolve(lu.relues) },
+    planTemplateStep: {
+      count: () => Promise.resolve(lu.relues),
+      findMany: () => Promise.resolve(lu.aAutomatiser),
+    },
   });
 });
 
@@ -135,5 +144,43 @@ describe("l'écran des modèles rend ce que la base lui dit", () => {
 
     // Then l'avertissement s'éteint.
     expect(screen.queryByText(MODELE.orphelins.plusieurs)).toBeNull();
+  });
+
+  it("liste les étapes à automatiser avec le modèle où les changer, et retire la section sans elles", async () => {
+    // Given deux étapes temporaires, une de l'incubateur et une d'une startup
+    lu.startups = [{ ghid: "produit-exemple" }];
+    lu.modeles = [INCUBATEUR_DEPART];
+    lu.aAutomatiser = [
+      {
+        id: "e1",
+        title: "Clore la fiche",
+        replacedBy: "API de l'espace-membre",
+        template: { ownerKey: CLE_INCUBATEUR, kind: "OFFBOARDING" },
+      },
+      {
+        id: "e2",
+        title: "Prévenir l'équipe",
+        replacedBy: "Envoi de mails",
+        template: { ownerKey: "produit-exemple", kind: "ONBOARDING" },
+      },
+    ];
+
+    // When on ouvre l'écran,
+    await ouvrir();
+
+    // Then chaque ligne dit ce qui la remplacera et mène au modèle qui la porte,
+    const incubateur = within(screen.getByRole("row", { name: /Clore la fiche/u }));
+    expect(incubateur.getByText("API de l'espace-membre")).toBeDefined();
+    expect(incubateur.getByRole("link").getAttribute("href")).toBe("/modeles/incubateur");
+    const startup = within(screen.getByRole("row", { name: /Prévenir l'équipe/u }));
+    expect(startup.getByRole("link").getAttribute("href")).toBe("/startups/produit-exemple/modele");
+
+    // When plus aucune étape n'est temporaire,
+    cleanup();
+    lu.aAutomatiser = [];
+    await ouvrir();
+
+    // Then la section disparaît.
+    expect(screen.queryByRole("heading", { name: "Étapes à automatiser" })).toBeNull();
   });
 });

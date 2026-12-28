@@ -36,6 +36,10 @@ function etape(
     controleur: null,
     saisie: null,
     saisieIllisible: false,
+    delai: null,
+    responsable: null,
+    nature: "ACTION",
+    remplaceePar: null,
     ...defaut,
   };
 }

@@ -23,6 +23,7 @@ const LIBELLE_ACTION: Record<string, string> = {
   "dossier.cloture": "Clôture d'un dossier d'accès",
   "dossier.recalcul": "Recalcul d'un plan",
   "dossier.annulation": "Annulation d'un dossier d'accès",
+  "dossier.date": "Correction d'une date d'arrivée",
   "dossier.validation": "Validation d'une étape",
   "geste.ouverture": "Ouverture d'un geste hors dossier",
   "participation.octroi": "Octroi d'un droit de participation",

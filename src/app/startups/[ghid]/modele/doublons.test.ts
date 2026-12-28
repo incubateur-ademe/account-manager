@@ -23,6 +23,9 @@ const etape = (titre: string, over: Partial<EtapeDeModele> = {}): EtapeDeModele 
   controleur: null,
   saisie: null,
   saisieIllisible: false,
+  delai: null,
+  responsable: null,
+  nature: "ACTION",
   ...over,
 });
 

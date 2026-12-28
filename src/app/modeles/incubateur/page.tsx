@@ -7,7 +7,12 @@ import type { TemplateKind } from "@/generated/prisma/enums";
 import { requireOperateur } from "@/lib/session";
 
 import { BasculeAutorisation, Editeur } from "../Editeur";
-import { etapesNeutralisees, MOMENTS, modelesDuProprietaire } from "../lecture";
+import {
+  etapesNeutralisees,
+  MOMENTS,
+  modelesDuProprietaire,
+  responsablesEmployes,
+} from "../lecture";
 import { MODELE } from "../redaction";
 
 export const metadata: Metadata = { title: "Modèle de l'incubateur" };
@@ -17,7 +22,10 @@ export const dynamic = "force-dynamic";
 export default async function ModeleDeLIncubateurPage() {
   await requireOperateur();
 
-  const modeles = await modelesDuProprietaire(CLE_INCUBATEUR);
+  const [modeles, responsables] = await Promise.all([
+    modelesDuProprietaire(CLE_INCUBATEUR),
+    responsablesEmployes(),
+  ]);
 
   const ouvert = (moment: TemplateKind) =>
     modeles.find((modele) => modele.moment === moment)?.startupsPeuventCompleter ?? false;
@@ -59,7 +67,12 @@ export default async function ModeleDeLIncubateurPage() {
               neutralisees={neutralisees[moment]}
             />
 
-            <Editeur proprietaire={CLE_INCUBATEUR} moment={moment} etapes={modele?.etapes ?? []} />
+            <Editeur
+              proprietaire={CLE_INCUBATEUR}
+              moment={moment}
+              etapes={modele?.etapes ?? []}
+              responsables={responsables}
+            />
           </section>
         );
       })}

@@ -75,6 +75,13 @@ export const MODELE = {
     saisieSansValeur:
       "Aucune valeur n'est demandée au moment de cocher. Pour en demander une, donnez un libellé à gauche.",
 
+    delai:
+      "Facultatif. Nombre de jours après l'arrivée ou le départ. Un nombre négatif compte les jours avant.",
+    responsable: "Facultatif. Une fonction, jamais un nom. Laissez vide pour l'opérateur.",
+    nature: "Une notification se coche quand la demande est faite, pas quand le message part.",
+    remplaceePar:
+      "Facultatif. Automatisation ou changement qui rendra cette étape inutile. N'apparaît pas dans les plans.",
+
     saisieLibelle: "Valeur demandée au moment de cocher",
     saisie:
       "Facultatif. Libellé du champ à remplir, par exemple « Date de signature ». Laissez vide si cocher suffit.",
@@ -99,3 +106,12 @@ export const MODELE = {
   ceQuUnPlanAjoute:
     "Le plan d'un dossier réunit ces étapes, celles des autres startups de la personne et celles de ses systèmes.",
 } as const;
+
+/** Un délai signé, compté depuis la date d'effet du dossier. */
+export function delaiLisible(delai: number): string {
+  if (delai === 0) {
+    return "le jour même";
+  }
+  const jours = Math.abs(delai);
+  return `${jours} jour${jours > 1 ? "s" : ""} ${delai < 0 ? "avant" : "après"}`;
+}

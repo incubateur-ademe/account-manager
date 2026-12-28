@@ -8,11 +8,12 @@ import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { Select } from "@codegouvfr/react-dsfr/Select";
-import { useActionState, useCallback, useState } from "react";
+import { useActionState, useCallback, useId, useState } from "react";
 
 import { type Acteur, combinaisonValide } from "@/core/dossier";
-import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
-import type { RiskLevel, TemplateKind } from "@/generated/prisma/enums";
+import { LIBELLE_ACTEUR, LIBELLE_NATURE } from "@/core/libelle-dossier";
+import { DELAI_MAXIMAL } from "@/core/modele-plan";
+import type { RiskLevel, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { useListesApresEnvoi } from "@/ui/formulaire";
 import { useFermetureApresSucces } from "@/ui/modale";
 import { messageObligatoire } from "@/ui/validation";
@@ -70,6 +71,10 @@ interface Valeurs {
   controleur: Acteur | null;
   saisieLibelle: string;
   saisieObligatoire: boolean;
+  delai: string;
+  responsable: string;
+  nature: StepNature;
+  remplaceePar: string;
 }
 
 function valeursDe(defaut?: EtapeAffichee): Valeurs {
@@ -83,6 +88,10 @@ function valeursDe(defaut?: EtapeAffichee): Valeurs {
     controleur: defaut?.controleur ?? null,
     saisieLibelle: defaut?.saisie?.libelle ?? "",
     saisieObligatoire: defaut?.saisie?.obligatoire ?? true,
+    delai: defaut?.delai?.toString() ?? "",
+    responsable: defaut?.responsable ?? "",
+    nature: defaut?.nature ?? "ACTION",
+    remplaceePar: defaut?.remplaceePar ?? "",
   };
 }
 
@@ -96,9 +105,18 @@ function valeursDe(defaut?: EtapeAffichee): Valeurs {
  * étape que l'incubateur n'admet pas est un chemin prévu, pas un accident, et il ferait
  * ici perdre tout ce qui vient d'être écrit.
  */
-function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pending: boolean }) {
+function ChampsDeLEtape({
+  formulaire,
+  pending,
+  responsables,
+}: {
+  formulaire: Formulaire;
+  pending: boolean;
+  responsables: readonly string[];
+}) {
   const { valeurs, changer, choisirLActeur, choisirLeControleur, controleurRetire } = formulaire;
   const envoi = useListesApresEnvoi(pending);
+  const listeDesResponsables = useId();
 
   return (
     <>
@@ -242,6 +260,83 @@ function ChampsDeLEtape({ formulaire, pending }: { formulaire: Formulaire; pendi
       <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
           <Input
+            label="Responsable"
+            hintText={MODELE.champs.responsable}
+            nativeInputProps={{
+              name: "responsable",
+              value: valeurs.responsable,
+              autoComplete: "off",
+              list: listeDesResponsables,
+              onChange: (evenement) => {
+                changer({ responsable: evenement.target.value });
+              },
+            }}
+          />
+          <datalist id={listeDesResponsables}>
+            {responsables.map((responsable) => (
+              <option key={responsable} value={responsable} />
+            ))}
+          </datalist>
+        </div>
+        <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
+          <Input
+            label="Délai en jours"
+            hintText={MODELE.champs.delai}
+            nativeInputProps={{
+              name: "delai",
+              type: "number",
+              step: 1,
+              min: -DELAI_MAXIMAL,
+              max: DELAI_MAXIMAL,
+              value: valeurs.delai,
+              onChange: (evenement) => {
+                changer({ delai: evenement.target.value });
+              },
+            }}
+          />
+        </div>
+      </div>
+
+      <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
+        <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
+          <Select
+            key={`nature-${envoi}`}
+            label="Nature"
+            hint={MODELE.champs.nature}
+            nativeSelectProps={{
+              name: "nature",
+              value: valeurs.nature,
+              onChange: (evenement) => {
+                changer({ nature: evenement.target.value as StepNature });
+              },
+            }}
+          >
+            {(["ACTION", "NOTIFICATION", "VERIFICATION"] as const).map((nature) => (
+              <option key={nature} value={nature}>
+                {LIBELLE_NATURE[nature]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
+          <Input
+            label="Remplacée par"
+            hintText={MODELE.champs.remplaceePar}
+            nativeInputProps={{
+              name: "remplaceePar",
+              value: valeurs.remplaceePar,
+              autoComplete: "off",
+              onChange: (evenement) => {
+                changer({ remplaceePar: evenement.target.value });
+              },
+            }}
+          />
+        </div>
+      </div>
+
+      <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
+        <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
+          <Input
             label={MODELE.champs.saisieLibelle}
             hintText={MODELE.champs.saisie}
             nativeInputProps={{
@@ -333,9 +428,11 @@ type Formulaire = ReturnType<typeof useValeurs>;
 function FormulaireDAjout({
   proprietaire,
   moment,
+  responsables,
 }: {
   proprietaire: string;
   moment: TemplateKind;
+  responsables: readonly string[];
 }) {
   const [etat, formAction, pending] = useActionState<EtatModele | null, FormData>(
     ajouterEtapeAuModele,
@@ -350,7 +447,7 @@ function FormulaireDAjout({
       <input type="hidden" name="proprietaire" value={proprietaire} />
       <input type="hidden" name="moment" value={moment} />
 
-      <ChampsDeLEtape formulaire={formulaire} pending={pending} />
+      <ChampsDeLEtape formulaire={formulaire} pending={pending} responsables={responsables} />
 
       <Button type="submit" priority="secondary" disabled={pending}>
         {pending ? "Ajout…" : "Ajouter cette étape"}
@@ -360,7 +457,13 @@ function FormulaireDAjout({
   );
 }
 
-function FormulaireDeModification({ etape }: { etape: EtapeAffichee }) {
+function FormulaireDeModification({
+  etape,
+  responsables,
+}: {
+  etape: EtapeAffichee;
+  responsables: readonly string[];
+}) {
   const [etat, formAction, pending] = useActionState<EtatModele | null, FormData>(
     modifierEtapeDuModele,
     null,
@@ -371,7 +474,7 @@ function FormulaireDeModification({ etape }: { etape: EtapeAffichee }) {
     <form action={formAction}>
       <input type="hidden" name="etapeId" value={etape.id} />
 
-      <ChampsDeLEtape formulaire={formulaire} pending={pending} />
+      <ChampsDeLEtape formulaire={formulaire} pending={pending} responsables={responsables} />
 
       <Button type="submit" priority="secondary" disabled={pending}>
         {pending ? "Enregistrement…" : "Enregistrer"}
@@ -493,10 +596,12 @@ export function Editeur({
   proprietaire,
   moment,
   etapes,
+  responsables = [],
 }: {
   proprietaire: string;
   moment: TemplateKind;
   etapes: readonly EtapeAffichee[];
+  responsables?: readonly string[];
 }) {
   return (
     <>
@@ -524,7 +629,7 @@ export function Editeur({
                   est le partage de la place entre la liste et le formulaire, pas la
                   position du dépliant. */}
               <Accordion titleAs="h3" label={`Modifier « ${etape.titre} »`}>
-                <FormulaireDeModification etape={etape} />
+                <FormulaireDeModification etape={etape} responsables={responsables} />
                 <BoutonDeRetrait etape={etape} />
               </Accordion>
             </li>
@@ -536,7 +641,7 @@ export function Editeur({
           deux ou trois fois, à 628 pixels pièce, sur une page qui ne déclare parfois aucune
           étape. Ajouter est un geste, la liste est ce qu'on vient lire. */}
       <Accordion titleAs="h3" label="Ajouter une étape">
-        <FormulaireDAjout proprietaire={proprietaire} moment={moment} />
+        <FormulaireDAjout proprietaire={proprietaire} moment={moment} responsables={responsables} />
       </Accordion>
     </>
   );

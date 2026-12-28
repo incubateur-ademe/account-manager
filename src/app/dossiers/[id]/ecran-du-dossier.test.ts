@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Acteur } from "@/core/dossier";
 import { ISSUE_DOSSIER } from "@/core/execution";
 import { LIBELLE_TIER } from "@/core/lexique";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import { LIBELLE_DOSSIER, LIBELLE_NATURE } from "@/core/libelle-dossier";
 import { CLE_INCUBATEUR, SYSTEME_MODELE } from "@/core/modele-plan";
 import { dateLocale } from "@/ui/dates";
 import { BoutonClore, BoutonConfirmer, Pointage, Validation } from "./Pointage";
@@ -52,6 +52,7 @@ interface EtapeFigeeEnBase {
   lastError: string | null;
   executedAt: Date | null;
   grantExpiresAt: Date | null;
+  params: unknown;
 }
 
 interface DroitEnBase {
@@ -77,6 +78,8 @@ interface DroitEnBase {
  */
 const { base, dans, EMPREINTE, OPERATRICE, PORTEUR } = vi.hoisted(() => ({
   base: {
+    sens: "OFFBOARDING" as "ONBOARDING" | "OFFBOARDING",
+    dateDEffet: null as Date | null,
     etatDuDossier: "CONFIRMED" as "CONFIRMED" | "CANCELLED" | "DONE" | "WATCH",
     etatDuPlan: "DRAFT" as string,
     confirmePar: null as string | null,
@@ -128,7 +131,7 @@ vi.mock("@/lib/policy", () => ({
 vi.mock("@/lib/dossier", () => ({
   calculerPlan: () =>
     Promise.resolve({
-      sens: "OFFBOARDING",
+      sens: base.sens,
       etapes: [],
       ecartees: [],
       empreinte: base.empreinteRecalculee,
@@ -148,10 +151,10 @@ vi.mock("@/lib/db", () => ({
           where.id === "dossier-du-depart"
             ? {
                 id: "dossier-du-depart",
-                kind: "OFFBOARDING",
+                kind: base.sens,
                 state: base.etatDuDossier,
                 cancelledReason: null,
-                effectiveDate: null,
+                effectiveDate: base.dateDEffet,
                 firstSignalAt: new Date("2026-03-02T08:30:00Z"),
                 profileKey: null,
                 person: {
@@ -338,6 +341,7 @@ function etape(
     lastError: null,
     executedAt: null,
     grantExpiresAt: null,
+    params: {},
     ...champs,
   };
 }
@@ -392,6 +396,8 @@ const rendre = (): Promise<unknown> =>
   });
 
 beforeEach(() => {
+  base.sens = "OFFBOARDING";
+  base.dateDEffet = null;
   base.etatDuDossier = "CONFIRMED";
   base.etatDuPlan = "DRAFT";
   base.confirmePar = null;
@@ -554,6 +560,118 @@ describe("l'écran d'un dossier, avec un vrai plan", () => {
 
     // Then le dossier étant décidé et pas encore clos, il s'ouvre encore à quelqu'un
     expect(droits).not.toContain("Ce dossier ne s'ouvre plus à personne");
+  });
+
+  it("date les étapes d'une arrivée, signale les retards et range chaque groupe par échéance", async () => {
+    // Given une arrivée vivante, en place depuis trois jours, dont le plan confirmé porte
+    // des étapes de l'incubateur dans le désordre, une d'une startup et une d'un connecteur
+    base.sens = "ONBOARDING";
+    base.dateDEffet = dans(-3);
+    base.etatDuPlan = "CONFIRMED";
+    base.confirmePar = OPERATRICE;
+    const incubateur = (stepKey: string) => ({ owner: CLE_INCUBATEUR, stepKey });
+    base.etapes = [
+      etape({ id: "sans-delai", label: "Présenter l'équipe", template: incubateur("equipe") }),
+      etape({
+        id: "a-venir",
+        label: "Vérifier les accès",
+        template: incubateur("acces"),
+        params: { delai: 30, nature: "VERIFICATION" },
+      }),
+      etape({
+        id: "en-retard",
+        label: "Prévenir l'accueil",
+        template: incubateur("accueil"),
+        params: { delai: -7, responsable: "Office manager", nature: "NOTIFICATION" },
+      }),
+      etape({
+        id: "soldee",
+        label: "Commander le badge",
+        state: "SUCCEEDED",
+        template: incubateur("badge"),
+        params: { delai: -10 },
+      }),
+      etape({
+        id: "startup",
+        label: "Inviter au point d'équipe",
+        template: { owner: "oxygene", stepKey: "point" },
+        params: { delai: -20 },
+      }),
+      etape({
+        id: "connecteur",
+        label: "Inviter dans l'organisation GitHub",
+        systemKey: "github",
+        params: { delai: -20, nature: "NOTIFICATION" },
+      }),
+    ];
+
+    // When l'écran du dossier se rend
+    const page = await rendre();
+    const lignes = lignesRendues(page);
+    const ligne = (id: string) => lignes.find((candidate) => candidate.id === id);
+
+    // Then les étapes datées passent devant dans leur groupe, et la startup reste dans le
+    // sien bien que son échéance soit la plus ancienne
+    expect(lignes.map(({ id }) => id)).toEqual([
+      "soldee",
+      "en-retard",
+      "a-venir",
+      "sans-delai",
+      "startup",
+      "connecteur",
+    ]);
+    expect(titresDeGroupe(page)).toHaveLength(3);
+
+    // Then l'échéance, le responsable et la nature se lisent sur la ligne
+    expect(ligne("en-retard")?.texte).toContain(`Échéance : ${enFrancais.format(dans(-10))}`);
+    expect(ligne("en-retard")?.texte).toContain("Responsable : Office manager");
+    expect(ligne("en-retard")?.badges).toContain(LIBELLE_NATURE.NOTIFICATION);
+    expect(ligne("a-venir")?.badges).toContain(LIBELLE_NATURE.VERIFICATION);
+
+    // Then le retard se dit sur ce qui reste à faire seulement, et rien ne date une étape
+    // sans délai ni une étape de connecteur
+    const enRetard = (rendues: LigneRendue[]) =>
+      rendues.filter(({ badges }) => badges.includes("en retard")).map(({ id }) => id);
+    expect(enRetard(lignes)).toEqual(["en-retard", "startup"]);
+    for (const id of ["sans-delai", "connecteur"]) {
+      expect(ligne(id)?.texte, id).not.toContain("Échéance");
+      expect(ligne(id)?.badges, id).not.toContain(LIBELLE_NATURE.NOTIFICATION);
+    }
+
+    // Then la date est nommée comme une arrivée, et elle se corrige
+    expect(texteRendu(page)).toContain(`arrivée le ${enFrancais.format(dans(-3))}`);
+    expect(noeudsRendus(page, parNom("DateDArrivee"))[0]?.props).toEqual({
+      dossierId: "dossier-du-depart",
+      date: dans(-3).toISOString().slice(0, 10),
+    });
+
+    // Then sans date d'arrivée, le plan garde son ordre, sans échéance ni retard
+    base.dateDEffet = null;
+    const sansDate = lignesRendues(await rendre());
+    expect(sansDate.map(({ id }) => id)).toEqual(
+      (base.etapes as EtapeFigeeEnBase[]).map(({ id }) => id),
+    );
+    expect(enRetard(sansDate)).toEqual([]);
+    expect(sansDate.some(({ texte }) => texte.includes("Échéance"))).toBe(false);
+
+    // Then un plan remplacé n'accuse plus de retard, un dossier clos non plus, et la date
+    // d'un dossier clos ne se corrige plus
+    base.dateDEffet = dans(-3);
+    base.etatDuPlan = "STALE";
+    expect(enRetard(lignesRendues(await rendre()))).toEqual([]);
+    base.etatDuPlan = "EXECUTED";
+    base.etatDuDossier = "DONE";
+    const close = await rendre();
+    expect(enRetard(lignesRendues(close))).toEqual([]);
+    expect(noeudsRendus(close, parNom("DateDArrivee"))).toEqual([]);
+
+    // Then un départ vivant garde la date de la fiche, que cet écran ne corrige pas
+    base.sens = "OFFBOARDING";
+    base.etatDuDossier = "CONFIRMED";
+    base.etatDuPlan = "CONFIRMED";
+    const depart = await rendre();
+    expect(texteRendu(depart)).toContain("fin de mission au");
+    expect(noeudsRendus(depart, parNom("DateDArrivee"))).toEqual([]);
   });
 
   it("montre ce qu'une étape déclarée attend : le second regard, et le refus de le donner soi-même", async () => {

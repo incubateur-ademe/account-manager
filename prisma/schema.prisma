@@ -666,7 +666,7 @@ model Plan {
   /// Les comptes et les acces que le calcul confirme a lus, par identifiant. Au lancement,
   /// ceux que la collecte a vus disparaitre depuis restent au calcul : le precheck les solde,
   /// au lieu qu'un acces retire a la main fasse refuser le plan entier.
-  confirmedReads Json?
+  confirmedReads  Json?
 
   createdBy   String
   confirmedBy String?
@@ -688,6 +688,15 @@ model Plan {
   @@index([state])
   @@index([accessCaseId])
   @@index([subjectId])
+}
+
+/// Ce qu'une etape de modele demande : un geste, une demande adressee a quelqu'un, ou
+/// une verification. NOTIFICATION ne solde rien a l'envoi : l'etape se pointe quand
+/// quelqu'un constate que la demande a ete suivie d'effet.
+enum StepNature {
+  ACTION
+  NOTIFICATION
+  VERIFICATION
 }
 
 enum RiskLevel {
@@ -902,6 +911,17 @@ model PlanTemplateStep {
   /// sur parole. Les paires admises sont celles de combinaisonValide, et l'ecriture
   /// du modele les refuse : aucune CHECK ne la double, voir PlanStep.validationBy.
   validationBy StepActor?
+
+  /// Jours calendaires apres la date d'effet du dossier, negatif pour avant. Trie et
+  /// signale, ne bloque aucun pointage.
+  delayDays   Int?
+  /// Nom d'une fonction, jamais d'une personne. N'ouvre aucun droit : `expectedActor`
+  /// decide seul de qui pointe.
+  responsible String?
+  nature      StepNature @default(ACTION)
+  /// Ce qui rendra l'etape inutile. Reste sur le modele et n'entre dans aucun plan :
+  /// le corriger ne doit perimer aucun dossier.
+  replacedBy  String?
 
   template PlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
 

@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 
 import { catalogueDOctroi } from "@/connectors";
+import { jourSaisi } from "@/core/derogation";
 import type { SensDossier } from "@/core/dossier";
+import { REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { verifierProfils } from "@/core/octroi";
 import { echeanceEffective } from "@/core/rattachement-startup";
 import { actionTracee } from "@/lib/actions";
@@ -53,6 +55,12 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     return { erreur: messageDeRefus(refusDeProfil) };
   }
 
+  const dateSaisie = sens === "ONBOARDING" ? String(formData.get("date") ?? "").trim() : "";
+  const dateDArrivee = jourSaisi(dateSaisie);
+  if (dateSaisie && !dateDArrivee) {
+    return { erreur: REFUS_DATE_D_ARRIVEE };
+  }
+
   const personne = await prisma.person.findUnique({
     where: { username },
     select: {
@@ -73,12 +81,12 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
   const maintenant = new Date();
 
   // La date de départ de quelqu'un dont l'accès est prolongé est la date prolongée,
-  // sans quoi le dossier contredirait sa fiche. Une arrivée n'a pas d'équivalent :
-  // rien en base ne dit quand quelqu'un commence.
+  // sans quoi le dossier contredirait sa fiche. Rien en base ne dit quand quelqu'un
+  // commence, la date d'une arrivée est donc celle de l'opérateur.
   const echeance =
     sens === "OFFBOARDING"
       ? echeanceEffective(personne.missionEnd, personne.startupAssignments, maintenant)
-      : null;
+      : dateDArrivee;
 
   let dejaOuvert = false;
   const dossierId = await actionTracee({

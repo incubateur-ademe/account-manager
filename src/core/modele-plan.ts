@@ -3,7 +3,12 @@ import { z } from "zod";
 import type { Capability, PlannedStep, RiskLevel } from "@/core/connector";
 import type { Acteur } from "@/core/dossier";
 import type { EtapeEcartee, OrigineDEtapes, OrigineEtape } from "@/core/plan";
-import type { PlanKind, RiskLevel as RisqueDeclare, TemplateKind } from "@/generated/prisma/enums";
+import {
+  type PlanKind,
+  type RiskLevel as RisqueDeclare,
+  StepNature,
+  type TemplateKind,
+} from "@/generated/prisma/enums";
 
 /**
  * Le propriétaire du modèle de l'incubateur. Une valeur réservée plutôt qu'un `NULL` :
@@ -160,8 +165,64 @@ export function saisieAAfficher(etape: {
   return lue.success ? lue.data : null;
 }
 
+/** Borne large, qui n'arrête que la faute de frappe. */
+export const DELAI_MAXIMAL = 365;
+
+export const delaiSchema = z.int().min(-DELAI_MAXIMAL).max(DELAI_MAXIMAL);
+
+export interface ConsignesDEtape {
+  /** Jours avant (négatif) ou après la date d'effet du dossier. */
+  delai: number | null;
+  /** Le nom d'une fonction, `null` pour l'opérateur. N'ouvre aucun droit. */
+  responsable: string | null;
+  nature: StepNature;
+}
+
+const consignesFigeesSchema = z.object({
+  delai: delaiSchema.nullable().catch(null),
+  responsable: z.string().nullable().catch(null),
+  nature: z.enum(StepNature).catch(StepNature.ACTION),
+});
+
+/**
+ * Relit les consignes gelées dans les paramètres d'une étape. Un plan antérieur à ces
+ * champs, ou une étape de connecteur dont les paramètres ont une autre forme, rend les
+ * valeurs par défaut : rien ici ne décide de qui pointe ni de ce qui s'exécute.
+ */
+export function lireConsignes(etape: { systemKey: string; params: unknown }): ConsignesDEtape {
+  const lues = consignesFigeesSchema.safeParse(
+    etape.systemKey === SYSTEME_MODELE ? etape.params : {},
+  );
+
+  return lues.success ? lues.data : { delai: null, responsable: null, nature: StepNature.ACTION };
+}
+
+/**
+ * Le jour où une étape est attendue. Se calcule en UTC parce que la date d'effet est une
+ * colonne `@db.Date`, donc un minuit UTC : passer par l'heure locale perdrait un jour au
+ * changement d'heure.
+ */
+export function echeanceDEtape(dateDEffet: Date | null, delai: number | null): Date | null {
+  if (dateDEffet === null || delai === null) {
+    return null;
+  }
+
+  const echeance = new Date(dateDEffet);
+  echeance.setUTCDate(echeance.getUTCDate() + delai);
+  return echeance;
+}
+
+/**
+ * Les étapes datées d'abord, par jour croissant, puis les autres dans l'ordre reçu. Sans
+ * aucune échéance, l'ordre figé du plan ressort inchangé.
+ */
+export function rangerParEcheance<T extends { echeance: Date | null }>(lignes: readonly T[]): T[] {
+  const rang = ({ echeance }: T) => echeance?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return [...lignes].sort((a, b) => rang(a) - rang(b));
+}
+
 /** Une étape telle qu'un modèle la déclare, avant qu'un plan ne la gèle. */
-export interface EtapeDeModele {
+export interface EtapeDeModele extends ConsignesDEtape {
   cle: string;
   position: number;
   titre: string;
@@ -225,10 +286,10 @@ export interface EtapesDeModeles {
  * Les paramètres portent tout ce qui engage l'étape, et pas seulement ce qui
  * l'identifie. Une étape de connecteur tient son sens de son système et de son action,
  * son libellé n'engageant rien ; une étape déclarée n'a ni l'un ni l'autre, et son
- * titre, son critère, son risque et la valeur qu'elle réclame sont tout ce que
- * l'opérateur exécutera. Hors de `params`, ils resteraient hors de l'empreinte, un
- * critère faux ne rendrait aucun brouillon obsolète et sa correction n'atteindrait
- * jamais personne.
+ * titre, son critère, son risque, la valeur qu'elle réclame, son délai, son responsable
+ * et sa nature sont tout ce que l'opérateur exécutera. Hors de `params`, ils
+ * resteraient hors de l'empreinte, un critère faux ne rendrait aucun brouillon obsolète
+ * et sa correction n'atteindrait jamais personne.
  *
  * Les paramètres restent **plats**, et ce n'est pas un hasard : `empreinteDuPlan`
  * filtre les clés de `params` à tous les niveaux, si bien qu'un sous-objet dont les
@@ -257,6 +318,9 @@ function etapePlanifiee(
       risque: etape.risque,
       saisieLibelle: etape.saisie?.libelle ?? null,
       saisieObligatoire: etape.saisie?.obligatoire ?? null,
+      delai: etape.delai,
+      responsable: etape.responsable,
+      nature: etape.nature,
     },
     riskLevel: RISQUE[etape.risque],
     // Hors de `params`, et c'est voulu : `empreinteDuPlan` lit ces deux valeurs à

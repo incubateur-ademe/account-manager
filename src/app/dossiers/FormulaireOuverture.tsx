@@ -2,6 +2,7 @@
 
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button } from "@codegouvfr/react-dsfr/Button";
+import { Input } from "@codegouvfr/react-dsfr/Input";
 import { useActionState, useId, useState } from "react";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { useListesApresEnvoi } from "@/ui/formulaire";
@@ -141,6 +142,7 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
     null,
   );
   const mots = LIBELLE_DOSSIER[sens];
+  const [date, setDate] = useState("");
 
   return (
     <>
@@ -153,7 +155,19 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
       <form action={formAction}>
         <input type="hidden" name="username" value={username} />
         {proprietes.sens === "ONBOARDING" ? (
-          <ChoixDeProfil profils={proprietes.profils} pending={pending} />
+          <>
+            <Input
+              label="Date d'arrivée"
+              hintText="Facultatif. Les échéances des étapes se comptent à partir de ce jour."
+              nativeInputProps={{
+                name: "date",
+                type: "date",
+                value: date,
+                onChange: (evenement) => setDate(evenement.target.value),
+              }}
+            />
+            <ChoixDeProfil profils={proprietes.profils} pending={pending} />
+          </>
         ) : null}
         <Button type="submit" priority="primary" disabled={pending}>
           {pending ? "Calcul du plan…" : "Ouvrir le dossier"}

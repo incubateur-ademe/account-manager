@@ -24,13 +24,17 @@ import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import {
   CLE_INCUBATEUR,
   ecartDeModele,
+  echeanceDEtape,
+  lireConsignes,
   type OrigineFigee,
   origineFigeeSchema,
+  rangerParEcheance,
   type SaisieAttendue,
   saisieAAfficher,
 } from "@/core/modele-plan";
 import { etatDuCanal, participationVivante } from "@/core/participation";
 import { masseDuPlan, type OrigineEtape, peremptionDuPlan, type RaisonDEcart } from "@/core/plan";
+import { jourMetier } from "@/core/statut";
 import { profilDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import { calculerPlan, lecturesConfirmees } from "@/lib/dossier";
@@ -38,7 +42,8 @@ import { env } from "@/lib/env";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
 import { dateFr, dateLocale } from "@/ui/dates";
-import { type EtapeFigee, EtapeOperateur } from "./EtapeOperateur";
+import { DateDArrivee } from "./DateDArrivee";
+import { type EtapeFigee, EtapeOperateur, type SuiviDEtape } from "./EtapeOperateur";
 import { echeancesDuPlan, Lancement } from "./Lancement";
 import { type DroitAffiche, Participations } from "./Participations";
 import { BoutonAnnuler, BoutonClore, BoutonConfirmer, BoutonRecalculer } from "./Pointage";
@@ -86,6 +91,8 @@ interface LigneDEtape {
   etape: EtapeFigee;
   origine: OrigineFigee | null;
   saisie: SaisieAttendue | null;
+  suivi: SuiviDEtape;
+  echeance: Date | null;
 }
 
 interface GroupeDEtapes {
@@ -104,6 +111,8 @@ interface GroupeDEtapes {
  * connecteurs. Un groupe se ferme dès que l'origine change, plutôt que de rassembler
  * ce qui ne se suit pas : la numérotation d'un groupe part du rang de sa première
  * étape, et rassembler mentirait dessus.
+ *
+ * Les échéances trient à l'intérieur d'un groupe seulement, pour la même raison.
  */
 function grouperParOrigine(lignes: readonly LigneDEtape[]): GroupeDEtapes[] {
   const groupes: GroupeDEtapes[] = [];
@@ -120,7 +129,7 @@ function grouperParOrigine(lignes: readonly LigneDEtape[]): GroupeDEtapes[] {
     groupes.push({ proprietaire, premier: rang, lignes: [ligne] });
   });
 
-  return groupes;
+  return groupes.map((groupe) => ({ ...groupe, lignes: rangerParEcheance(groupe.lignes) }));
 }
 
 /**
@@ -280,6 +289,7 @@ export default async function DossierPage({
               validationNote: true,
               manual: true,
               template: true,
+              params: true,
               reponse: true,
               lastError: true,
               executedAt: true,
@@ -398,11 +408,31 @@ export default async function DossierPage({
 
   const echeances = echeancesDuPlan(plan?.steps ?? []);
 
-  const lignes: LigneDEtape[] = (plan?.steps ?? []).map((etape) => ({
-    etape,
-    origine: origineFigee(etape.template),
-    saisie: saisieAAfficher(etape),
-  }));
+  const vivant = dossierVivant(dossier.state);
+  const aujourdhui = jourMetier(maintenant);
+  const lignes: LigneDEtape[] = (plan?.steps ?? []).map((etape) => {
+    const consignes = lireConsignes(etape);
+    const echeance = echeanceDEtape(dossier.effectiveDate, consignes.delai);
+    const aFaire =
+      vivant &&
+      !remplace &&
+      !estSoldee({
+        etat: etape.state as EtatEtape,
+        validation: etape.validation as EtatValidation,
+      });
+
+    return {
+      etape,
+      origine: origineFigee(etape.template),
+      saisie: saisieAAfficher(etape),
+      echeance,
+      suivi: {
+        consignes,
+        echeance,
+        enRetard: aFaire && echeance !== null && echeance.getTime() < aujourdhui,
+      },
+    };
+  });
   const groupes = grouperParOrigine(lignes);
 
   // Les modèles ne portent que des ghid, sans clé étrangère vers les startups :
@@ -495,11 +525,20 @@ export default async function DossierPage({
         <Link href={`/personnes/${dossier.person.username}`}>{dossier.person.username}</Link>
         {", ouvert le "}
         {dateLocale.format(dossier.firstSignalAt)}
-        {dossier.effectiveDate ? `, fin de mission au ${dateFr.format(dossier.effectiveDate)}` : ""}
+        {dossier.effectiveDate
+          ? `, ${mots.dateDEffet} ${dateFr.format(dossier.effectiveDate)}`
+          : ""}
         {dossier.profileKey
           ? `, profil « ${profil?.label ?? dossier.profileKey} »${profil ? "" : ", que la politique ne déclare plus"}`
           : ""}
       </p>
+
+      {dossier.kind === "ONBOARDING" && vivant ? (
+        <DateDArrivee
+          dossierId={dossier.id}
+          date={dossier.effectiveDate?.toISOString().slice(0, 10) ?? ""}
+        />
+      ) : null}
 
       {deja ? (
         <Alert severity="info" className={fr.cx("fr-mt-3w")} small description={mots.dejaOuvert} />
@@ -696,7 +735,7 @@ export default async function DossierPage({
                 </h3>
               ) : null}
               <ol className={fr.cx("fr-mt-2w")} start={groupe.premier + 1}>
-                {groupe.lignes.map(({ etape, saisie }) => (
+                {groupe.lignes.map(({ etape, saisie, suivi }) => (
                   <EtapeOperateur
                     key={etape.id}
                     etape={etape}
@@ -711,6 +750,7 @@ export default async function DossierPage({
                     sens={dossier.kind}
                     declarant={declarant}
                     valideur={valideur}
+                    suivi={suivi}
                   />
                 ))}
               </ol>
@@ -796,7 +836,7 @@ export default async function DossierPage({
         sens={dossier.kind}
         // Le refus du dossier veillé est celui de l'action, redit ici : un départ
         // soupçonné et pas décidé ne s'apprend à personne par un droit d'accès.
-        ouvert={dossierVivant(dossier.state) && dossier.state !== "WATCH"}
+        ouvert={vivant && dossier.state !== "WATCH"}
       />
 
       {/* Hors du bloc des étapes, comme l'annulation : un plan qui n'en porte aucune
