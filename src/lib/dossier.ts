@@ -671,6 +671,8 @@ export const COLONNES_DE_POINTAGE = {
   validatedBy: true,
   validatedAt: true,
   validationNote: true,
+  retryable: true,
+  grantExpiresAt: true,
 } as const satisfies Prisma.PlanStepSelect;
 
 export type PointageRepris = Prisma.PlanStepGetPayload<{ select: typeof COLONNES_DE_POINTAGE }>;
@@ -690,6 +692,8 @@ function pointageRepris(pointage: PointageRepris | undefined): Partial<PointageR
     validatedBy: pointage.validatedBy,
     validatedAt: pointage.validatedAt,
     validationNote: pointage.validationNote,
+    retryable: pointage.retryable,
+    grantExpiresAt: pointage.grantExpiresAt,
   };
 }
 

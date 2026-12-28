@@ -551,9 +551,8 @@ export function planAAnnuler(plan: EtatPlan | null): boolean {
 }
 
 /**
- * Un plan que quelqu'un a confirmé, et dont les étapes ont pu être pointées. Un plan
- * remplacé n'en est pas, même confirmé avant sa reprise : celui qui le remplace porte
- * les pointages repris, et il est encore à confirmer.
+ * Un plan que quelqu'un a confirmé, et dont les étapes ont pu être pointées. L'état d'un
+ * plan remplacé ne dit plus s'il l'avait été : c'est la date de confirmation qui le dit.
  */
 function planEngage(plan: EtatPlan): boolean {
   return plan === "EXECUTING" || plan === "EXECUTED" || plan === "PARTIALLY_EXECUTED";
@@ -565,15 +564,22 @@ function planEngage(plan: EtatPlan): boolean {
  * pointées, et défaire le dossier ferait disparaître des paroles que la collecte
  * doit encore vérifier. Il n'y a pas de fenêtre de rétractation ici, il y a la
  * clôture.
+ *
+ * `dejaConfirme` porte sur tous les plans du dossier : une reprise pose un brouillon
+ * devant un plan confirmé, et le dernier état seul rouvrirait l'annulation.
  */
-export function peutAnnuler(dossier: EtatDossier, plan: EtatPlan | null): Verdict {
+export function peutAnnuler(
+  dossier: EtatDossier,
+  plan: EtatPlan | null,
+  dejaConfirme: boolean,
+): Verdict {
   if (dossier === "CANCELLED") {
     return { possible: false, raison: "Ce dossier est déjà annulé." };
   }
   if (dossier === "DONE") {
     return { possible: false, raison: "Ce dossier est clos. Il ne s'annule plus." };
   }
-  if (plan !== null && planEngage(plan)) {
+  if (dejaConfirme || (plan !== null && planEngage(plan))) {
     // La phrase dit ce que l'annulation ne fait pas, et n'envoie nulle part : la
     // sortie d'un plan engagé est de reprendre ses étapes puis de clore le dossier,
     // ce que l'écran offre, et le redire ici en ferait la deuxième fois.

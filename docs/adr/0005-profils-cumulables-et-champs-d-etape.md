@@ -121,6 +121,13 @@ Un plan de dossier confirmé, puis périmé ou obsolète, se reprend. La reprise
 brouillon et reporte les étapes de modèle déjà soldées dont le contenu n'a pas bougé. Les étapes de
 connecteur repartent de la dernière collecte. Le brouillon se confirme avant toute exécution.
 
+Une étape d'octroi qui porte une clé d'engagement fait exception. Ce qu'elle ouvre, un jeton
+Scalingo par exemple, n'apparaît dans aucune collecte et ne se révoque pas. Elle se reporte quand le
+geste a été fait, écarté, ou a échoué sans nouvel essai possible, tant que son terme n'est pas passé
+et que ses paramètres n'ont pas changé. Le terme d'origine est conservé.
+
+Un dossier dont un plan a été confirmé ne s'annule plus, même après une reprise.
+
 Le report compare la clé d'idempotence sans son suffixe de plan, puis les paramètres. Il garde
 l'auteur et la date du pointage d'origine. Une étape modifiée entre-temps revient à faire.
 

@@ -241,6 +241,7 @@ export default async function DossierPage({
           },
         },
       },
+      _count: { select: { plans: { where: { confirmedAt: { not: null } } } } },
       plans: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 1,
@@ -813,7 +814,9 @@ export default async function DossierPage({
         dossierId={dossier.id}
         sens={dossier.kind}
         etapes={plan?.steps.length ?? 0}
-        annulable={peutAnnuler(dossier.state, plan?.state ?? null).possible}
+        annulable={
+          peutAnnuler(dossier.state, plan?.state ?? null, dossier._count.plans > 0).possible
+        }
       />
 
       {plan ? (

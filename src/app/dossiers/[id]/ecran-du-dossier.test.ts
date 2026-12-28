@@ -162,6 +162,7 @@ vi.mock("@/lib/db", () => ({
                 // Rendus tous, révoqués compris : la clause de vie de la requête ne se
                 // rejoue pas ici, c'est le filtre de l'écran que ce scénario exerce.
                 participations: base.droits,
+                _count: { plans: base.confirmePar ? 1 : 0 },
                 plans: [
                   {
                     id: "plan-du-depart",

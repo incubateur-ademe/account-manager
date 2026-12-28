@@ -632,7 +632,10 @@ L'empreinte est recalculée au démarrage de l'exécution, pas seulement à la c
 calcule un nouveau brouillon, qui se confirme avant toute exécution, et l'ancien plan est
 écarté. Les étapes de modèle déjà soldées et inchangées sont reportées avec l'auteur et la
 date de leur pointage. Une étape de modèle modifiée depuis revient à faire. Les étapes de
-connecteur repartent de la dernière collecte.
+connecteur repartent de la dernière collecte, sauf un octroi à clé d'engagement. Aucune
+collecte ne montre ce qu'il a ouvert, et le représenter émettrait un second jeton. Il est
+donc reporté avec son état et son terme, tant que ce terme n'est pas passé. Un dossier dont
+un plan a été confirmé ne s'annule plus, même après une reprise.
 
 **Une dérogation entre dans le calcul, et l'instant où elle se juge est celui de la
 confirmation.** Un système dont toutes les identités révocables sont couvertes ne produit

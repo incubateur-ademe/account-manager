@@ -928,6 +928,7 @@ export async function annulerDossier(
         take: 1,
         select: { id: true, state: true },
       },
+      _count: { select: { plans: { where: { confirmedAt: { not: null } } } } },
     },
   });
 
@@ -942,7 +943,7 @@ export async function annulerDossier(
   }
 
   const plan = dossier.plans[0] ?? null;
-  const verdict = peutAnnuler(dossier.state, plan?.state ?? null);
+  const verdict = peutAnnuler(dossier.state, plan?.state ?? null, dossier._count.plans > 0);
   if (!verdict.possible) {
     return { erreur: verdict.raison };
   }
@@ -968,7 +969,11 @@ export async function annulerDossier(
         // clore ou annuler ce dossier, et un `update` par identifiant seul écraserait
         // sa décision sans que rien ne le dise.
         const { count } = await transaction.accessCase.updateMany({
-          where: { id: dossier.id, state: { in: [...ETATS_VIVANTS] } },
+          where: {
+            id: dossier.id,
+            state: { in: [...ETATS_VIVANTS] },
+            plans: { none: { confirmedAt: { not: null } } },
+          },
           data: { state: "CANCELLED", cancelledReason: motif },
         });
 
@@ -1005,7 +1010,8 @@ export async function annulerDossier(
  *
  * Le plan remplacé n'est pas supprimé : il garde ce qu'il proposait et pourquoi il a
  * cessé de valoir, comme tout ce qui a été calculé ici. Celui qui le remplace est
- * toujours un brouillon, et reprend les étapes de modèle soldées et inchangées.
+ * toujours un brouillon. Il reprend les étapes de modèle soldées et inchangées, et les
+ * octrois qu'aucune collecte ne montre et que l'exécution n'aurait pas représentés.
  */
 export async function recalculerPlan(
   _etat: EtatAction | null,
@@ -1100,6 +1106,8 @@ export async function recalculerPlan(
           select: {
             ...COLONNES_DE_POINTAGE,
             idempotencyKey: true,
+            capability: true,
+            engagementKey: true,
             params: true,
             template: true,
             expectedActor: true,
@@ -1122,6 +1130,7 @@ export async function recalculerPlan(
               deModele: etape.template !== null,
             })),
             actuel.etapes.map(({ etape }) => etape),
+            maintenant,
           ),
         );
       });

@@ -261,4 +261,17 @@ describe("ce qui reste ouvert, et ce qu'une coupure ferme", () => {
     );
     expect(apresUneCoupure).toEqual([]);
   });
+
+  it("ne compte qu'une fois une émission recopiée d'un plan repris", () => {
+    // Given la même émission portée par le plan remplacé et par celui qui le reprend
+    const emission = {
+      executedAt: new Date("2026-09-02T09:00:00Z"),
+      grantExpiresAt: new Date("2026-11-30T09:00:00Z"),
+    };
+    expect(dernierGesteSolde([ligne(emission), ligne(emission)], MAINTENANT)).toHaveLength(1);
+
+    // Then deux émissions à deux instants restent deux jetons, même sous un terme commun.
+    const seconde = { ...emission, executedAt: new Date("2026-09-03T09:00:00Z") };
+    expect(dernierGesteSolde([ligne(seconde), ligne(emission)], MAINTENANT)).toHaveLength(2);
+  });
 });
