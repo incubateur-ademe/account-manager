@@ -104,8 +104,8 @@ function EffetsDesProfils({
   if (profils.etat === "illisible") {
     return (
       <p className={fr.cx("fr-text--sm")}>
-        Le fichier de politique n'a pas pu être lu. Le dossier s'ouvrira sans accès aux systèmes
-        couverts.
+        Le fichier de politique n'a pas pu être lu. Aucune arrivée ne peut s'ouvrir. Corrigez-le,
+        puis rechargez la page.
       </p>
     );
   }
@@ -173,6 +173,7 @@ function ChoixDesProfils({
   );
   const cases = casesOffertes(proprietes);
   const arrivee = proprietes.sens === "ONBOARDING";
+  const reprise = proprietes.sens === "OFFBOARDING" && proprietes.repris.length > 0;
 
   return (
     <>
@@ -184,7 +185,7 @@ function ChoixDesProfils({
           hintText={
             arrivee
               ? "Facultatif. Chaque profil coché ajoute ses accès et ses étapes."
-              : "Facultatif. Chaque profil coché ajoute ses étapes de départ. Les profils de la dernière arrivée close sont déjà cochés."
+              : `Facultatif. Chaque profil coché ajoute ses étapes de départ.${reprise ? " Les profils de la dernière arrivée close sont déjà cochés." : ""}`
           }
           options={cases.map(({ cle, libelle, precision }) => ({
             label: libelle,

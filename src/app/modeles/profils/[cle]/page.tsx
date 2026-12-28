@@ -2,7 +2,7 @@ import { fr } from "@codegouvfr/react-dsfr";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Breadcrumb } from "@codegouvfr/react-dsfr/Breadcrumb";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { proprietaireDeProfil } from "@/core/modele-plan";
 import { requireOperateur } from "@/lib/session";
@@ -54,6 +54,11 @@ export default async function ModeleDUnProfilPage({ params }: Proprietes) {
   ]);
 
   if (!profil && !modeles.some((modele) => modele.etapes.length > 0)) {
+    // Un modèle vidé reste en base : retirer la dernière étape d'un profil détaché réaffiche
+    // cette page, et un 404 ferait passer le retrait pour un échec.
+    if (modeles.some((modele) => modele.existe)) {
+      redirect("/modeles");
+    }
     notFound();
   }
 

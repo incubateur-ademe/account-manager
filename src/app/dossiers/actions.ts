@@ -9,7 +9,7 @@ import { REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { verifierProfils } from "@/core/octroi";
 import { echeanceEffective } from "@/core/rattachement-startup";
 import { actionTracee } from "@/lib/actions";
-import { profilDeBase, profilsDeLaPolitique } from "@/lib/arrivee";
+import { profilsAAppliquer, profilsDeLaPolitique, REFUS_POLITIQUE_ILLISIBLE } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import {
   calculerPlan,
@@ -37,8 +37,10 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
   }
 
   const coches = formData.getAll("profil").map((cle) => String(cle).trim());
-  const base = sens === "ONBOARDING" ? profilDeBase() : null;
-  const profils = profilsDeLaPolitique([...coches, ...(base ? [base.key] : [])].filter(Boolean));
+  const profils = profilsAAppliquer(sens, coches.filter(Boolean));
+  if (profils === null) {
+    return { erreur: REFUS_POLITIQUE_ILLISIBLE };
+  }
 
   // La seconde passe de la validation d'une politique, ici et pas au chargement : elle
   // refuse ces profils sans faire tomber le reste, là où `policy()` qui lèverait

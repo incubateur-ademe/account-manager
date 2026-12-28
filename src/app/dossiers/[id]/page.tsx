@@ -334,8 +334,8 @@ export default async function DossierPage({
   // Sauf sur un dossier annulé : rien ne s'y compare plus, et sonder les connecteurs
   // pour afficher une dérive sans issue serait un appel sortant pour rien.
   //
-  // Le profil du dossier lui est passé, et c'est celui que le dossier porte et non
-  // celui qu'un formulaire redirait : sans lui, le recalcul d'une arrivée ne porterait
+  // Les profils du dossier lui sont passés, ceux que le dossier porte et non ceux
+  // qu'un formulaire redirait : sans eux, le recalcul d'une arrivée ne porterait
   // aucune de ses étapes d'octroi, et le plan se déclarerait obsolète tout seul.
   const profils = profilsDeLaPolitique(dossier.profileKeys);
   const actuel = annule

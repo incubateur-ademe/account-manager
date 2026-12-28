@@ -12,7 +12,7 @@ import {
   phasesDesStartups,
   SELECTION_APPARTENANCE,
 } from "@/lib/appartenance";
-import { profilsDeLaPolitique } from "@/lib/arrivee";
+import { profilsAAppliquer, profilsDeLaPolitique, REFUS_POLITIQUE_ILLISIBLE } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import {
   calculerPlan,
@@ -247,6 +247,14 @@ export async function ouvrirDepartsEnLot(_etat: EtatLot, formData: FormData): Pr
       );
 
       const profils = (await profilsDesDernieresArrivees([personne.id])).get(personne.id) ?? [];
+      if (profilsAAppliquer("OFFBOARDING", profils) === null) {
+        return {
+          username,
+          fullname: personne.fullname,
+          issue: "ECHEC",
+          detail: REFUS_POLITIQUE_ILLISIBLE,
+        };
+      }
 
       let dejaOuvert = false;
       const dossierId = await actionTracee({

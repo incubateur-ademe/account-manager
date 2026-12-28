@@ -24,9 +24,8 @@ export interface ProfilOffert {
 /**
  * Les profils, ou l'aveu qu'on n'a pas pu les lire.
  *
- * Une politique illisible ne fait pas tomber l'ouverture d'un dossier : une arrivée
- * sans profil reste licite, elle n'ouvre simplement aucun accès sur les systèmes
- * couverts. Le taire ferait chercher un choix qui n'apparaît pas.
+ * Une politique illisible ne fait pas tomber l'écran, mais elle ferme les arrivées : le
+ * profil de base ne se lit plus. Le taire ferait chercher un choix qui n'apparaît pas.
  */
 export type ChoixDeProfils =
   | {

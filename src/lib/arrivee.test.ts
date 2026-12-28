@@ -6,6 +6,7 @@ import type { Profil } from "@/core/policy";
 import {
   catalogueOctroyeur,
   profilDeBase,
+  profilsAAppliquer,
   profilsDeLaPolitique,
   profilsOfferts,
 } from "@/lib/arrivee";
@@ -43,6 +44,7 @@ const base = vi.hoisted(() => ({
   githubLogin: null as string | null,
   identites: [] as IdentiteEnBase[],
   profils: [] as Profil[],
+  politiqueIllisible: false,
   modeles: [] as ModeleEnBase[],
   plansEcrits: [] as PlanEcrit[],
 }));
@@ -67,12 +69,17 @@ vi.mock("@/lib/env", () => ({
 }));
 
 vi.mock("@/lib/policy", () => ({
-  policy: () => ({
-    connectors: { github: { organisations: [base.organisation] } },
-    profiles: base.profils,
-    thresholds: { maxPlanSteps: 20 },
-    permanentDerogations: [],
-  }),
+  policy: () => {
+    if (base.politiqueIllisible) {
+      throw new Error("Configuration invalide, les trois niveaux réunis");
+    }
+    return {
+      connectors: { github: { organisations: [base.organisation] } },
+      profiles: base.profils,
+      thresholds: { maxPlanSteps: 20 },
+      permanentDerogations: [],
+    };
+  },
 }));
 
 vi.mock("@/lib/audit", () => ({ audit: () => {} }));
@@ -200,6 +207,7 @@ beforeEach(() => {
   base.jetonAdmin = "jeton-d-administration";
   base.githubLogin = null;
   base.identites.length = 0;
+  base.politiqueIllisible = false;
   base.profils.length = 0;
   base.profils.push(DEVELOPPEUSE, ADMINISTRATION, HORS_PARC);
   base.modeles.length = 0;
@@ -548,6 +556,27 @@ describe("plusieurs profils se cumulent sur un même dossier", () => {
     const bloque = profilsOfferts();
     expect(bloque.etat === "lus" && bloque.base?.refus.length).toBe(1);
     expect(bloque.etat === "lus" && bloque.refuses).toEqual([]);
+  });
+
+  it("refuse l'ouverture quand la politique est illisible, sauf un départ sans profil", () => {
+    // Given un profil de base, qui s'ajoute à l'arrivée et jamais au départ
+    base.profils.push({ key: "membre", label: "Membre", base: true, accesses: [] });
+    expect(profilsAAppliquer("ONBOARDING", ["developpeuse"])?.cles).toEqual([
+      "developpeuse",
+      "membre",
+    ]);
+    expect(profilsAAppliquer("OFFBOARDING", ["developpeuse"])?.cles).toEqual(["developpeuse"]);
+
+    // When la politique ne se lit plus
+    base.politiqueIllisible = true;
+    const journal = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    // Then l'écran le dit, et aucun dossier ne se fige sans son profil de base
+    expect(profilsOfferts().etat).toBe("illisible");
+    expect(profilsAAppliquer("ONBOARDING", [])).toBeNull();
+    expect(profilsAAppliquer("OFFBOARDING", ["developpeuse"])).toBeNull();
+    expect(profilsAAppliquer("OFFBOARDING", [])?.cles).toEqual([]);
+    journal.mockRestore();
   });
 
   it("donne les étapes des profils dans les deux sens, et leurs accès à l'arrivée seulement", async () => {

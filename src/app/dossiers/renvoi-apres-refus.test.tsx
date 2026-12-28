@@ -170,3 +170,34 @@ describe("une liste déroulante après un refus", () => {
     }
   });
 });
+
+describe("les profils proposés au départ", () => {
+  it("n'annonce des cases déjà cochées que si une arrivée close en a porté", () => {
+    // Given un départ sans arrivée connue
+    const rendre = (repris: readonly string[]) =>
+      render(
+        <FormulaireOuverture
+          username="nour.exemple"
+          sens="OFFBOARDING"
+          repris={repris}
+          profils={{
+            etat: "lus",
+            base: null,
+            offerts: [{ cle: "designer", libelle: "Designer", ouvre: [], refus: [] }],
+            refuses: [],
+          }}
+        />,
+      );
+    rendre([]);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Designer" }).checked).toBe(
+      false,
+    );
+    expect(screen.queryByText(/déjà cochés/u)).toBeNull();
+    cleanup();
+
+    // When sa dernière arrivée close portait un profil, alors la case et l'aide le disent
+    rendre(["designer"]);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Designer" }).checked).toBe(true);
+    expect(screen.getByText(/déjà cochés/u)).toBeDefined();
+  });
+});

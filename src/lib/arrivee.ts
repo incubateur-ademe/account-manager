@@ -1,6 +1,7 @@
 import { CONNECTEURS, catalogueDOctroi } from "@/connectors";
 import type { CredentialProbe, PlannedStep, SubjectRef } from "@/core/connector";
 import { resolveCapability } from "@/core/connector";
+import type { SensDossier } from "@/core/dossier";
 import {
   assemblerOctrois,
   handlesSurs,
@@ -139,6 +140,27 @@ export function profilDeBase(): Profil | undefined {
   return policy().profiles.find((profil) => profil.base === true);
 }
 
+export const REFUS_POLITIQUE_ILLISIBLE =
+  "Le fichier de politique n'a pas pu être lu. Corrigez-le, puis rechargez la page.";
+
+/**
+ * Les profils à figer sur un dossier qui s'ouvre, celui de base compris à l'arrivée, ou
+ * `null` quand la politique est illisible. Ouvrir quand même figerait un dossier amputé
+ * de son profil de base, que rien ne compléterait ensuite.
+ */
+export function profilsAAppliquer(
+  sens: SensDossier,
+  choisis: readonly string[],
+): ProfilsResolus | null {
+  try {
+    const base = sens === "ONBOARDING" ? profilDeBase() : undefined;
+    return profilsDeLaPolitique(base ? [...choisis, base.key] : choisis);
+  } catch (erreur) {
+    console.error("[dossiers] politique illisible, aucun dossier n'est ouvert", erreur);
+    return null;
+  }
+}
+
 /**
  * Les profils tels qu'ils s'offrent au moment d'ouvrir une arrivée, séparés selon que
  * la politique les accepte ou non.
@@ -147,9 +169,8 @@ export function profilDeBase(): Profil | undefined {
  * lise avant le clic plutôt qu'après : un profil dont un accès ne s'applique pas ne
  * produira aucun plan, et le proposer à choisir enverrait droit dans un mur.
  *
- * L'échec de lecture est absorbé, comme sur l'écran des systèmes. Ouvrir une arrivée
- * sans profil reste licite, et une politique refusée ne doit pas retirer ce geste-là
- * en plus du choix qu'elle emporte déjà.
+ * L'échec de lecture est absorbé, comme sur l'écran des systèmes : la page reste lisible
+ * et le formulaire annonce le refus que l'ouverture opposera.
  *
  * Le profil de base sort à part, refusé ou non : il s'applique sans être choisi, et ses
  * refus bloquent toutes les arrivées.
