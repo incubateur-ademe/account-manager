@@ -38,7 +38,7 @@ export function peutExecuter(etat: EtatPlan): Verdict {
  * fermé.
  */
 export const ISSUE_DOSSIER =
-  "Recalculez-le, puis confirmez-le. Les étapes de modèle déjà cochées et inchangées sont conservées.";
+  "Recalculez-le, puis confirmez-le. Les étapes de modèle inchangées et terminées, contrôle compris, sont conservées.";
 
 export const CONFIRMATION_ABSENTE = "Ce plan ne porte pas l'instant de sa confirmation.";
 
