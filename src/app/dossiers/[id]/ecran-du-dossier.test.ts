@@ -162,6 +162,7 @@ vi.mock("@/lib/db", () => ({
                 // Rendus tous, révoqués compris : la clause de vie de la requête ne se
                 // rejoue pas ici, c'est le filtre de l'écran que ce scénario exerce.
                 participations: base.droits,
+                _count: { plans: base.confirmePar ? 1 : 0 },
                 plans: [
                   {
                     id: "plan-du-depart",
@@ -701,33 +702,47 @@ describe("ce que l'écran dit d'un plan confirmé que le calcul du jour dément"
     // ailleurs : le lancement refuse sur cette empreinte, et l'annoncer autrement ferait
     // découvrir le refus au clic
     expect(texte).toContain("Ce plan ne décrit plus la situation");
-    expect(texte).toContain("Il ne partira pas et ne se recalcule plus.");
+    expect(texte).toContain("Il ne partira pas.");
 
-    // Then il nomme la sortie, la même que le refus du serveur : un plan confirmé n'a
-    // pas de recalcul, donc un écran qui s'arrêterait au constat laisserait le dossier
-    // sans geste
+    // Then il nomme la sortie, la même que le refus du serveur, et le bouton qui y mène
     expect(texte).toContain(ISSUE_DOSSIER);
     expect(texte.split(ISSUE_DOSSIER).length - 1).toBe(1);
+    expect(noeudsRendus(page, parNom("BoutonRecalculer"))).toHaveLength(1);
 
     // Then aucun lancement ne se propose sous cette phrase : le serveur le refuserait
     expect(noeudsRendus(page, parNom("Lancement"))).toHaveLength(0);
 
     // When ce même plan a aussi dépassé sa date de validité
     base.validiteEnJours = -1;
-    const deuxCauses = texteRendu(await rendre());
+    const perimeAussi = await rendre();
+    const deuxCauses = texteRendu(perimeAussi);
 
-    // Then les deux encarts se disent, et la sortie ne s'écrit qu'une fois : elle est
+    // Then les deux encarts se disent, et la sortie ne s'offre qu'une fois : elle est
     // la même pour les deux causes, et deux encarts voisins qui la répètent se lisent
     // comme deux gestes différents
+    expect(noeudsRendus(perimeAussi, parNom("BoutonRecalculer"))).toHaveLength(1);
     expect(deuxCauses).toContain("Ce plan ne décrit plus la situation");
     expect(deuxCauses).toContain("Ce plan a dépassé sa date de validité");
     expect(deuxCauses.split(ISSUE_DOSSIER).length - 1).toBe(1);
-    expect(deuxCauses).toContain("L'issue est dite plus bas, avec la date qui la motive.");
+    expect(deuxCauses).toContain("Le recalcul est proposé plus haut");
 
     // When seule la date de validité reste en cause
     base.empreinteRecalculee = EMPREINTE;
 
+    const perimeSeul = await rendre();
+
     // Then le lancement reste démonté : le serveur refuse aussi un plan périmé
-    expect(noeudsRendus(await rendre(), parNom("Lancement"))).toHaveLength(0);
+    expect(noeudsRendus(perimeSeul, parNom("Lancement"))).toHaveLength(0);
+    expect(texteRendu(perimeSeul)).toContain(ISSUE_DOSSIER);
+    expect(noeudsRendus(perimeSeul, parNom("BoutonRecalculer"))).toHaveLength(1);
+
+    // When toutes ses étapes sont traitées et que la situation a changé depuis
+    base.etatDuPlan = "EXECUTED";
+    base.empreinteRecalculee = "une-autre-empreinte";
+    const termine = await rendre();
+
+    // Then le changement se dit, sans offrir un recalcul que le serveur refuse
+    expect(texteRendu(termine)).toContain("Il ne se recalcule plus.");
+    expect(noeudsRendus(termine, parNom("BoutonRecalculer"))).toHaveLength(0);
   });
 });

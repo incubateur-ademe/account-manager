@@ -34,20 +34,16 @@ export function peutExecuter(etat: EtatPlan): Verdict {
 /**
  * Ce qu'il reste à faire quand un plan confirmé refuse de partir.
  *
- * Aucun recalcul ne se propose ici : il n'est ouvert qu'à un brouillon, un plan confirmé
- * portant des pointages que le refaire effacerait. L'issue dépend de ce à quoi le plan
- * tient, un geste hors dossier n'ayant aucun dossier à clore.
+ * Le plan d'un dossier se reprend. Un geste hors dossier se repose, son recalcul restant
+ * fermé.
  */
 export const ISSUE_DOSSIER =
-  "Cochez les étapes faites, écartez les autres avec leur raison, clôturez ce dossier, puis ouvrez-en un nouveau.";
-
-const NE_SE_RECALCULE_PLUS = "Un plan confirmé ne se recalcule plus.";
+  "Recalculez-le, puis confirmez-le. Les étapes de modèle inchangées et terminées, contrôle compris, sont conservées.";
 
 export const CONFIRMATION_ABSENTE = "Ce plan ne porte pas l'instant de sa confirmation.";
 
-/** Un plan confirmé ne se recalcule pas plus qu'un autre quand l'instant manque. */
 export function refusSansConfirmation(issue: string): string {
-  return `${CONFIRMATION_ABSENTE} ${NE_SE_RECALCULE_PLUS} ${issue}`;
+  return `${CONFIRMATION_ABSENTE} ${issue}`;
 }
 
 /**
@@ -55,11 +51,11 @@ export function refusSansConfirmation(issue: string): string {
  * Le refus du lancement ajoute ce qui n'a pas été fait, qui n'a de sens qu'après un clic.
  */
 export function annonceDeRefus(constat: string, issue: string): string {
-  return `${constat} ${NE_SE_RECALCULE_PLUS} ${issue}`;
+  return `${constat} ${issue}`;
 }
 
 export const ISSUE_GESTE =
-  "Cochez les étapes faites, puis reposez ce geste pour repartir d'un plan à jour.";
+  "Un plan confirmé ne se recalcule plus. Cochez les étapes faites, puis reposez ce geste pour repartir d'un plan à jour.";
 
 /**
  * Un plan cesse de valoir de deux façons qu'il ne faut pas confondre, et la seconde
@@ -74,9 +70,7 @@ export const ISSUE_GESTE =
  */
 export function refusDePeremption(expiresAt: Date, maintenant: Date, issue: string): string | null {
   const constat = peremptionConstatee(expiresAt, maintenant);
-  return constat === null
-    ? null
-    : `${constat} Rien n'a été ni lu ni écrit. ${NE_SE_RECALCULE_PLUS} ${issue}`;
+  return constat === null ? null : `${constat} Rien n'a été ni lu ni écrit. ${issue}`;
 }
 
 export function peremptionConstatee(expiresAt: Date, maintenant: Date): string | null {
@@ -110,7 +104,7 @@ export function refusDEcart(
     return null;
   }
 
-  return `${ECART} Rien n'a été exécuté, et un plan confirmé ne se recalcule plus. ${issue}`;
+  return `${ECART} Rien n'a été exécuté. ${issue}`;
 }
 
 const ECART = "Ce plan diffère de celui qui a été approuvé.";

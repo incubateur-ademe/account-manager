@@ -42,7 +42,7 @@ function clesProfondes(valeur: unknown, cles: Set<string>): void {
  * caractère près, l'empreinte des plans déjà confirmés ne bouge pas, et c'est un
  * invariant. La faire bouger dirait obsolètes tous les plans en vol.
  */
-function parametresCanoniques(params: Record<string, unknown>): string {
+export function parametresCanoniques(params: Record<string, unknown>): string {
   const cles = new Set<string>();
   clesProfondes(params, cles);
 
@@ -50,7 +50,7 @@ function parametresCanoniques(params: Record<string, unknown>): string {
 }
 
 /** L'acteur d'une étape qui n'en nomme pas : celui à qui tout revenait avant que la question se pose. */
-const ACTEUR_PAR_DEFAUT: Acteur = "OPERATOR";
+export const ACTEUR_PAR_DEFAUT: Acteur = "OPERATOR";
 
 export function empreinteDuPlan(etapes: readonly PlannedStep[]): string {
   const empreintes = etapes

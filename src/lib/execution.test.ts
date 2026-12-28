@@ -1044,10 +1044,9 @@ describe("les gardes qui précèdent la moindre lecture", () => {
     // When on lance l'exécution
     const refuse = await lancer();
 
-    // Then le refus nomme la date et la sortie réellement ouverte : un plan confirmé
-    // ne se recalcule plus, l'issue est de pointer, clôturer, puis rouvrir
+    // Then le refus nomme la date et la sortie réellement ouverte
     expect(refuse.refus).toContain("valait jusqu'au");
-    expect(refuse.refus).toContain("clôturez ce dossier");
+    expect(refuse.refus).toContain("Recalculez-le, puis confirmez-le");
 
     // Then rien n'a été lu ni écrit, précheck compris : ce refus précède le calcul,
     // là où le précheck, lui, tourne même en simulation

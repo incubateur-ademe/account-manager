@@ -245,15 +245,24 @@ describe("recalcul d'un plan", () => {
     expect(peutRecalculer("DRAFT", FRAIS).possible).toBe(false);
   });
 
-  it("refuse de recalculer un plan déjà engagé, quel qu'en soit l'état", () => {
-    // Un plan confirmé porte des pointages : le refaire effacerait ce que quelqu'un a
-    // déclaré avoir fait, et les accès resteraient ouverts sans que rien ne le dise.
-    const perime = { perime: true, obsolete: false };
+  it("reprend un plan confirmé qui ne vaut plus, et refuse celui qui n'a plus rien à faire", () => {
+    // Un départ se prépare plus de sept jours avant la date : sans reprise, ses retraits
+    // ne partiraient jamais, le lancement refusant un plan périmé.
+    for (const peremption of [
+      { perime: true, obsolete: false },
+      { perime: false, obsolete: true },
+    ]) {
+      expect(peutRecalculer("EXECUTING", peremption)).toEqual({ possible: true });
+      expect(peutRecalculer("PARTIALLY_EXECUTED", peremption)).toEqual({ possible: true });
 
-    expect(peutRecalculer("EXECUTING", perime).possible).toBe(false);
-    expect(peutRecalculer("EXECUTED", perime).possible).toBe(false);
-    expect(peutRecalculer("PARTIALLY_EXECUTED", perime).possible).toBe(false);
-    expect(peutRecalculer("CANCELLED", perime).possible).toBe(false);
+      for (const etat of ["EXECUTED", "CANCELLED", "EXPIRED", "STALE"] as const) {
+        expect(peutRecalculer(etat, peremption).possible).toBe(false);
+      }
+    }
+
+    // Encore valable, il s'exécute : le recalculer demanderait de le confirmer deux fois.
+    expect(peutRecalculer("EXECUTING", FRAIS).possible).toBe(false);
+    expect(peutRecalculer("PARTIALLY_EXECUTED", FRAIS).possible).toBe(false);
   });
 });
 
@@ -266,11 +275,11 @@ describe("annulation d'un dossier de départ", () => {
   it("annule un départ que personne n'a confirmé, et rouvre la porte à un dossier neuf", () => {
     // Un brouillon n'engage personne : le dossier et son plan tombent ensemble, sans
     // quoi la confirmation resterait offerte sur un départ abandonné.
-    expect(peutAnnuler("CANDIDATE", "DRAFT").possible).toBe(true);
+    expect(peutAnnuler("CANDIDATE", "DRAFT", false).possible).toBe(true);
     expect(planAAnnuler("DRAFT")).toBe(true);
     expect(dossierVivant("CANCELLED")).toBe(false);
 
-    const surUnDossierAnnule = peutAnnuler("CANCELLED", "CANCELLED");
+    const surUnDossierAnnule = peutAnnuler("CANCELLED", "CANCELLED", false);
 
     expect(surUnDossierAnnule.possible).toBe(false);
     expect(surUnDossierAnnule.possible === false && surUnDossierAnnule.raison).toContain("annulé");
@@ -280,14 +289,14 @@ describe("annulation d'un dossier de départ", () => {
     const engages = ["EXECUTING", "EXECUTED", "PARTIALLY_EXECUTED"] as const;
 
     for (const plan of engages) {
-      const verdict = peutAnnuler("CANDIDATE", plan);
+      const verdict = peutAnnuler("CANDIDATE", plan, false);
       expect(verdict.possible).toBe(false);
       expect(verdict.possible === false && verdict.raison).toContain("engagé");
       expect(planAAnnuler(plan)).toBe(false);
     }
 
     const raison = (dossier: EtatDossier, plan: "DRAFT" | "EXECUTING") => {
-      const verdict = peutAnnuler(dossier, plan);
+      const verdict = peutAnnuler(dossier, plan, false);
       return verdict.possible === false ? verdict.raison : "";
     };
 
@@ -309,12 +318,23 @@ describe("annulation d'un dossier de départ", () => {
 
   it("annule un dossier sans plan, et laisse un plan remplacé porter ce qui l'a écarté", () => {
     // Un calcul interrompu laisse un dossier sans plan : l'annuler est sa seule issue.
-    expect(peutAnnuler("CANDIDATE", null).possible).toBe(true);
+    expect(peutAnnuler("CANDIDATE", null, false).possible).toBe(true);
     expect(planAAnnuler(null)).toBe(false);
 
     for (const remplace of ["EXPIRED", "STALE"] as const) {
-      expect(peutAnnuler("CANDIDATE", remplace).possible).toBe(true);
+      expect(peutAnnuler("CANDIDATE", remplace, false).possible).toBe(true);
       expect(planAAnnuler(remplace)).toBe(false);
+    }
+  });
+
+  it("refuse d'annuler dès qu'un plan du dossier a été confirmé, quel que soit le dernier", () => {
+    // Given un plan confirmé, périmé en cours de route puis repris : le dernier plan est un
+    // brouillon, et les gestes du premier ont pourtant eu lieu.
+    for (const dernier of ["DRAFT", "EXPIRED", "STALE", null] as const) {
+      const verdict = peutAnnuler("CONFIRMED", dernier, true);
+
+      expect(verdict.possible).toBe(false);
+      expect(verdict.possible === false && verdict.raison).toContain("engagé");
     }
   });
 
@@ -446,7 +466,7 @@ describe("le sens d'un dossier", () => {
     expect(peutClore("ONBOARDING", "CONFIRMED", "EXECUTED", 3)).toEqual({ possible: true });
     expect(peutClore("ONBOARDING", "DONE", "EXECUTED", 3).possible).toBe(false);
     expect(peutClore("ONBOARDING", "CONFIRMED", "DRAFT", 0).possible).toBe(true);
-    expect(peutAnnuler("CONFIRMED", "DRAFT").possible).toBe(true);
+    expect(peutAnnuler("CONFIRMED", "DRAFT", false).possible).toBe(true);
     expect(peutConfirmer("DRAFT", FRAIS, 3)).toEqual({ possible: true });
   });
 });
@@ -914,14 +934,14 @@ describe("acteur attendu et validation d'une étape", () => {
     expect(estSoldee(rayee)).toBe(false);
     expect(etatApresPointage([rayee])).toBe("EXECUTING");
     expect(peutClore("OFFBOARDING", "CONFIRMED", "EXECUTING", 1).possible).toBe(false);
-    expect(peutAnnuler("CONFIRMED", "EXECUTING").possible).toBe(false);
+    expect(peutAnnuler("CONFIRMED", "EXECUTING", true).possible).toBe(false);
     expect(peutRecalculer("EXECUTING", FRAIS).possible).toBe(false);
 
     // Then l'échec n'est pas une sortie non plus : il ne solde rien, et le plan
     // retombe seulement d'un état à l'autre.
     expect(etatApresPointage([suivie("FAILED")])).toBe("PARTIALLY_EXECUTED");
     expect(peutClore("OFFBOARDING", "CONFIRMED", "PARTIALLY_EXECUTED", 1).possible).toBe(false);
-    expect(peutAnnuler("CONFIRMED", "PARTIALLY_EXECUTED").possible).toBe(false);
+    expect(peutAnnuler("CONFIRMED", "PARTIALLY_EXECUTED", true).possible).toBe(false);
   });
 });
 

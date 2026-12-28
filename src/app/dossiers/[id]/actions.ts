@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import type { Acteur, EtatEtape, EtatValidation, SensDossier } from "@/core/dossier";
 import {
   dossierVivant,
+  ETATS_POINTABLES,
   ETATS_VIVANTS,
+  etatApresPointage,
   etatDUnPlanRemplace,
   etatQuiSolde,
   peutAnnuler,
@@ -24,12 +26,15 @@ import { ancrageLu, intentionDUnGeste, SENS_D_UN_GESTE } from "@/core/geste";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
+import { pointagesReportes } from "@/core/report";
 import { actionTracee } from "@/lib/actions";
 import { profilDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import {
+  COLONNES_DE_POINTAGE,
   calculerPlan,
   enregistrerPlan,
+  lecturesConfirmees,
   messageDeRefus,
   type PlanCalcule,
   reposerLEtatDuPlan,
@@ -176,6 +181,8 @@ async function planDuDossier(planId: string) {
       state: true,
       planDigest: true,
       expiresAt: true,
+      confirmedAt: true,
+      confirmedReads: true,
       accessCaseId: true,
       accessCase: {
         select: {
@@ -306,7 +313,14 @@ export async function confirmerPlan(
             ...conditionDAncrage(plan.accessCaseId),
           },
           data: {
-            state: "EXECUTING",
+            // Déduit et non posé : un brouillon issu d'une reprise peut arriver entièrement
+            // soldé, et plus aucun pointage ne viendrait le dire exécuté.
+            state: etatApresPointage(
+              plan.steps.map(({ state, validation }) => ({
+                etat: state as EtatEtape,
+                validation: validation as EtatValidation,
+              })),
+            ),
             confirmedDigest: plan.planDigest,
             confirmedBy: operateur.username,
             confirmedAt: maintenant,
@@ -565,9 +579,15 @@ export async function pointerEtape(
           // Sauté sur un plan sans dossier et sans sujet, que `SetNull` sur
           // `accessCase` peut produire : le filtre sur la relation `subject` ne s'y
           // évalue jamais à vrai, et l'écriture lèverait là où la garde laisse passer.
-          ...(etape.plan.accessCaseId === null && etape.plan.subject === null
-            ? {}
-            : { plan: conditionDAncrage(etape.plan.accessCaseId) }),
+          //
+          // L'état du plan s'y ajoute sans exception : une reprise a pu le remplacer
+          // depuis la lecture, et ce qui s'écrirait là ne serait plus relu par personne.
+          plan: {
+            state: { in: [...ETATS_POINTABLES] },
+            ...(etape.plan.accessCaseId === null && etape.plan.subject === null
+              ? {}
+              : conditionDAncrage(etape.plan.accessCaseId)),
+          },
         },
         data: {
           state: nouvelEtat,
@@ -759,9 +779,15 @@ export async function validerEtape(
           // Même raison qu'au pointage : le verdict est ce qui solde réellement une
           // étape que son plan confie au regard d'un autre, donc ce qui fait naître son
           // engagement, et la garde lue ne tient pas la fenêtre jusqu'à l'écriture.
-          ...(etape.plan.accessCaseId === null && etape.plan.subject === null
-            ? {}
-            : { plan: conditionDAncrage(etape.plan.accessCaseId) }),
+          //
+          // L'état du plan s'y ajoute sans exception : une reprise a pu le remplacer
+          // depuis la lecture, et ce qui s'écrirait là ne serait plus relu par personne.
+          plan: {
+            state: { in: [...ETATS_POINTABLES] },
+            ...(etape.plan.accessCaseId === null && etape.plan.subject === null
+              ? {}
+              : conditionDAncrage(etape.plan.accessCaseId)),
+          },
         },
         data: {
           validation: avis,
@@ -902,6 +928,7 @@ export async function annulerDossier(
         take: 1,
         select: { id: true, state: true },
       },
+      _count: { select: { plans: { where: { confirmedAt: { not: null } } } } },
     },
   });
 
@@ -916,7 +943,7 @@ export async function annulerDossier(
   }
 
   const plan = dossier.plans[0] ?? null;
-  const verdict = peutAnnuler(dossier.state, plan?.state ?? null);
+  const verdict = peutAnnuler(dossier.state, plan?.state ?? null, dossier._count.plans > 0);
   if (!verdict.possible) {
     return { erreur: verdict.raison };
   }
@@ -942,7 +969,11 @@ export async function annulerDossier(
         // clore ou annuler ce dossier, et un `update` par identifiant seul écraserait
         // sa décision sans que rien ne le dise.
         const { count } = await transaction.accessCase.updateMany({
-          where: { id: dossier.id, state: { in: [...ETATS_VIVANTS] } },
+          where: {
+            id: dossier.id,
+            state: { in: [...ETATS_VIVANTS] },
+            plans: { none: { confirmedAt: { not: null } } },
+          },
           data: { state: "CANCELLED", cancelledReason: motif },
         });
 
@@ -971,14 +1002,16 @@ export async function annulerDossier(
 }
 
 /**
- * Remplace un brouillon que le temps ou une collecte a démenti.
+ * Remplace un plan que le temps ou une collecte a démenti, confirmé ou non.
  *
- * Sans ce geste, un plan périmé fige son dossier : la confirmation le refuse, et
- * personne ne peut en calculer un autre. Le dossier resterait ouvert sur des accès
+ * Sans ce geste, un plan périmé fige son dossier : la confirmation et l'exécution le
+ * refusent, et personne ne peut en calculer un autre. Le dossier resterait ouvert sur des accès
  * dont plus rien ne s'occupe, ce qui est la panne la plus discrète de cet écran.
  *
  * Le plan remplacé n'est pas supprimé : il garde ce qu'il proposait et pourquoi il a
- * cessé de valoir, comme tout ce qui a été calculé ici.
+ * cessé de valoir, comme tout ce qui a été calculé ici. Celui qui le remplace est
+ * toujours un brouillon. Il reprend les étapes de modèle soldées et inchangées, et les
+ * octrois qu'aucune collecte ne montre et que l'exécution n'aurait pas représentés.
  */
 export async function recalculerPlan(
   _etat: EtatAction | null,
@@ -1001,13 +1034,9 @@ export async function recalculerPlan(
   const sens = plan.accessCase.kind;
   const dossierId = plan.accessCaseId;
   const maintenant = new Date();
-  const actuel = await calculerPlan(
-    sens,
-    plan.accessCase.person.id,
-    plan.accessCase.person.username,
-    maintenant,
-    profilDeLaPolitique(plan.accessCase.profileKey),
-  );
+  const { person } = plan.accessCase;
+  const profil = profilDeLaPolitique(plan.accessCase.profileKey);
+  const actuel = await calculerPlan(sens, person.id, person.username, maintenant, profil);
 
   if (!dossierVivant(plan.accessCase.state)) {
     return { erreur: "Ce dossier n'est plus ouvert." };
@@ -1015,12 +1044,27 @@ export async function recalculerPlan(
 
   // Le recalcul est le seul chemin qui réécrive un plan : un profil devenu invalide
   // depuis l'ouverture s'y dit ici, sous le formulaire, plutôt qu'au milieu de la
-  // transaction qui remplace le brouillon.
+  // transaction qui remplace le plan.
   if (actuel.refus.length > 0) {
     return { erreur: messageDeRefus(actuel.refus) };
   }
 
-  const peremption = peremptionDuPlan(plan, actuel.empreinte, maintenant);
+  // Un plan confirmé se juge sur ce qu'il a lu à sa confirmation, comme au lancement :
+  // jugé au présent, il s'offrirait à la reprise alors qu'il partirait encore.
+  const temoin =
+    plan.confirmedAt === null
+      ? actuel
+      : await calculerPlan(
+          sens,
+          person.id,
+          person.username,
+          maintenant,
+          profil,
+          plan.confirmedAt,
+          lecturesConfirmees(plan.confirmedReads),
+        );
+
+  const peremption = peremptionDuPlan(plan, temoin.empreinte, maintenant);
   const verdict = peutRecalculer(plan.state, peremption);
 
   if (!verdict.possible) {
@@ -1031,13 +1075,13 @@ export async function recalculerPlan(
     action: "dossier.recalcul",
     targetType: "plan",
     targetId: plan.id,
-    before: { empreinte: plan.planDigest, etapes: plan.steps.length },
+    before: { etat: plan.state, empreinte: plan.planDigest, etapes: plan.steps.length },
     after: { sens, empreinte: actuel.empreinte, etapes: actuel.etapes.length },
-    revalider: [`/dossiers/${dossierId}`],
+    revalider: [`/dossiers/${dossierId}`, `/moi/dossiers/${dossierId}`],
     ecrire: async (operateur) => {
       // Les deux écritures dans la même transaction : séparées, une panne entre les
       // deux laissait le plan remplacé comme plan le plus récent, et `peutRecalculer`
-      // exigeant un brouillon, le dossier n'avait plus que l'annulation pour sortie.
+      // le refusant, le dossier n'avait plus que l'annulation pour sortie.
       await prisma.$transaction(async (transaction) => {
         // Le remplacement d'abord, et sous condition : sans elle, un dossier annulé
         // entre la lecture et l'écriture recevrait un brouillon neuf que plus rien
@@ -1045,7 +1089,7 @@ export async function recalculerPlan(
         const { count } = await transaction.plan.updateMany({
           where: {
             id: plan.id,
-            state: "DRAFT",
+            state: plan.state,
             accessCase: { state: { in: [...ETATS_VIVANTS] } },
           },
           data: { state: etatDUnPlanRemplace(peremption) },
@@ -1055,12 +1099,39 @@ export async function recalculerPlan(
           throw new Error("Ce plan ou son dossier a changé d'état pendant le recalcul.");
         }
 
+        // Relues ici et non avant la transaction : une étape cochée entre-temps se
+        // reprendrait sinon comme jamais faite.
+        const remplacees = await transaction.planStep.findMany({
+          where: { planId: plan.id },
+          select: {
+            ...COLONNES_DE_POINTAGE,
+            idempotencyKey: true,
+            capability: true,
+            engagementKey: true,
+            params: true,
+            template: true,
+            expectedActor: true,
+            validationBy: true,
+          },
+        });
+
         await enregistrerPlan(
           { kind: sens, accessCaseId: dossierId },
           actuel,
           operateur.username,
           maintenant,
           transaction,
+          pointagesReportes(
+            plan.id,
+            remplacees.map((etape) => ({
+              ...etape,
+              etat: etape.state,
+              params: etape.params as Record<string, unknown>,
+              deModele: etape.template !== null,
+            })),
+            actuel.etapes.map(({ etape }) => etape),
+            maintenant,
+          ),
         );
       });
     },

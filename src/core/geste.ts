@@ -122,6 +122,9 @@ function parametres(params: unknown): Record<string, unknown> {
  * irrévocable, que l'outil avait oublié. C'est à l'émetteur de distinguer ses lignes en aval
  * s'il en tire des étapes, et c'est ce que fait la clé d'idempotence de la reprise.
  *
+ * Une reprise de plan recopie l'étape avec sa clé, sa date et son terme : ces lignes-là
+ * parlent de la même émission et n'en font qu'une.
+ *
  * À égalité exacte de date, l'octroi l'emporte sur la coupure, et c'est l'ordre secondaire
  * de la requête qui le pose : conclure « encore ouvert » fait apparaître une ligne de plus
  * au départ, là où conclure « fermé » ferait disparaître un accès sans bruit.
@@ -131,6 +134,7 @@ export function dernierGesteSolde(
   maintenant: Date,
 ): readonly EngagementOuvert[] {
   const fermees = new Set<string>();
+  const vues = new Set<string>();
   const ouverts: EngagementOuvert[] = [];
 
   for (const ligne of lignes) {
@@ -151,6 +155,12 @@ export function dernierGesteSolde(
     if (ligne.grantExpiresAt !== null && ligne.grantExpiresAt.getTime() <= maintenant.getTime()) {
       continue;
     }
+
+    const emission = JSON.stringify([engagementKey, executedAt, ligne.grantExpiresAt]);
+    if (vues.has(emission)) {
+      continue;
+    }
+    vues.add(emission);
 
     ouverts.push({
       key: engagementKey,

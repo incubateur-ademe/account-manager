@@ -105,6 +105,12 @@ export function peutConfirmer(etat: EtatPlan, peremption: Peremption, etapes: nu
   return { possible: true };
 }
 
+/** Les états d'un plan confirmé qui attend encore quelque chose. */
+export const ETATS_POINTABLES = [
+  "EXECUTING",
+  "PARTIALLY_EXECUTED",
+] as const satisfies readonly EtatPlan[];
+
 /**
  * Ce que l'état du plan autorise, sans regarder qui demande.
  *
@@ -118,7 +124,7 @@ export function planPointable(etat: EtatPlan): Verdict {
   // plus rien ne se soldait, donc la clôture restait hors d'atteinte, l'annulation
   // aussi puisque le plan porte des pointages, et le dossier restait vivant pour
   // toujours en bloquant jusqu'à la fusion des fiches de la personne.
-  if (etat === "EXECUTING" || etat === "PARTIALLY_EXECUTED") {
+  if (ETATS_POINTABLES.some((pointable) => pointable === etat)) {
     return { possible: true };
   }
   if (etat === "DRAFT") {
@@ -545,9 +551,8 @@ export function planAAnnuler(plan: EtatPlan | null): boolean {
 }
 
 /**
- * Un plan que quelqu'un a confirmé, et dont les étapes ont pu être pointées. Un plan
- * remplacé n'en est pas : `EXPIRED` et `STALE` disent qu'il a cessé de valoir avant
- * que personne n'en réponde.
+ * Un plan que quelqu'un a confirmé, et dont les étapes ont pu être pointées. L'état d'un
+ * plan remplacé ne dit plus s'il l'avait été : c'est la date de confirmation qui le dit.
  */
 function planEngage(plan: EtatPlan): boolean {
   return plan === "EXECUTING" || plan === "EXECUTED" || plan === "PARTIALLY_EXECUTED";
@@ -559,15 +564,22 @@ function planEngage(plan: EtatPlan): boolean {
  * pointées, et défaire le dossier ferait disparaître des paroles que la collecte
  * doit encore vérifier. Il n'y a pas de fenêtre de rétractation ici, il y a la
  * clôture.
+ *
+ * `dejaConfirme` porte sur tous les plans du dossier : une reprise pose un brouillon
+ * devant un plan confirmé, et le dernier état seul rouvrirait l'annulation.
  */
-export function peutAnnuler(dossier: EtatDossier, plan: EtatPlan | null): Verdict {
+export function peutAnnuler(
+  dossier: EtatDossier,
+  plan: EtatPlan | null,
+  dejaConfirme: boolean,
+): Verdict {
   if (dossier === "CANCELLED") {
     return { possible: false, raison: "Ce dossier est déjà annulé." };
   }
   if (dossier === "DONE") {
     return { possible: false, raison: "Ce dossier est clos. Il ne s'annule plus." };
   }
-  if (plan !== null && planEngage(plan)) {
+  if (dejaConfirme || (plan !== null && planEngage(plan))) {
     // La phrase dit ce que l'annulation ne fait pas, et n'envoie nulle part : la
     // sortie d'un plan engagé est de reprendre ses étapes puis de clore le dossier,
     // ce que l'écran offre, et le redire ici en ferait la deuxième fois.
@@ -670,18 +682,18 @@ export function systemesDuDepart(comptes: readonly CompteConstate[]): SystemesDu
 }
 
 /**
- * Recalculer remplace une liste que personne n'a approuvée. Un plan confirmé porte
- * des pointages : le refaire effacerait ce que quelqu'un a déclaré avoir fait.
+ * Recalculer remplace un plan qui ne vaut plus, qu'il soit confirmé ou non. Les
+ * pointages d'un plan confirmé survivent par `pointagesReportes`.
  *
- * Sans ce geste, un dossier dont le plan a péri n'a plus d'issue. La confirmation le
- * refuse à juste titre, et rien d'autre ne permet d'en calculer un nouveau : le
- * dossier reste ouvert sur des accès dont personne ne s'occupe plus.
+ * Sans ce geste, un dossier dont le plan a péri n'a plus d'issue. La confirmation et
+ * l'exécution le refusent à juste titre, et rien d'autre ne permet d'en calculer un
+ * nouveau : le dossier reste ouvert sur des accès dont personne ne s'occupe plus.
  */
 export function peutRecalculer(etat: EtatPlan, peremption: Peremption): Verdict {
-  if (etat !== "DRAFT") {
+  if (etat !== "DRAFT" && !planPointable(etat).possible) {
     return {
       possible: false,
-      raison: "Seul un brouillon se recalcule. Ce plan n'en est plus un.",
+      raison: "Ce plan est clos. Il ne se recalcule plus.",
     };
   }
   if (!peremption.perime && !peremption.obsolete) {
