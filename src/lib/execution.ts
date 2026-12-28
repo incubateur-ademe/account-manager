@@ -375,8 +375,8 @@ export async function executerPlan(
     }
     // Le pendant de cette garde pour un plan qui n'a pas de dossier : ce qui doit être vrai
     // au démarrage est qu'aucun départ ne soit ouvert sur le sujet. Ouvrir un accès pendant
-    // qu'un départ court déplace l'empreinte de son plan, et un départ déjà confirmé n'a
-    // plus de recalcul pour rattraper cet écart.
+    // qu'un départ court déplace l'empreinte de son plan, et un départ déjà confirmé
+    // serait à reprendre puis à confirmer de nouveau.
   } else if (await departOuvertSur(ancrage.sujet.id)) {
     return refuser(REFUS_DEPART_OUVERT);
   }
@@ -386,9 +386,8 @@ export async function executerPlan(
     return refuser(verdict.raison);
   }
 
-  // Ce qu'un refus laisse à faire dépend de l'ancrage : un plan confirmé ne se recalcule
-  // plus, et la seule sortie d'un geste hors dossier est de le reposer, aucun dossier ne
-  // répondant de lui.
+  // Ce qu'un refus laisse à faire dépend de l'ancrage : le plan d'un dossier se reprend,
+  // un geste hors dossier se repose.
   const issue = ancrage.sorte === "dossier" ? ISSUE_DOSSIER : ISSUE_GESTE;
 
   // Avant le calcul, et non après : ce refus ne coûte aucune lecture, et un plan dont
@@ -433,7 +432,7 @@ export async function executerPlan(
       profilDeLaPolitique(ancrage.dossier.profileKey),
       // Les tolérances telles qu'elles étaient à la confirmation, et non celles du jour :
       // une pose ou une expiration survenue depuis déplacerait l'empreinte, et ce plan
-      // deviendrait inexécutable sans issue, le recalcul n'étant ouvert qu'à un brouillon.
+      // serait à reprendre et à confirmer de nouveau sans que rien n'ait bougé dehors.
       plan.confirmedAt,
       lecturesConfirmees(plan.confirmedReads),
     );

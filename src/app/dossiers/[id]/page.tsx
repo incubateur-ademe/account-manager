@@ -339,6 +339,7 @@ export default async function DossierPage({
   // Adossé à la garde plutôt que recopié : l'écran connaissait la règle de son côté,
   // et c'est cet écart qui a muré le dossier le jour où une étape a échoué.
   const pointable = plan !== undefined && !annule && planPointable(plan.state).possible;
+  const recalculable = brouillon || (confirme && pointable);
   const restantes =
     plan?.steps.filter(
       (etape) =>
@@ -522,16 +523,11 @@ export default async function DossierPage({
                 {plan ? <BoutonRecalculer planId={plan.id} /> : null}
               </>
             ) : (
-              /* Sans bouton de recalcul : `peutRecalculer` refuse un plan engagé, à
-                 raison, et un bouton qui répond toujours non serait pire que pas de
-                 bouton du tout. L'issue est celle que le lancement rendra, et elle ne se
-                 redit pas quand l'encart de péremption la porte déjà juste en dessous. */
               <>
                 <p className={fr.cx("fr-mb-1w")}>
-                  Il ne partira pas et ne se recalcule plus.{" "}
-                  {etat.perime
-                    ? "L'issue est dite plus bas, avec la date qui la motive."
-                    : ISSUE_DOSSIER}
+                  {recalculable
+                    ? `Il ne partira pas. ${ISSUE_DOSSIER}`
+                    : "Toutes ses étapes sont traitées. Il ne se recalcule plus."}
                 </p>
                 {ecart && ecart.manquantes.length > 0 ? (
                   <>
@@ -551,22 +547,21 @@ export default async function DossierPage({
                   </>
                 ) : null}
                 {ecart && ecart.retirees.length > 0 ? (
-                  <p className={fr.cx("fr-mb-0")}>
+                  <p className={fr.cx("fr-mb-1w")}>
                     {ecart.retirees.length} étape
                     {ecart.retirees.length > 1 ? "s de ce plan ne sont" : " de ce plan n'est"} plus
                     déclarée{ecart.retirees.length > 1 ? "s" : ""} par aucun modèle :{" "}
-                    {ecart.retirees.map(({ titre }) => titre).join(", ")}. Elle
-                    {ecart.retirees.length > 1 ? "s restent" : " reste"} à faire, ce plan étant
-                    confirmé.
+                    {ecart.retirees.map(({ titre }) => titre).join(", ")}.
                   </p>
                 ) : null}
+                {plan && recalculable ? <BoutonRecalculer planId={plan.id} /> : null}
               </>
             )
           }
         />
       ) : null}
 
-      {etat?.perime && (brouillon || confirme) ? (
+      {etat?.perime && recalculable ? (
         <Alert
           as="h2"
           severity="warning"
@@ -578,19 +573,16 @@ export default async function DossierPage({
                 Il valait jusqu'au {dateLocale.format(plan?.expiresAt ?? maintenant)}. Ses constats
                 datent d'avant.
               </p>
-              {/* La date ne concerne plus le seul brouillon depuis que l'exécution la
-                  regarde : un plan confirmé et périmé refuse de partir, et le découvrir
-                  au clic serait une perte de temps. Mais un plan confirmé ne se
-                  recalcule plus, d'où deux issues distinctes selon l'état. */}
-              {brouillon && plan && !etat.obsolete ? (
-                <BoutonRecalculer planId={plan.id} />
-              ) : brouillon ? (
-                <p className={fr.cx("fr-mb-0")}>
-                  Le recalcul est proposé plus haut, avec la dérive qui le motive.
-                </p>
+              {plan && !etat.obsolete ? (
+                <>
+                  {confirme ? (
+                    <p className={fr.cx("fr-mb-1w")}>Il ne partira pas. {ISSUE_DOSSIER}</p>
+                  ) : null}
+                  <BoutonRecalculer planId={plan.id} />
+                </>
               ) : (
                 <p className={fr.cx("fr-mb-0")}>
-                  Il ne partira pas et ne se recalcule plus. {ISSUE_DOSSIER}
+                  Le recalcul est proposé plus haut, avec la dérive qui le motive.
                 </p>
               )}
             </>

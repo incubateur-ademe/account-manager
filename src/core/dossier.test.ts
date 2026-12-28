@@ -245,15 +245,24 @@ describe("recalcul d'un plan", () => {
     expect(peutRecalculer("DRAFT", FRAIS).possible).toBe(false);
   });
 
-  it("refuse de recalculer un plan déjà engagé, quel qu'en soit l'état", () => {
-    // Un plan confirmé porte des pointages : le refaire effacerait ce que quelqu'un a
-    // déclaré avoir fait, et les accès resteraient ouverts sans que rien ne le dise.
-    const perime = { perime: true, obsolete: false };
+  it("reprend un plan confirmé qui ne vaut plus, et refuse celui qui n'a plus rien à faire", () => {
+    // Un départ se prépare plus de sept jours avant la date : sans reprise, ses retraits
+    // ne partiraient jamais, le lancement refusant un plan périmé.
+    for (const peremption of [
+      { perime: true, obsolete: false },
+      { perime: false, obsolete: true },
+    ]) {
+      expect(peutRecalculer("EXECUTING", peremption)).toEqual({ possible: true });
+      expect(peutRecalculer("PARTIALLY_EXECUTED", peremption)).toEqual({ possible: true });
 
-    expect(peutRecalculer("EXECUTING", perime).possible).toBe(false);
-    expect(peutRecalculer("EXECUTED", perime).possible).toBe(false);
-    expect(peutRecalculer("PARTIALLY_EXECUTED", perime).possible).toBe(false);
-    expect(peutRecalculer("CANCELLED", perime).possible).toBe(false);
+      for (const etat of ["EXECUTED", "CANCELLED", "EXPIRED", "STALE"] as const) {
+        expect(peutRecalculer(etat, peremption).possible).toBe(false);
+      }
+    }
+
+    // Encore valable, il s'exécute : le recalculer demanderait de le confirmer deux fois.
+    expect(peutRecalculer("EXECUTING", FRAIS).possible).toBe(false);
+    expect(peutRecalculer("PARTIALLY_EXECUTED", FRAIS).possible).toBe(false);
   });
 });
 

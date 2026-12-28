@@ -129,8 +129,7 @@ export function conditionDAncrage(accessCaseId: string | null): Prisma.PlanWhere
  * L'instant ne borne pas que les termes, il borne l'ensemble : ce qui ressort est l'état des
  * engagements **à cet instant-là**. Un départ confirmé rejoue les siens comme il rejoue ses
  * tolérances, et sans cette borne un geste soldé après sa confirmation entrerait dans son
- * recalcul, déplacerait son empreinte et le rendrait inexécutable sans issue, le recalcul
- * n'étant ouvert qu'à un brouillon.
+ * recalcul, déplacerait son empreinte et obligerait à le reprendre.
  */
 export async function engagementsOuverts(
   personId: string,

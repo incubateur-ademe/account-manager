@@ -105,6 +105,12 @@ export function peutConfirmer(etat: EtatPlan, peremption: Peremption, etapes: nu
   return { possible: true };
 }
 
+/** Les états d'un plan confirmé qui attend encore quelque chose. */
+export const ETATS_POINTABLES = [
+  "EXECUTING",
+  "PARTIALLY_EXECUTED",
+] as const satisfies readonly EtatPlan[];
+
 /**
  * Ce que l'état du plan autorise, sans regarder qui demande.
  *
@@ -118,7 +124,7 @@ export function planPointable(etat: EtatPlan): Verdict {
   // plus rien ne se soldait, donc la clôture restait hors d'atteinte, l'annulation
   // aussi puisque le plan porte des pointages, et le dossier restait vivant pour
   // toujours en bloquant jusqu'à la fusion des fiches de la personne.
-  if (etat === "EXECUTING" || etat === "PARTIALLY_EXECUTED") {
+  if (ETATS_POINTABLES.some((pointable) => pointable === etat)) {
     return { possible: true };
   }
   if (etat === "DRAFT") {
@@ -546,8 +552,8 @@ export function planAAnnuler(plan: EtatPlan | null): boolean {
 
 /**
  * Un plan que quelqu'un a confirmé, et dont les étapes ont pu être pointées. Un plan
- * remplacé n'en est pas : `EXPIRED` et `STALE` disent qu'il a cessé de valoir avant
- * que personne n'en réponde.
+ * remplacé n'en est pas, même confirmé avant sa reprise : celui qui le remplace porte
+ * les pointages repris, et il est encore à confirmer.
  */
 function planEngage(plan: EtatPlan): boolean {
   return plan === "EXECUTING" || plan === "EXECUTED" || plan === "PARTIALLY_EXECUTED";
@@ -670,18 +676,18 @@ export function systemesDuDepart(comptes: readonly CompteConstate[]): SystemesDu
 }
 
 /**
- * Recalculer remplace une liste que personne n'a approuvée. Un plan confirmé porte
- * des pointages : le refaire effacerait ce que quelqu'un a déclaré avoir fait.
+ * Recalculer remplace un plan qui ne vaut plus, qu'il soit confirmé ou non. Les
+ * pointages d'un plan confirmé survivent par `pointagesReportes`.
  *
- * Sans ce geste, un dossier dont le plan a péri n'a plus d'issue. La confirmation le
- * refuse à juste titre, et rien d'autre ne permet d'en calculer un nouveau : le
- * dossier reste ouvert sur des accès dont personne ne s'occupe plus.
+ * Sans ce geste, un dossier dont le plan a péri n'a plus d'issue. La confirmation et
+ * l'exécution le refusent à juste titre, et rien d'autre ne permet d'en calculer un
+ * nouveau : le dossier reste ouvert sur des accès dont personne ne s'occupe plus.
  */
 export function peutRecalculer(etat: EtatPlan, peremption: Peremption): Verdict {
-  if (etat !== "DRAFT") {
+  if (etat !== "DRAFT" && !planPointable(etat).possible) {
     return {
       possible: false,
-      raison: "Seul un brouillon se recalcule. Ce plan n'en est plus un.",
+      raison: "Ce plan est clos. Il ne se recalcule plus.",
     };
   }
   if (!peremption.perime && !peremption.obsolete) {

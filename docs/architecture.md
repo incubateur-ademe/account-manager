@@ -576,7 +576,7 @@ redécoule. Aucun modèle ne répond pour ce genre de plan, dont les étapes vie
 connecteur visé. Il ouvre un accès et n'en coupe aucun, sous la même justification
 nominative, la même confirmation et le même journal qu'un plan de dossier. Il est refusé
 tant qu'un départ est ouvert sur la personne, un accès ouvert après la confirmation de ce
-départ déplaçant l'empreinte de son plan sans qu'aucun recalcul ne la rattrape. Il se lit
+départ déplaçant l'empreinte de son plan et obligeant à le reprendre. Il se lit
 sur la fiche de la personne qu'il vise, là où sa confirmation revalide déjà. Un brouillon
 périmé ou dont l'empreinte a bougé y retire sa confirmation et renvoie à l'écran qui a posé
 le geste, reposer le geste étant sa seule sortie. Confirmé, il s'y exécute et s'y pointe.
@@ -628,12 +628,18 @@ constaté devenant trop vieux pour qu'on agisse dessus sans regarder à nouveau,
 devient **obsolète** par le contenu, le plan recalculé ne disant plus la même chose.
 L'empreinte est recalculée au démarrage de l'exécution, pas seulement à la confirmation.
 
+**Un plan de dossier confirmé, puis périmé ou obsolète, se reprend** (ADR-0005). La reprise
+calcule un nouveau brouillon, qui se confirme avant toute exécution, et l'ancien plan est
+écarté. Les étapes de modèle déjà soldées et inchangées sont reportées avec l'auteur et la
+date de leur pointage. Une étape de modèle modifiée depuis revient à faire. Les étapes de
+connecteur repartent de la dernière collecte.
+
 **Une dérogation entre dans le calcul, et l'instant où elle se juge est celui de la
 confirmation.** Un système dont toutes les identités révocables sont couvertes ne produit
 pas d'étape, et celle qui est écartée se dit avec sa raison plutôt que de disparaître.
 Comme l'empreinte se recalcule au démarrage de l'exécution, une tolérance posée, levée ou
-expirée depuis la confirmation déplacerait ce qui a été approuvé et rendrait le plan
-inexécutable sans issue, le recalcul n'étant ouvert qu'à un brouillon. Le calcul rejoue
+expirée depuis la confirmation déplacerait ce qui a été approuvé et obligerait à reprendre
+le plan, puis à le confirmer une seconde fois. Le calcul rejoue
 donc les tolérances telles qu'elles étaient à l'instant de la confirmation, que le plan
 porte déjà. Un plan confirmé garde la liste des comptes, des accès et des objets possédés que
 son calcul a lus. Au lancement, un élément de cette liste que la collecte a vu disparaître
@@ -645,9 +651,8 @@ obsolète s'il change ce qu'il faut couper. Un objet possédé apparu depuis y e
 date, donc l'instant de la confirmation ne la rejoue pas et la politique en vigueur
 l'emporte sur le plan approuvé. Une permanente livrée ou retirée depuis la confirmation
 déplace l'empreinte, et le plan refuse de partir. Le refus nomme alors ce qui reste à
-faire, cocher à la main ce qui a été fait, clore le dossier et en rouvrir un, et l'écran du
-dossier dit la même phrase. La figer ferait couper un accès que la politique vient
-d'admettre.
+faire, recalculer le plan puis le confirmer, et l'écran du dossier dit la même phrase. La
+figer ferait couper un accès que la politique vient d'admettre.
 
 **Une étape d'octroi porte une clé d'engagement si et seulement si ce qu'elle ouvre ne
 reparaîtra dans aucun `CollectResult` du connecteur qui l'a émise.** Sans clé, le départ

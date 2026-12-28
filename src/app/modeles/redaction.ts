@@ -16,7 +16,7 @@ const CAUSE_ORPHELIN = (identifiant: "leur identifiant" | "cet identifiant"): st
 export const MODELE = {
   /** Ce qu'une modification fait, et ce qu'elle ne fait pas, aux plans qui existent. */
   effetSurLesPlans:
-    "Modifier un modèle ne change aucun plan déjà calculé. Un brouillon devient obsolète, recalculez-le. Un plan confirmé garde ses étapes et signale celles qui lui manquent.",
+    "Modifier un modèle ne change aucun plan déjà calculé. Un brouillon devient obsolète, recalculez-le. Un plan confirmé garde ses étapes jusqu'à ce que vous le recalculiez, et signale celles qui lui manquent.",
 
   /**
    * Ce que devient une étape de startup quand l'incubateur ferme le moment. Le nombre

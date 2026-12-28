@@ -358,8 +358,8 @@ export async function calculerPlan(
    *
    * Un plan confirmé rejoue les siennes telles qu'elles étaient à sa confirmation. Sans
    * ça, une tolérance posée ou expirée depuis déplacerait l'empreinte recalculée au
-   * démarrage de l'exécution, et le plan deviendrait inexécutable sans issue : le
-   * recalcul n'est ouvert qu'à un brouillon.
+   * démarrage de l'exécution, et le plan ne partirait plus sans être repris puis
+   * confirmé une seconde fois.
    */
   tolerancesAu?: Date | undefined,
   /** Ce que le calcul confirmé a lu, pour un plan confirmé recalculé. */
@@ -605,7 +605,9 @@ export async function reposerLEtatDuPlan(planId: string): Promise<void> {
       select: { state: true, steps: { select: { state: true, validation: true } } },
     });
 
-    if (!plan) {
+    // Un plan remplacé le reste : une exécution ou un pointage qui finit après la reprise
+    // le remettrait en cours, à côté de celui qui l'a remplacé.
+    if (!plan || plan.state === "EXPIRED" || plan.state === "STALE") {
       return;
     }
 
@@ -641,16 +643,6 @@ export function messageDeRefus(refus: readonly RefusDOctroi[]): string {
 }
 
 /**
- * Fige un plan calculé. Chaque étape stocke la photo de ce qu'elle engage, jamais
- * une référence : ce qui a été approuvé doit rester lisible tel quel dans deux ans,
- * même si la ressource visée a changé de nom depuis.
- *
- * Un plan porteur du moindre refus ne s'écrit pas, et la garde vit ici plutôt que chez
- * l'appelant : un profil dont un accès ne s'applique pas n'ouvre pas les autres à
- * moitié, et un appelant qui oublierait de regarder `refus` enregistrerait sinon un
- * plan amputé sans que rien ne le signale.
- */
-/**
  * D'où un plan tient son existence, et il n'en a qu'une : un dossier, ou une personne visée
  * avec ce qu'un opérateur a demandé pour elle.
  *
@@ -667,6 +659,50 @@ export type AncrageDuPlan =
   | AncrageDeDossier
   | { kind: "MANUAL_OP"; subjectId: string; intention: IntentionDUnGeste };
 
+/** Ce qu'une étape reprise garde de son pointage : la déclaration, son auteur et sa date. */
+export const COLONNES_DE_POINTAGE = {
+  state: true,
+  executedAt: true,
+  attempts: true,
+  lastError: true,
+  declaredBy: true,
+  reponse: true,
+  validation: true,
+  validatedBy: true,
+  validatedAt: true,
+  validationNote: true,
+} as const satisfies Prisma.PlanStepSelect;
+
+export type PointageRepris = Prisma.PlanStepGetPayload<{ select: typeof COLONNES_DE_POINTAGE }>;
+
+function pointageRepris(pointage: PointageRepris | undefined): Partial<PointageRepris> {
+  if (!pointage) {
+    return {};
+  }
+  return {
+    state: pointage.state,
+    executedAt: pointage.executedAt,
+    attempts: pointage.attempts,
+    lastError: pointage.lastError,
+    declaredBy: pointage.declaredBy,
+    reponse: pointage.reponse,
+    validation: pointage.validation,
+    validatedBy: pointage.validatedBy,
+    validatedAt: pointage.validatedAt,
+    validationNote: pointage.validationNote,
+  };
+}
+
+/**
+ * Fige un plan calculé. Chaque étape stocke la photo de ce qu'elle engage, jamais
+ * une référence : ce qui a été approuvé doit rester lisible tel quel dans deux ans,
+ * même si la ressource visée a changé de nom depuis.
+ *
+ * Un plan porteur du moindre refus ne s'écrit pas, et la garde vit ici plutôt que chez
+ * l'appelant : un profil dont un accès ne s'applique pas n'ouvre pas les autres à
+ * moitié, et un appelant qui oublierait de regarder `refus` enregistrerait sinon un
+ * plan amputé sans que rien ne le signale.
+ */
 export async function enregistrerPlan(
   ancrage: AncrageDuPlan,
   calcule: PlanCalcule,
@@ -679,6 +715,8 @@ export async function enregistrerPlan(
    * que l'annulation.
    */
   client: Prisma.TransactionClient | typeof prisma = prisma,
+  /** Les pointages repris du plan remplacé, par clé d'idempotence sans suffixe de plan. */
+  reports: ReadonlyMap<string, PointageRepris> = new Map(),
 ): Promise<string> {
   if (calcule.refus.length > 0) {
     throw new Error(messageDeRefus(calcule.refus));
@@ -730,6 +768,7 @@ export async function enregistrerPlan(
           ...(etape.manual ? { manual: etape.manual as object } : {}),
           ...(etape.template ? { template: etape.template as object } : {}),
           ...(etape.engagementKey ? { engagementKey: etape.engagementKey } : {}),
+          ...pointageRepris(reports.get(etape.idempotencyKey)),
           // Depuis l'ancrage et jamais depuis la `PlannedStep`, qui n'en porte pas : le
           // profil est la justification d'une arrivée, un geste n'a pas de profil d'où la
           // déduire, et c'est l'opérateur qui l'a écrite.

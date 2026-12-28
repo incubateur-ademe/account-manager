@@ -27,8 +27,8 @@ describe("ce que les écrans des modèles promettent", () => {
     expect(dit).toMatch(/ne change aucun plan déjà calculé/u);
 
     // Then elle sépare le brouillon du plan confirmé, parce que le code les sépare : le
-    // premier se recalcule, le second garde ses étapes et signale l'écart. Les
-    // confondre ferait attendre d'un plan confirmé qu'il se répare tout seul.
+    // second garde ses étapes et signale l'écart tant que personne ne le recalcule.
+    // Les confondre ferait attendre d'un plan confirmé qu'il se répare tout seul.
     expect(dit).toMatch(/brouillon/u);
     expect(dit).toMatch(/recalcul/u);
     expect(dit).toMatch(/confirmé/u);

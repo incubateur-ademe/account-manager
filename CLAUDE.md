@@ -26,8 +26,9 @@ différentes. Appliqué sans question, il s'écrit quand même dans la descripti
 **Les arbitrages datés vivent dans `docs/adr/`**, et ce qu'ils ont refusé compte autant que ce qu'ils
 ont retenu : la configuration à trois niveaux (0001), les trois rangements de ce qu'un connecteur
 stocke (0002), le geste hors dossier et la clé d'engagement (0003), le rattachement d'une ressource
-collectée à une startup (0004). Relis celui qui porte sur ta
-décision avant de la reprendre : elle a peut-être déjà été tranchée dans l'autre sens.
+collectée à une startup (0004), les profils cumulables, les champs d'étape et la reprise d'un plan
+confirmé (0005). Relis celui qui porte sur ta décision avant de la reprendre : elle a peut-être déjà été
+tranchée dans l'autre sens.
 
 ## Stack
 

@@ -20,13 +20,13 @@ import { politiqueJetable } from "@/test/politique-jetable";
  * tolérances et ferait refuser des plans confirmés sans qu'aucun test de type ne bronche.
  *
  * Sans ce gel, une tolérance posée entre la confirmation et l'exécution déplace
- * l'empreinte recalculée au démarrage, et le plan devient inexécutable sans issue : le
- * recalcul n'est ouvert qu'à un brouillon.
+ * l'empreinte recalculée au démarrage, et le plan ne part plus sans être repris puis
+ * confirmé une seconde fois.
  *
  * Le second scénario tient la limite de ce gel, qui est une décision et non un oubli. Une
  * permanente n'a pas de date, donc l'instant de la confirmation ne la rejoue pas, et la
  * politique en vigueur l'emporte sur le plan approuvé. Ce qui se tient ici est que le
- * refus nomme le geste qui reste, faute de quoi le dossier n'aurait aucune sortie.
+ * refus nomme le geste qui reste.
  */
 
 const DOSSIER_POLITIQUE = politiqueJetable("gel-integration");
@@ -416,8 +416,8 @@ describe("une permanente livrée après la confirmation arrête le plan", () => 
     });
     expect(resultat.refus).toContain("diffère de celui qui a été approuvé");
 
-    // Then le refus nomme la sortie, la même que l'écran offre. Sans elle, le dossier
-    // n'en aurait aucune, le recalcul n'étant ouvert qu'à un brouillon,
+    // Then le refus nomme la sortie, la même que l'écran offre. Sans elle, rien ne
+    // dirait qu'un recalcul le remet en route,
     expect(resultat.refus).toContain(ISSUE_DOSSIER);
 
     // Then et rien n'a bougé, ni le compteur du passage ni les étapes en base.
