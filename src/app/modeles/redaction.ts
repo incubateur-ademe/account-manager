@@ -1,5 +1,5 @@
 /**
- * Ce que les trois écrans des modèles promettent.
+ * Ce que les écrans des modèles promettent.
  *
  * Trois phrases s'y disaient déjà deux fois chacune, dans des termes voisins : l'effet
  * d'une modification sur les plans déjà calculés, le sort des étapes qu'une
@@ -47,6 +47,20 @@ export const MODELE = {
   orphelins: {
     plusieurs: `Les plans déjà calculés gardent leurs étapes. ${CAUSE_ORPHELIN("leur identifiant")} Ils ne sont accessibles que depuis cette liste.`,
     seul: `${CAUSE_ORPHELIN("cet identifiant")} Redéclarez ces étapes sous le bon identifiant, puis retirez celles-ci.`,
+  },
+
+  profils: {
+    portee:
+      "Étapes ajoutées aux dossiers qui portent ce profil. Une étape déjà demandée par l'incubateur n'est pas répétée.",
+    porteeDeLaBase:
+      "Étapes ajoutées à toute arrivée, et aux départs qui reprennent ce profil. Une étape déjà demandée par l'incubateur n'est pas répétée.",
+    aucun: "Aucun profil n'est déclaré dans le fichier de politique.",
+    illisible:
+      "Le fichier de politique n'a pas pu être lu. Corrigez-le, puis redémarrez le serveur pour retrouver les profils.",
+    detache:
+      "Ces étapes ne s'appliquent plus qu'aux dossiers ouverts avec ce profil. Redéclarez-les sous le bon profil, puis retirez celles-ci.",
+    detaches:
+      "Leurs étapes ne s'appliquent plus qu'aux dossiers ouverts avec ces profils. Redéclarez-les sous le bon profil, puis retirez celles-ci.",
   },
 
   champs: {
@@ -104,7 +118,7 @@ export const MODELE = {
 
   /** Ce qu'un plan porte en plus des étapes que cet écran montre. */
   ceQuUnPlanAjoute:
-    "Le plan d'un dossier réunit ces étapes, celles des autres startups de la personne et celles de ses systèmes.",
+    "Le plan d'un dossier réunit ces étapes, celles de ses profils, celles des autres startups de la personne et celles des systèmes.",
 } as const;
 
 /** Un délai signé, compté depuis la date d'effet du dossier. */

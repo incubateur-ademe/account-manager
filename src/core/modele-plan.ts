@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Capability, PlannedStep, RiskLevel } from "@/core/connector";
 import type { Acteur } from "@/core/dossier";
 import type { EtapeEcartee, OrigineDEtapes, OrigineEtape } from "@/core/plan";
+import { comparerClesDeProfil } from "@/core/profils";
 import {
   type PlanKind,
   type RiskLevel as RisqueDeclare,
@@ -17,6 +18,47 @@ import {
  * `*` est impossible dans un ghid beta.gouv, la collision est exclue par construction.
  */
 export const CLE_INCUBATEUR = "*incubateur";
+
+/** Le même `*` écarte la collision avec un ghid, et le suffixe celle avec l'incubateur. */
+export const PREFIXE_PROFIL = "*profil:";
+
+export function proprietaireDeProfil(cle: string): string {
+  return `${PREFIXE_PROFIL}${cle}`;
+}
+
+export type Proprietaire =
+  | { type: "incubateur" }
+  | { type: "profil"; cle: string }
+  | { type: "startup"; ghid: string };
+
+/**
+ * Le seul endroit qui lit une clé de propriétaire. Trois porteurs se partagent la même
+ * colonne : comparer à `CLE_INCUBATEUR` et tenir le reste pour un ghid ferait passer les
+ * étapes d'un profil pour celles d'une startup.
+ */
+export function lireProprietaire(proprietaire: string): Proprietaire {
+  if (proprietaire === CLE_INCUBATEUR) {
+    return { type: "incubateur" };
+  }
+  if (proprietaire.startsWith(PREFIXE_PROFIL)) {
+    return { type: "profil", cle: proprietaire.slice(PREFIXE_PROFIL.length) };
+  }
+  return { type: "startup", ghid: proprietaire };
+}
+
+/** L'écran où se modifie le modèle de ce propriétaire. */
+export function cheminDuModele(proprietaire: string): string {
+  const lu = lireProprietaire(proprietaire);
+
+  switch (lu.type) {
+    case "incubateur":
+      return "/modeles/incubateur";
+    case "profil":
+      return `/modeles/profils/${encodeURIComponent(lu.cle)}`;
+    case "startup":
+      return `/startups/${encodeURIComponent(lu.ghid)}/modele`;
+  }
+}
 
 /**
  * Le `systemKey` d'une étape déclarée. Il ne correspond à aucun connecteur, donc
@@ -371,7 +413,8 @@ function etapesPlanifiees(modele: ModeleDePlan, moment: TemplateKind): EtapePrep
  * l'incubateur et fermé par défaut. Le refus se joue à deux endroits, délibérément :
  * à l'écriture, où une phrase dit quoi faire, et ici, où l'étape est écartée avec sa
  * raison. Absence de modèle d'incubateur vaut absence d'autorisation, faute de quoi un
- * moment que personne n'a encore ouvert serait le plus permissif de tous.
+ * moment que personne n'a encore ouvert serait le plus permissif de tous. Elle ne
+ * concerne pas les profils, que l'incubateur écrit lui-même.
  *
  * Une saisie illisible écarte l'étape ici et pas plus tôt, et l'ordre compte : une
  * étape de startup que l'autorisation neutralise n'est portée par aucun dossier, elle
@@ -412,13 +455,25 @@ export function etapesDepuisModeles({
     retenir("modele:incubateur", etapesPlanifiees(incubateur, moment));
   }
 
-  const startups = modeles
-    .filter(({ proprietaire }) => proprietaire !== CLE_INCUBATEUR)
-    .sort((a, b) => a.proprietaire.localeCompare(b.proprietaire, "fr"));
+  const deType = (type: Proprietaire["type"]) =>
+    modeles.filter(({ proprietaire }) => lireProprietaire(proprietaire).type === type);
+  const profils = deType("profil").sort((a, b) =>
+    comparerClesDeProfil(a.proprietaire, b.proprietaire),
+  );
+  const startups = deType("startup").sort((a, b) =>
+    a.proprietaire.localeCompare(b.proprietaire, "fr"),
+  );
 
-  for (const modele of startups) {
-    const origine: OrigineEtape = `modele:startup:${modele.proprietaire}`;
+  for (const modele of [...profils, ...startups]) {
+    const porteur = lireProprietaire(modele.proprietaire);
     const preparees = etapesPlanifiees(modele, moment);
+
+    if (porteur.type === "profil") {
+      retenir(`modele:profil:${porteur.cle}`, preparees);
+      continue;
+    }
+
+    const origine: OrigineEtape = `modele:startup:${modele.proprietaire}`;
 
     if (autorise) {
       retenir(origine, preparees);

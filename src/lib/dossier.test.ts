@@ -50,6 +50,7 @@ interface DossierEnBase {
   kind: string;
   state: string;
   effectiveDate: Date | null;
+  profileKeys?: readonly string[];
 }
 
 interface EtapeEcrite {
@@ -212,7 +213,13 @@ vi.mock("@/lib/db", () => ({
       create: ({
         data,
       }: {
-        data: { personId: string; kind: string; state: string; effectiveDate?: Date };
+        data: {
+          personId: string;
+          kind: string;
+          state: string;
+          effectiveDate?: Date;
+          profileKeys: readonly string[];
+        };
       }) => {
         const collision = base.collisionAuProchainCreate;
         if (collision) {
@@ -231,6 +238,7 @@ vi.mock("@/lib/db", () => ({
 
         const dossier: DossierEnBase = {
           id: `dossier-${base.dossiers.length + 1}`,
+          profileKeys: data.profileKeys,
           personId: data.personId,
           kind: data.kind,
           state: data.state,
@@ -649,7 +657,11 @@ describe("un plan d'arrivée", () => {
   it("laisse une arrivée et un départ coexister, sans jamais en ouvrir deux du même sens", async () => {
     // Given une personne qui revient : son départ se solde pendant qu'on prépare son
     // retour
-    const arrivee = await ouvrirDossier(PERSONNE, "ONBOARDING", null);
+    const arrivee = await ouvrirDossier(PERSONNE, "ONBOARDING", null, [
+      "membre",
+      "developpeur",
+      "membre",
+    ]);
     const depart = await ouvrirDossier(PERSONNE, "OFFBOARDING", new Date("2026-09-30"));
 
     // Then deux dossiers vivants, un par sens, chacun dans son état de naissance
@@ -661,12 +673,19 @@ describe("un plan d'arrivée", () => {
       ["OFFBOARDING", "CANDIDATE"],
     ]);
 
-    // When on redemande le même sens
-    const encore = await ouvrirDossier(PERSONNE, "ONBOARDING", null);
+    // Then les profils se figent triés et sans doublon
+    expect(arrivee.profileKeys).toEqual(["developpeur", "membre"]);
+
+    // When on redemande le même sens avec un autre profil
+    const encore = await ouvrirDossier(PERSONNE, "ONBOARDING", null, ["bizdev"]);
 
     // Then on retombe sur celui qui est ouvert : deux dossiers concurrents pour une
     // même arrivée produiraient deux plans et deux façons de croire que c'est réglé.
-    expect(encore).toEqual({ id: arrivee.id, deja: true });
+    expect(encore).toMatchObject({
+      id: arrivee.id,
+      profileKeys: ["developpeur", "membre"],
+      deja: true,
+    });
     expect(base.dossiers).toHaveLength(2);
 
     // Then un dossier clos ne bloque plus rien : le sens redevient ouvrable.
@@ -693,13 +712,13 @@ describe("un plan d'arrivée", () => {
 
     // Then le geste aboutit sur le dossier de l'autre, annoncé comme déjà ouvert : la
     // course se résout comme elle se serait résolue une milliseconde plus tôt.
-    expect(perdant).toEqual({ id: "dossier-concurrent", deja: true });
+    expect(perdant).toMatchObject({ id: "dossier-concurrent", deja: true });
     expect(base.dossiers).toHaveLength(1);
 
     // Then rien ne remonte à l'écran : une violation d'unicité affichée telle quelle
     // serait une erreur technique pour un geste qui a en réalité abouti.
     const suivant = await ouvrirDossier(PERSONNE, "ONBOARDING", null);
-    expect(suivant).toEqual({ id: "dossier-concurrent", deja: true });
+    expect(suivant).toMatchObject({ id: "dossier-concurrent", deja: true });
   });
 
   it("garde un seul plan quand deux ouvertures reprennent le même dossier sans plan", async () => {

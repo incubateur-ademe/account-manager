@@ -194,7 +194,9 @@ export async function ajouterEtapeAuModele(
   await requireOperateur();
 
   const moment = lireMoment(formData);
-  const proprietaire = texte(formData, "proprietaire");
+  // Sans nettoyage : une clé de profil est une chaîne libre, et la raccourcir rangerait
+  // l'étape sous un modèle qu'aucun profil ne lit.
+  const proprietaire = String(formData.get("proprietaire") ?? "");
   if (moment === null || !proprietaire) {
     return { erreur: "Aucun modèle n'a été choisi. Rechargez la page." };
   }

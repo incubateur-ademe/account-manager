@@ -1,5 +1,6 @@
 import type { PlannedStep, Tier } from "@/core/connector";
 import { type Acteur, combinaisonValide } from "@/core/dossier";
+import { comparerClesDeProfil } from "@/core/profils";
 import { jourMetier } from "@/core/statut";
 
 /**
@@ -113,7 +114,11 @@ export function peremptionDuPlan(
  * D'où vient une étape. `connecteur` pour ce qu'un système sait dire de lui-même,
  * `modele:*` pour ce qu'un humain a déclaré et qu'aucun système ne connaît.
  */
-export type OrigineEtape = "connecteur" | "modele:incubateur" | `modele:startup:${string}`;
+export type OrigineEtape =
+  | "connecteur"
+  | "modele:incubateur"
+  | `modele:profil:${string}`
+  | `modele:startup:${string}`;
 
 export interface OrigineDEtapes {
   origine: OrigineEtape;
@@ -164,10 +169,13 @@ export interface Assemblage {
   ecartees: readonly EtapeEcartee[];
 }
 
+const RANG_DES_PROFILS = 1;
+
 /**
  * Rang d'une origine dans le plan assemblé, et clé de départage à rang égal.
  *
- * L'incubateur prime, puis les startups par `ghid` croissant, puis les connecteurs.
+ * L'incubateur prime, puis les profils par clé croissante, puis les startups par `ghid`
+ * croissant, puis les connecteurs.
  * Le rang se lit dans l'origine elle-même plutôt que dans l'ordre où l'appelant a
  * fourni ses listes : un ordre qui dépend de l'appelant est un ordre qu'un appelant
  * finira par changer sans le savoir, et l'empreinte suivrait.
@@ -177,9 +185,12 @@ function rangDeLOrigine(origine: OrigineEtape): [number, string] {
     return [0, ""];
   }
   if (origine === "connecteur") {
-    return [2, ""];
+    return [3, ""];
   }
-  return [1, origine.slice("modele:startup:".length)];
+  if (origine.startsWith("modele:profil:")) {
+    return [RANG_DES_PROFILS, origine.slice("modele:profil:".length)];
+  }
+  return [2, origine.slice("modele:startup:".length)];
 }
 
 /**
@@ -187,7 +198,7 @@ function rangDeLOrigine(origine: OrigineEtape): [number, string] {
  *
  * Le premier arrivé gagne et garde sa place : deux origines qui demandent le même
  * geste le demandent une fois, et c'est la plus prioritaire qui le porte. Le
- * dédoublonnage se fait sur `idempotencyKey`, une seule règle pour les trois
+ * dédoublonnage se fait sur `idempotencyKey`, une seule règle pour les quatre
  * origines, parce que c'est la clé qui dit « ce geste-là, sur ce système-là, pour
  * cette personne-là ».
  *
@@ -205,7 +216,12 @@ export function assembler({ origines }: { origines: readonly OrigineDEtapes[] })
   const triees = [...origines].sort((a, b) => {
     const [rangA, cleA] = rangDeLOrigine(a.origine);
     const [rangB, cleB] = rangDeLOrigine(b.origine);
-    return rangA - rangB || cleA.localeCompare(cleB, "fr");
+    if (rangA !== rangB) {
+      return rangA - rangB;
+    }
+    return rangA === RANG_DES_PROFILS
+      ? comparerClesDeProfil(cleA, cleB)
+      : cleA.localeCompare(cleB, "fr");
   });
 
   const etapes: EtapeAssemblee[] = [];
@@ -241,7 +257,7 @@ export function assembler({ origines }: { origines: readonly OrigineDEtapes[] })
  * ne peut pas exister.
  *
  * Le message nomme l'étape et la répartition qu'elle porte : ce qui sort d'ici est un
- * défaut de construction du plan, et le corriger demande de savoir laquelle des trois
+ * défaut de construction du plan, et le corriger demande de savoir laquelle des quatre
  * origines l'a proposée.
  */
 export function exigerDesCombinaisonsValides(etapes: readonly PlannedStep[]): void {

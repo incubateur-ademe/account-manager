@@ -29,7 +29,7 @@ import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
 import { pointagesReportes } from "@/core/report";
 import { actionTracee } from "@/lib/actions";
-import { profilDeLaPolitique } from "@/lib/arrivee";
+import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import {
   COLONNES_DE_POINTAGE,
@@ -189,7 +189,7 @@ async function planDuDossier(planId: string) {
         select: {
           kind: true,
           state: true,
-          profileKey: true,
+          profileKeys: true,
           person: { select: { id: true, username: true } },
         },
       },
@@ -243,7 +243,7 @@ export async function confirmerPlan(
       ancrage.dossier.person.id,
       ancrage.dossier.person.username,
       maintenant,
-      profilDeLaPolitique(ancrage.dossier.profileKey),
+      profilsDeLaPolitique(ancrage.dossier.profileKeys),
     );
   } else {
     // Lue avant le calcul et non dedans : `parse` y levait, et la lecture d'une colonne
@@ -1107,8 +1107,8 @@ export async function recalculerPlan(
   const dossierId = plan.accessCaseId;
   const maintenant = new Date();
   const { person } = plan.accessCase;
-  const profil = profilDeLaPolitique(plan.accessCase.profileKey);
-  const actuel = await calculerPlan(sens, person.id, person.username, maintenant, profil);
+  const profils = profilsDeLaPolitique(plan.accessCase.profileKeys);
+  const actuel = await calculerPlan(sens, person.id, person.username, maintenant, profils);
 
   if (!dossierVivant(plan.accessCase.state)) {
     return { erreur: "Ce dossier n'est plus ouvert." };
@@ -1131,7 +1131,7 @@ export async function recalculerPlan(
           person.id,
           person.username,
           maintenant,
-          profil,
+          profils,
           plan.confirmedAt,
           lecturesConfirmees(plan.confirmedReads),
         );

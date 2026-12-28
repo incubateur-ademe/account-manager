@@ -37,4 +37,23 @@ describe("le fichier de politique d'exemple", () => {
     expect(derogation?.reason).not.toBe("");
     expect(derogation?.owner).not.toBe("");
   });
+
+  it("refuse une clé de profil qui n'aurait pas d'adresse, et laisse libres les autres", () => {
+    // Given l'exemple, dont on ne change que la clé du profil
+    const brut = parse(readFileSync(EXEMPLE, "utf8")) as { profiles: { key: string }[] };
+    const [profil] = brut.profiles;
+    const refus = (key: string) =>
+      policySchema
+        .safeParse({ ...brut, profiles: [{ ...profil, key }] })
+        .error?.issues.map(({ path }) => path.join(".")) ?? [];
+
+    // Then les deux segments qu'un navigateur résout sont refusés sur leur champ
+    expect(refus(".")).toEqual(["profiles.0.key"]);
+    expect(refus("..")).toEqual(["profiles.0.key"]);
+
+    // Then un point, une espace ou une esperluette dans une clé passent
+    for (const cle of ["...", ".net", "data & ia", "chargé/déploiement"]) {
+      expect(refus(cle)).toEqual([]);
+    }
+  });
 });

@@ -1,8 +1,14 @@
 import type { Acteur } from "@/core/dossier";
-import { CLE_INCUBATEUR, type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
+import {
+  CLE_INCUBATEUR,
+  PREFIXE_PROFIL,
+  type SaisieAttendue,
+  saisieAttendueSchema,
+} from "@/core/modele-plan";
 import type { RiskLevel, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
+import { policy } from "@/lib/policy";
 
 /**
  * La lecture des modèles telle que les écrans d'édition la veulent, et elle diffère
@@ -16,6 +22,29 @@ export const MOMENTS = [
   { moment: "ONBOARDING", titre: "Arrivée", quoi: "Étapes d'une arrivée." },
   { moment: "OFFBOARDING", titre: "Départ", quoi: "Étapes d'un départ." },
 ] as const satisfies readonly { moment: TemplateKind; titre: string; quoi: string }[];
+
+export interface ProfilDeclare {
+  cle: string;
+  libelle: string;
+  base: boolean;
+}
+
+/**
+ * Les profils de la politique, ou `null` quand elle n'a pas pu être lue. Une liste vide
+ * à la place ferait passer tous les modèles de profil pour détachés.
+ */
+export function profilsDeclares(): readonly ProfilDeclare[] | null {
+  try {
+    return policy().profiles.map((profil) => ({
+      cle: profil.key,
+      libelle: profil.label,
+      base: profil.base === true,
+    }));
+  } catch (erreur) {
+    console.error("[modèles] politique illisible, aucun profil n'est listé", erreur);
+    return null;
+  }
+}
 
 export interface EtapeAffichee {
   id: string;
@@ -203,7 +232,13 @@ export async function etapesNeutralisees(
             template: {
               kind: moment,
               ...(proprietaire === undefined
-                ? { ownerKey: { not: CLE_INCUBATEUR } }
+                ? // Un profil appartient à l'incubateur : rien ne ferme ses étapes.
+                  {
+                    NOT: [
+                      { ownerKey: CLE_INCUBATEUR },
+                      { ownerKey: { startsWith: PREFIXE_PROFIL } },
+                    ],
+                  }
                 : { ownerKey: proprietaire }),
             },
           },

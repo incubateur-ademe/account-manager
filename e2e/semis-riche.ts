@@ -175,11 +175,11 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
   `);
 
   await client.query(`
-    INSERT INTO "AccessCase" (id, "personId", state, "firstSignalAt", "effectiveDate", kind, "closedAt", "profileKey")
+    INSERT INTO "AccessCase" (id, "personId", state, "firstSignalAt", "effectiveDate", kind, "closedAt")
     VALUES
-      ('${DOSSIER_ARRIVEE}', 'per-noor', 'CONFIRMED', now() - interval '5 days', (now() + interval '10 days')::date, 'ONBOARDING', NULL, NULL),
-      ('${DOSSIER_DEPART}', 'per-tao', 'CANDIDATE', now() - interval '12 days', (now() - interval '60 days')::date, 'OFFBOARDING', NULL, NULL),
-      ('${DOSSIER_CLOS}', 'per-remi', 'DONE', now() - interval '40 days', (now() - interval '20 days')::date, 'OFFBOARDING', now() - interval '18 days', NULL)
+      ('${DOSSIER_ARRIVEE}', 'per-noor', 'CONFIRMED', now() - interval '5 days', (now() + interval '10 days')::date, 'ONBOARDING', NULL),
+      ('${DOSSIER_DEPART}', 'per-tao', 'CANDIDATE', now() - interval '12 days', (now() - interval '60 days')::date, 'OFFBOARDING', NULL),
+      ('${DOSSIER_CLOS}', 'per-remi', 'DONE', now() - interval '40 days', (now() - interval '20 days')::date, 'OFFBOARDING', now() - interval '18 days')
   `);
 
   await client.query(`
@@ -192,6 +192,7 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
     VALUES
       ('tpl-inc-on', '*incubateur', 'ONBOARDING', true, now() - interval '100 days', now()),
       ('tpl-inc-off', '*incubateur', 'OFFBOARDING', false, now() - interval '100 days', now()),
+      ('tpl-profil-off', '*profil:developpeur', 'OFFBOARDING', false, now() - interval '60 days', now()),
       ('tpl-friche-on', '${STARTUP_ACTIVE}', 'ONBOARDING', false, now() - interval '50 days', now()),
       ('tpl-orphelin', 'startup-qui-nexiste-plus', 'ONBOARDING', false, now() - interval '80 days', now())
   `);
@@ -202,6 +203,7 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('tps-1', 'tpl-inc-on', 'ouvrir-github', 1, 'Inviter dans l''organisation GitHub', 'Depuis la page des membres, inviter le compte', 'L''invitation apparaît en attente', 'LOW', now(), now(), 'OPERATOR', NULL),
       ('tps-2', 'tpl-inc-on', 'ouvrir-notion', 2, 'Ouvrir l''espace Notion', NULL, 'La personne apparaît dans les membres', 'LOW', now(), now(), 'OPERATOR', NULL),
       ('tps-3', 'tpl-inc-off', 'retirer-github', 1, 'Retirer de l''organisation GitHub', NULL, 'Le compte ne figure plus dans les membres', 'HIGH', now(), now(), 'OPERATOR', 'OPERATOR'),
+      ('tps-5', 'tpl-profil-off', 'changer-secrets', 1, 'Changer les secrets connus de la personne', NULL, 'Chaque secret a une nouvelle valeur', 'HIGH', now(), now(), 'OPERATOR', NULL),
       ('tps-4', 'tpl-friche-on', 'acces-prod', 1, 'Donner l''accès à la production', 'Passer par la console', 'La personne figure dans les collaborateurs', 'HIGH', now(), now(), 'DELEGATE', 'OPERATOR')
   `);
 

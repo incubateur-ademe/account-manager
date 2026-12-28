@@ -58,7 +58,7 @@ const INTENTION: IntentionDUnGeste = {
 
 const empreinteDe = (intention: IntentionDUnGeste): string =>
   empreinteDuPlan(
-    assemblerOctrois(profilDUnGeste(intention), [SCALINGO], SUJET, MAINTENANT).etapes,
+    assemblerOctrois([profilDUnGeste(intention)], [SCALINGO], SUJET, MAINTENANT).etapes,
   );
 
 describe("une intention gelée se rejoue à l'identique, et sa justification n'engage rien", () => {
@@ -70,8 +70,8 @@ describe("une intention gelée se rejoue à l'identique, et sa justification n'e
     expect(lue).toEqual(INTENTION);
 
     // When on l'assemble deux fois contre le connecteur octroyeur,
-    const premier = assemblerOctrois(profilDUnGeste(lue), [SCALINGO], SUJET, MAINTENANT);
-    const second = assemblerOctrois(profilDUnGeste(lue), [SCALINGO], SUJET, MAINTENANT);
+    const premier = assemblerOctrois([profilDUnGeste(lue)], [SCALINGO], SUJET, MAINTENANT);
+    const second = assemblerOctrois([profilDUnGeste(lue)], [SCALINGO], SUJET, MAINTENANT);
 
     // Then rien n'est refusé, une seule étape sort, et son terme vient de l'intention :
     // c'est `assemblerOctrois` qui le pose, et c'est la raison de passer par lui plutôt

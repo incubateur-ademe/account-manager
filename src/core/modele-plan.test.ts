@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   CLE_INCUBATEUR,
+  cheminDuModele,
   cleDEtape,
   type EtapeDeModele,
   ecartDeModele,
   echeanceDEtape,
   etapesDepuisModeles,
   lireConsignes,
+  lireProprietaire,
   lireSaisieAttendue,
   type ModeleDePlan,
   modeleDuPlan,
+  proprietaireDeProfil,
   rangerParEcheance,
   SYSTEME_MODELE,
   saisieAttendueSchema,
@@ -525,6 +528,94 @@ describe("étapes issues des modèles déclarés", () => {
         fige.etapes.map(({ etape }) => etape),
       ),
     ).toEqual({ manquantes: [], retirees: [] });
+  });
+
+  it("range les profils entre l'incubateur et les startups, sans les soumettre au réglage des startups", () => {
+    // Given un incubateur qui n'autorise pas les startups à compléter, deux profils et une
+    // startup dont le ghid passerait avant eux dans l'alphabet, fournis en désordre
+    const modeles = [
+      modele("alpha", [declaree("Rendre le badge alpha")]),
+      modele(proprietaireDeProfil("developpeur"), [
+        charte,
+        declaree("Révoquer les secrets", { position: 1 }),
+      ]),
+      modele(proprietaireDeProfil("bizdev"), [declaree("Transmettre les contacts")]),
+      incubateur([charte]),
+    ];
+
+    // When on assemble, dans un sens puis dans l'autre
+    for (const moment of ["ONBOARDING", "OFFBOARDING"] as const) {
+      const plan = assemblage(modeles, moment);
+
+      // Then l'incubateur vient d'abord, puis les profils par clé
+      expect(plan.cles).toEqual([
+        "modele:signer-la-charte",
+        "modele:transmettre-les-contacts",
+        "modele:revoquer-les-secrets",
+      ]);
+      expect(plan.origines).toEqual([
+        "modele:incubateur",
+        "modele:profil:bizdev",
+        "modele:profil:developpeur",
+      ]);
+
+      // Then l'étape redemandée par un profil et celle de la startup sont écartées, chacune
+      // avec sa raison
+      expect(
+        plan.ecartees
+          .map(({ origine, raison, etape }) => [origine, raison, etape.idempotencyKey])
+          .sort(),
+      ).toEqual([
+        ["modele:profil:developpeur", "doublon", "modele:signer-la-charte"],
+        ["modele:startup:alpha", "non-autorise", "modele:rendre-le-badge-alpha"],
+      ]);
+
+      // Then l'ordre de fourniture ne change pas l'empreinte
+      expect(assemblage([...modeles].reverse(), moment).empreinte).toBe(plan.empreinte);
+    }
+
+    // Then les profils suivent l'ordre des points de code, celui que porte le dossier, là où
+    // un tri selon la langue rangerait « data » avant « Relations »
+    const casses = assemblage(
+      [
+        modele(proprietaireDeProfil("data"), [declaree("Ouvrir l'entrepôt")]),
+        modele(proprietaireDeProfil("Relations"), [declaree("Présenter les partenaires")]),
+      ],
+      "ONBOARDING",
+    );
+    expect(casses.origines).toEqual(["modele:profil:Relations", "modele:profil:data"]);
+
+    // Then une startup autorisée passe après les profils et ne reprend pas leur étape
+    const ouvert = assemblage(
+      [
+        modele("alpha", [declaree("Transmettre les contacts"), declaree("Rendre le badge alpha")]),
+        modele(proprietaireDeProfil("bizdev"), [declaree("Transmettre les contacts")]),
+        incubateur([charte], true),
+      ],
+      "OFFBOARDING",
+    );
+    expect(ouvert.origines).toEqual([
+      "modele:incubateur",
+      "modele:profil:bizdev",
+      "modele:startup:alpha",
+    ]);
+    expect(ouvert.ecartees.map(({ origine, raison }) => [origine, raison])).toEqual([
+      ["modele:startup:alpha", "doublon"],
+    ]);
+
+    // Then chaque porteur se relit depuis sa clé et mène à son écran
+    expect(lireProprietaire(proprietaireDeProfil("bizdev"))).toEqual({
+      type: "profil",
+      cle: "bizdev",
+    });
+    expect(lireProprietaire("alpha")).toEqual({ type: "startup", ghid: "alpha" });
+    expect(
+      [CLE_INCUBATEUR, proprietaireDeProfil("data & ia"), "alpha"].map(cheminDuModele),
+    ).toEqual([
+      "/modeles/incubateur",
+      "/modeles/profils/data%20%26%20ia",
+      "/startups/alpha/modele",
+    ]);
   });
 });
 

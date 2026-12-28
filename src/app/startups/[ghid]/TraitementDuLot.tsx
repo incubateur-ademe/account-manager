@@ -319,6 +319,7 @@ export function TraitementDuLot({
         </ul>
       </form>
 
+      <p className={fr.cx("fr-text--sm")}>{LOT.profilsDesDeparts}</p>
       <p className={fr.cx("fr-text--sm")}>{LOT.ceQueLaSortieNeFaitPas}</p>
 
       {etatSortie !== null && "resume" in etatSortie ? (

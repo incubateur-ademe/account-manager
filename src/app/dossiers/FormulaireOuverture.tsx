@@ -2,11 +2,12 @@
 
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button } from "@codegouvfr/react-dsfr/Button";
+import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { Input } from "@codegouvfr/react-dsfr/Input";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { useListesApresEnvoi } from "@/ui/formulaire";
-import type { ChoixDeProfils } from "@/ui/profils";
+import type { ChoixDeProfils, ProfilOffert } from "@/ui/profils";
 
 import { type EtatDossier, ouvrirArrivee, ouvrirDepart } from "./actions";
 
@@ -15,99 +16,138 @@ const OUVERTURE = {
   OFFBOARDING: ouvrirDepart,
 } as const;
 
-const SANS_PROFIL = "";
+type ProprietesDOuverture = { username: string; profils: ChoixDeProfils } & (
+  | { sens: "ONBOARDING" }
+  | {
+      sens: "OFFBOARDING";
+      /** Les profils de la dernière arrivée close, y compris ceux que la politique ne déclare plus. */
+      repris: readonly string[];
+    }
+);
+
+interface Case {
+  cle: string;
+  libelle: string;
+  precision?: string;
+}
+
+const NON_DECLARE = "Ce profil n'est plus déclaré dans le fichier de politique.";
 
 /**
- * Le choix du profil, qui décide de ce que l'arrivée ouvrira sur les systèmes
- * couverts.
- *
- * Ce que le profil retenu ouvre s'affiche à côté de son nom, et son échéance avec :
- * une clé seule ne dit pas quel rôle elle accorde ni pour combien de temps, et
- * l'opérateur ne l'apprendrait qu'une fois le plan calculé.
- *
- * Les profils que la politique refuse restent visibles, hors du choix : les cacher
- * ferait chercher dans la liste un profil qu'on sait avoir déclaré, et le refus se
- * lirait après le clic plutôt qu'avant.
+ * Au départ, un profil n'apporte que des étapes : celui dont un accès ne s'applique pas
+ * se coche donc quand même, et le profil de base se choisit comme les autres.
  */
-function ChoixDeProfil({ profils, pending }: { profils: ChoixDeProfils; pending: boolean }) {
-  const envoi = useListesApresEnvoi(pending);
-  const [choisi, setChoisi] = useState(SANS_PROFIL);
+function casesOffertes(proprietes: ProprietesDOuverture): Case[] {
+  const { profils } = proprietes;
 
-  // La fiche d'une personne monte ce formulaire deux fois, dans son en-tête et dans le
-  // bloc des gestes à faire : un identifiant écrit en dur les ferait partager le même,
-  // et cliquer sur l'un des deux libellés donnerait le focus à l'autre menu.
-  const champ = useId();
+  if (proprietes.sens === "ONBOARDING") {
+    return profils.etat === "lus"
+      ? profils.offerts.map(({ cle, libelle }) => ({ cle, libelle }))
+      : [];
+  }
 
-  const lus = profils.etat === "lus" ? profils : null;
-  const retenu = lus?.offerts.find(({ cle }) => cle === choisi) ?? null;
+  const declares =
+    profils.etat === "lus"
+      ? [...(profils.base ? [profils.base] : []), ...profils.offerts, ...profils.refuses]
+      : [];
+  const connus = new Set(declares.map(({ cle }) => cle));
+
+  return [
+    ...declares.map(({ cle, libelle }) => ({ cle, libelle })),
+    ...proprietes.repris
+      .filter((cle) => !connus.has(cle))
+      .map((cle) => ({
+        cle,
+        libelle: cle,
+        ...(profils.etat === "lus" ? { precision: NON_DECLARE } : {}),
+      })),
+  ];
+}
+
+function AccesOuverts({ profils }: { profils: readonly ProfilOffert[] }) {
+  return profils.map((profil) =>
+    profil.ouvre.length === 0 ? null : (
+      <div key={profil.cle}>
+        <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>Accès du profil « {profil.libelle} »</p>
+        <ul className={fr.cx("fr-text--sm", "fr-mb-1w")}>
+          {profil.ouvre.map((acces) => (
+            <li key={`${acces.systeme}:${acces.scope}`}>
+              {acces.systeme} : <code>{acces.scope}</code>, {acces.echeance}.
+            </li>
+          ))}
+        </ul>
+      </div>
+    ),
+  );
+}
+
+function ProfilsRefuses({ profils }: { profils: readonly ProfilOffert[] }) {
+  return (
+    <ul className={fr.cx("fr-text--sm", "fr-mb-1w")}>
+      {profils.map((profil) => (
+        <li key={profil.cle}>
+          {profil.libelle} (<code>{profil.cle}</code>) : {profil.refus.join(" ")}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ce que la politique apporte à une arrivée, en plus des cases : un départ n'en ouvre aucun accès. */
+function EffetsDesProfils({
+  profils,
+  choisis,
+}: {
+  profils: ChoixDeProfils;
+  choisis: readonly string[];
+}) {
+  if (profils.etat === "illisible") {
+    return (
+      <p className={fr.cx("fr-text--sm")}>
+        Le fichier de politique n'a pas pu être lu. Aucune arrivée ne peut s'ouvrir. Corrigez-le,
+        puis rechargez la page.
+      </p>
+    );
+  }
+
+  const { base, offerts, refuses } = profils;
+  const baseRefusee = base !== null && base.refus.length > 0;
+  const appliques = [
+    ...(base && !baseRefusee ? [base] : []),
+    ...offerts.filter(({ cle }) => choisis.includes(cle)),
+  ];
 
   return (
     <>
-      {lus === null ? (
-        <p className={fr.cx("fr-text--sm")}>
-          Le fichier de politique n'a pas pu être lu. Le dossier s'ouvrira sans accès aux systèmes
-          couverts.
+      {base && !baseRefusee ? (
+        <p className={fr.cx("fr-text--sm", "fr-mb-1w")}>
+          Le profil « {base.libelle} » s'applique à toute arrivée.
         </p>
       ) : null}
-
-      {lus !== null && lus.offerts.length === 0 ? (
+      {base && baseRefusee ? (
+        <>
+          <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
+            Aucune arrivée ne peut s'ouvrir. Corrigez le profil de base dans le fichier de
+            politique, puis redémarrez le serveur.
+          </p>
+          <ProfilsRefuses profils={[base]} />
+        </>
+      ) : null}
+      {base === null && offerts.length === 0 ? (
         <p className={fr.cx("fr-text--sm")}>
           Aucun profil applicable n'est déclaré. Le plan ne contiendra que les étapes des modèles
           d'arrivée.
         </p>
       ) : null}
 
-      {/* Un menu à une seule entrée demande de choisir ce qu'il n'offre pas : quand la
-          politique ne déclare rien qui s'applique, la phrase remplace le contrôle. */}
-      {lus && lus.offerts.length > 0 ? (
-        <div className={fr.cx("fr-select-group", "fr-mb-1w")}>
-          <label className={fr.cx("fr-label")} htmlFor={champ}>
-            Profil appliqué
-            <span className={fr.cx("fr-hint-text")}>
-              Définit les accès à ouvrir par système. Sans profil, le plan ne contiendra que les
-              étapes des modèles.
-            </span>
-          </label>
-          <select
-            key={`profil-${envoi}`}
-            className={fr.cx("fr-select")}
-            id={champ}
-            name="profil"
-            value={choisi}
-            onChange={(evenement) => setChoisi(evenement.target.value)}
-          >
-            <option value={SANS_PROFIL}>Aucun profil, rien sur les systèmes couverts</option>
-            {lus.offerts.map((profil) => (
-              <option key={profil.cle} value={profil.cle}>
-                {profil.libelle}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
+      <AccesOuverts profils={appliques} />
 
-      {retenu ? (
-        <ul className={fr.cx("fr-text--sm", "fr-mb-1w")}>
-          {retenu.ouvre.map((acces) => (
-            <li key={`${acces.systeme}:${acces.scope}`}>
-              {acces.systeme} : <code>{acces.scope}</code>, {acces.echeance}.
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {lus !== null && lus.refuses.length > 0 ? (
+      {refuses.length > 0 ? (
         <>
           <p className={fr.cx("fr-text--sm", "fr-mb-1v")}>
             Ces profils sont déclarés mais ne s'appliquent pas en l'état :
           </p>
-          <ul className={fr.cx("fr-text--sm", "fr-mb-1w")}>
-            {lus.refuses.map((profil) => (
-              <li key={profil.cle}>
-                {profil.libelle} (<code>{profil.cle}</code>) : {profil.refus.join(" ")}
-              </li>
-            ))}
-          </ul>
+          <ProfilsRefuses profils={refuses} />
         </>
       ) : null}
 
@@ -119,9 +159,57 @@ function ChoixDeProfil({ profils, pending }: { profils: ChoixDeProfils; pending:
   );
 }
 
-type ProprietesDOuverture =
-  | { username: string; sens: "OFFBOARDING" }
-  | { username: string; sens: "ONBOARDING"; profils: ChoixDeProfils };
+/** `useListesApresEnvoi` porte la raison du remontage : un refus décocherait tout sans le dire. */
+function ChoixDesProfils({
+  proprietes,
+  pending,
+}: {
+  proprietes: ProprietesDOuverture;
+  pending: boolean;
+}) {
+  const envoi = useListesApresEnvoi(pending);
+  const [choisis, setChoisis] = useState<readonly string[]>(
+    proprietes.sens === "OFFBOARDING" ? proprietes.repris : [],
+  );
+  const cases = casesOffertes(proprietes);
+  const arrivee = proprietes.sens === "ONBOARDING";
+  const reprise = proprietes.sens === "OFFBOARDING" && proprietes.repris.length > 0;
+
+  return (
+    <>
+      {cases.length > 0 ? (
+        <Checkbox
+          key={`profils-${envoi}`}
+          small
+          legend={arrivee ? "Profils complémentaires" : "Profils"}
+          hintText={
+            arrivee
+              ? "Facultatif. Chaque profil coché ajoute ses accès et ses étapes."
+              : `Facultatif. Chaque profil coché ajoute ses étapes de départ.${reprise ? " Les profils de la dernière arrivée close sont déjà cochés." : ""}`
+          }
+          options={cases.map(({ cle, libelle, precision }) => ({
+            label: libelle,
+            ...(precision ? { hintText: precision } : {}),
+            nativeInputProps: {
+              name: "profil",
+              value: cle,
+              checked: choisis.includes(cle),
+              onChange: (evenement) => {
+                const { checked } = evenement.currentTarget;
+                setChoisis((precedents) =>
+                  checked
+                    ? [...precedents, cle]
+                    : precedents.filter((precedente) => precedente !== cle),
+                );
+              },
+            },
+          }))}
+        />
+      ) : null}
+      {arrivee ? <EffetsDesProfils profils={proprietes.profils} choisis={choisis} /> : null}
+    </>
+  );
+}
 
 /**
  * Ce que contient la modale d'ouverture, quel que soit l'écran qui l'ouvre.
@@ -130,10 +218,9 @@ type ProprietesDOuverture =
  * par ne plus dire la même chose de ce que le geste engage, et c'est précisément la
  * phrase « rien n'est exécuté » qu'on ne peut pas laisser diverger.
  *
- * Le profil arrive par propriété, et seulement dans le sens de l'arrivée : la politique
- * vit dans un fichier, qu'un composant client ne peut pas lire, et un départ n'applique
- * aucun profil. Le type l'exige plutôt que de l'offrir : une arrivée dont le choix
- * serait absent ouvrirait sans un mot un dossier sans accès.
+ * Les profils arrivent par propriété : la politique vit dans un fichier, qu'un composant
+ * client ne peut pas lire. Le type les exige dans les deux sens, et les profils à
+ * reprendre avec un départ : leur absence ouvrirait sans un mot un dossier incomplet.
  */
 export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
   const { username, sens } = proprietes;
@@ -154,21 +241,19 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
 
       <form action={formAction}>
         <input type="hidden" name="username" value={username} />
-        {proprietes.sens === "ONBOARDING" ? (
-          <>
-            <Input
-              label="Date d'arrivée"
-              hintText="Facultatif. Les échéances des étapes se comptent à partir de ce jour."
-              nativeInputProps={{
-                name: "date",
-                type: "date",
-                value: date,
-                onChange: (evenement) => setDate(evenement.target.value),
-              }}
-            />
-            <ChoixDeProfil profils={proprietes.profils} pending={pending} />
-          </>
+        {sens === "ONBOARDING" ? (
+          <Input
+            label="Date d'arrivée"
+            hintText="Facultatif. Les échéances des étapes se comptent à partir de ce jour."
+            nativeInputProps={{
+              name: "date",
+              type: "date",
+              value: date,
+              onChange: (evenement) => setDate(evenement.target.value),
+            }}
+          />
         ) : null}
+        <ChoixDesProfils proprietes={proprietes} pending={pending} />
         <Button type="submit" priority="primary" disabled={pending}>
           {pending ? "Calcul du plan…" : "Ouvrir le dossier"}
         </Button>

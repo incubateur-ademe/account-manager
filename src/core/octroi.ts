@@ -541,15 +541,29 @@ function etapeSansVoie(
   };
 }
 
+function retenirLePlusCourt(etapes: Map<string, PlannedStep>, etape: PlannedStep): void {
+  const retenue = etapes.get(etape.idempotencyKey);
+
+  if (!retenue) {
+    etapes.set(etape.idempotencyKey, etape);
+    return;
+  }
+
+  const terme = etape.grantExpiresAt;
+  if (terme && (!retenue.grantExpiresAt || terme < retenue.grantExpiresAt)) {
+    etapes.set(etape.idempotencyKey, { ...retenue, grantExpiresAt: terme });
+  }
+}
+
 /**
- * Les étapes qu'un profil ouvre, et rien d'autre.
+ * Les étapes que des profils ouvrent ensemble, et rien d'autre.
  *
- * Pure et synchrone : tout arrive par paramètre, le profil résolu, le catalogue,
+ * Pure et synchrone : tout arrive par paramètre, les profils résolus, le catalogue,
  * l'horloge, et le sujet avec les identifiants dont on répond. Rien n'est lu ici, ni
  * base, ni environnement, ni réseau, si bien qu'un plan d'arrivée se rejoue à
  * l'identique et que son empreinte ne bouge pas d'un calcul à l'autre.
  *
- * Trois règles qu'elle porte seule :
+ * Quatre règles qu'elle porte seule :
  *
  * - un accès à risque élevé sans échéance fait échouer la **construction**, en nommant
  *   le profil, le système et ce que le rôle ouvre. Refuser à l'exécution laisserait un
@@ -560,6 +574,10 @@ function etapeSansVoie(
  *   absolue et comptée depuis le calcul, elle rendrait sinon tout plan obsolète à la
  *   seconde suivante. Elle écrase ce qu'un connecteur aurait posé, la durée d'un accès
  *   appartenant à la politique et non au système qui l'ouvre ;
+ * - deux profils qui ouvrent le même accès n'en font qu'une étape, à l'échéance la plus
+ *   courte. Garder la première trouvée laisserait l'ordre des profils décider de la
+ *   durée d'un accès élevé. La fusion se fait ici et non dans `assembler`, qui ne
+ *   regarde aucune échéance ;
  * - `justification` ne se remplit jamais : une `PlannedStep` n'en porte pas, et c'est
  *   la forme la plus forte de la règle. Le profil est la justification, et la déduire
  *   de lui ferait naître la file des accès à justifier déjà pleine de faux.
@@ -571,7 +589,7 @@ function etapeSansVoie(
  * présent ».
  */
 export function assemblerOctrois(
-  profil: Profil,
+  profils: readonly Profil[],
   catalogue: readonly SystemeOctroyeur[],
   sujet: SubjectRef,
   maintenant: Date,
@@ -579,10 +597,14 @@ export function assemblerOctrois(
   const parCle = new Map(catalogue.map((systeme) => [systeme.key, systeme]));
   const connus = clesConnues(catalogue);
 
-  const etapes: PlannedStep[] = [];
+  const etapes = new Map<string, PlannedStep>();
   const refus: RefusDOctroi[] = [];
 
-  for (const { rang, acces, systeme, verdict, motifs } of examinerProfil(profil, parCle, connus)) {
+  const examens = profils.flatMap((profil) =>
+    examinerProfil(profil, parCle, connus).map((examen) => ({ profil, ...examen })),
+  );
+
+  for (const { profil, rang, acces, systeme, verdict, motifs } of examens) {
     const refuser = (motif: string) => {
       refus.push({ profil: profil.key, acces: rang, systeme: acces.system, motif });
     };
@@ -624,12 +646,12 @@ export function assemblerOctrois(
       // l'étape. Sinon, un connecteur déciderait de la durée d'un accès à la place de la
       // politique, en posant lui-même une date que rien n'irait relire.
       const { grantExpiresAt: _posee, ...nue } = etape;
-      etapes.push(echeance === null ? nue : { ...nue, grantExpiresAt: echeance });
+      retenirLePlusCourt(etapes, echeance === null ? nue : { ...nue, grantExpiresAt: echeance });
     }
   }
 
   // En bloc, et structurellement plutôt que par convention d'appelant : un profil dont
   // un accès ne s'applique pas n'ouvre pas les autres à moitié, et un appelant qui
   // oublierait de regarder `refus` enregistrerait sinon un plan amputé sans le savoir.
-  return refus.length > 0 ? { etapes: [], refus } : { etapes, refus };
+  return refus.length > 0 ? { etapes: [], refus } : { etapes: [...etapes.values()], refus };
 }

@@ -575,7 +575,7 @@ mission, hors d'une arrivée et hors d'un départ. C'est un plan de genre `MANUA
 `accessCaseId`, qui porte la personne visée dans `Plan.subjectId`, en relation `Restrict`.
 Il porte aussi son intention gelée dans `Plan.intent`, le système visé, le scope, le terme
 et la justification. Cette intention est à son recalcul d'empreinte ce que
-`AccessCase.profileKey` est à celui d'une arrivée, la seule entrée dont l'empreinte
+`AccessCase.profileKeys` est à celui d'un dossier, une entrée figée dont l'empreinte
 redécoule. Aucun modèle ne répond pour ce genre de plan, dont les étapes viennent du seul
 connecteur visé. Il ouvre un accès et n'en coupe aucun, sous la même justification
 nominative, la même confirmation et le même journal qu'un plan de dossier. Il est refusé
@@ -589,9 +589,10 @@ Hors d'un départ ouvert, où rien ne s'y pointe, écarter ses étapes avec une 
 sortie. Soldé, il s'y résume avec les termes des accès qu'il a ouverts. Voir
 [ADR-0003](adr/0003-le-geste-hors-dossier-et-la-cle-d-engagement.md).
 
-**Un plan est une suite d'étapes figées.** Il réunit trois origines, dans cet ordre : le
-modèle de l'incubateur, les modèles des startups de la personne, puis ce que les
-connecteurs proposent. Le type de plan choisit le sens de l'intent, `grant` pour une
+**Un plan est une suite d'étapes figées.** Il réunit quatre origines, dans cet ordre : le
+modèle de l'incubateur, les modèles des profils du dossier, rangés par clé, ceux des
+startups de la personne, puis ce que les connecteurs proposent. Le réglage qui autorise les
+startups à compléter ne porte pas sur les profils. Le type de plan choisit le sens de l'intent, `grant` pour une
 arrivée et `revoke` pour un départ, et chaque connecteur répond selon le tier que ses
 credentials lui donnent ce jour-là.
 
@@ -619,7 +620,7 @@ qui couvre tous les comptes relevés d'un système en écarte toujours l'étape.
 
 L'assemblage est **déterministe**, sinon l'empreinte changerait d'un calcul à l'autre
 sans que rien n'ait bougé. Le premier arrivé gagne et garde sa place, donc l'incubateur
-prime. Le dédoublonnage suit une règle unique pour les trois origines, sur la clé
+prime. Le dédoublonnage suit une règle unique pour les quatre origines, sur la clé
 d'idempotence. Ce qui est écarté **se dit, avec sa raison** : retirer sans bruit une
 étape que quelqu'un a pris la peine de déclarer serait la panne muette que ce produit
 existe pour éviter.
@@ -1344,20 +1345,28 @@ la main. Sans cette règle, le déclaré ment en quelques semaines. La collecte 
 filet : elle révèle les accès accordés hors de l'outil, ce qui permet de les
 régulariser au lieu de les découvrir au départ de la personne.
 
-Un profil est un ensemble d'accès associé à un rôle. Il vit dans le fichier de
-politique et non en base, et le dossier fige la clé de celui qu'il applique : sans
-elle, un plan recalculé ne retrouverait aucune de ses étapes d'octroi et se déclarerait
-obsolète tout seul. Une clé retirée de la politique cesse donc de résoudre, et c'est
-voulu, le dossier disant ce qui a été choisi ce jour-là et non ce qui existe
-aujourd'hui.
+Un profil est un ensemble d'accès et d'étapes associé à un rôle. Ses accès vivent dans le
+fichier de politique. Ses étapes vivent en base, dans un modèle d'arrivée et un modèle de
+départ dont le propriétaire est `*profil:<clé>`. Un dossier porte zéro, un ou plusieurs
+profils, et chacun ajoute sans rien retirer ni modifier. Le dossier fige leurs clés dans
+`AccessCase.profileKeys` : sans elles, un plan recalculé ne retrouverait aucune de ses
+étapes d'octroi et se déclarerait obsolète tout seul. Une clé retirée de la politique
+n'apporte plus d'accès, et ses étapes restent en base sous l'ancienne clé, que l'écran des
+modèles signale. Deux profils qui ouvrent le même accès donnent une seule étape, à
+l'échéance la plus courte.
 
-**L'arrivée et le départ ne sont pas symétriques, et ne peuvent pas l'être.** Une
-arrivée applique un profil, c'est-à-dire une déclaration. Un départ ne le retire pas :
-il révoque ce que la collecte a constaté sur la personne, compte par compte. Couper sur
-une déclaration supposerait que rien n'a bougé depuis, quand tout le reste de ce
-document part de l'inverse, et laisserait ouvert précisément ce qu'aucun profil n'avait
-prévu. La symétrie livrée est celle du dossier et du plan, un seul modèle et un sens,
-pas celle du profil.
+Un profil au plus porte `base: true`. Il s'applique à toute arrivée sans être proposé au
+choix, et un second fait refuser la politique au chargement. Voir
+[ADR-0005](adr/0005-profils-cumulables-et-champs-d-etape.md).
+
+**Pour les accès, l'arrivée et le départ ne sont pas symétriques, et ne peuvent pas
+l'être.** Une arrivée applique des profils, c'est-à-dire une déclaration. Un départ ne les
+retire pas, il n'en reprend que les étapes, et propose ceux de la dernière arrivée close.
+Pour les accès, il révoque ce que la collecte a constaté sur la personne, compte par
+compte. Couper sur une déclaration supposerait que rien n'a bougé depuis, quand tout le
+reste de ce document part de l'inverse, et laisserait ouvert précisément ce qu'aucun
+profil n'avait prévu. La symétrie livrée est celle du dossier et du plan, un seul modèle
+et un sens, pas celle du profil.
 
 Un accès hors profil porte une justification et une échéance. Un accès élevé porte une
 échéance obligatoire et ne se reconduit jamais par prolongation de mission, sans quoi

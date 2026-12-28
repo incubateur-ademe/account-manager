@@ -35,6 +35,7 @@ import { appartenanceDeLaLigne } from "@/lib/appartenance";
 import { profilsOfferts } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import { toleranceDesComptes } from "@/lib/derogation";
+import { profilsDesDernieresArrivees } from "@/lib/dossier";
 import { env } from "@/lib/env";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
@@ -194,9 +195,10 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
   // rattachement, et sert à la fois le tableau et la liste de saisie.
   // Après la garde d'existence, et seulement là : une fiche sans geste ne paie aucun
   // recalcul, et il n'y a rien à calculer pour une personne qui n'existe pas.
-  const [geste, confirmes] = await Promise.all([
+  const [geste, confirmes, dernieresArrivees] = await Promise.all([
     gesteEnAttente(personne.id, personne.username, today),
     gestesConfirmes(personne.id, personne.username, today),
+    profilsDesDernieresArrivees([personne.id]),
   ]);
 
   const startupsConnues = await prisma.startup.findMany({
@@ -388,6 +390,7 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
             username={personne.username}
             editable={editabilite.editable}
             profils={profils}
+            repris={dernieresArrivees.get(personne.id) ?? []}
             departVivant={departVivant}
             arriveeVivante={arriveeVivante}
             {...(editabilite.editable

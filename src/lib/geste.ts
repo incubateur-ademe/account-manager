@@ -8,14 +8,14 @@ import {
 } from "@/core/geste";
 import { assembler, empreinteDuPlan } from "@/core/plan";
 import type { Prisma } from "@/generated/prisma/client";
-import { octroisDUnProfil } from "@/lib/arrivee";
+import { octroisDesProfils } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import type { PlanCalcule } from "@/lib/dossier";
 
 /**
  * Le calcul d'un geste hors dossier, qui n'est pas celui d'une arrivée.
  *
- * Il réutilise `octroisDUnProfil` avec un profil d'une seule ligne plutôt que de fabriquer
+ * Il réutilise `octroisDesProfils` avec un profil d'une seule ligne plutôt que de fabriquer
  * un second chemin d'octroi : la validation du scope contre le schéma du connecteur, le
  * refus d'un rôle à risque élevé sans terme et la pose de l'échéance vivent déjà dans
  * `assemblerOctrois`, et les contourner donnerait deux endroits où un accès élevé peut
@@ -37,8 +37,8 @@ export async function calculerGeste(
   username: string,
   maintenant: Date,
 ): Promise<PlanCalcule> {
-  const { etapes, refus } = await octroisDUnProfil(
-    profilDUnGeste(intention),
+  const { etapes, refus } = await octroisDesProfils(
+    [profilDUnGeste(intention)],
     personId,
     username,
     maintenant,

@@ -7,7 +7,7 @@ export interface AccesOffert {
 }
 
 /**
- * Un profil tel qu'il se choisit à l'ouverture d'une arrivée.
+ * Un profil tel qu'il se choisit à l'ouverture d'un dossier.
  *
  * Rendu par le serveur plutôt que lu par l'écran : la politique vit dans un fichier,
  * et un composant client n'y a aucun accès. Les types vivent ici, hors de `lib`, pour
@@ -24,10 +24,15 @@ export interface ProfilOffert {
 /**
  * Les profils, ou l'aveu qu'on n'a pas pu les lire.
  *
- * Une politique illisible ne fait pas tomber l'ouverture d'un dossier : une arrivée
- * sans profil reste licite, elle n'ouvre simplement aucun accès sur les systèmes
- * couverts. Le taire ferait chercher un choix qui n'apparaît pas.
+ * Une politique illisible ne fait pas tomber l'écran, mais elle ferme les arrivées : le
+ * profil de base ne se lit plus. Le taire ferait chercher un choix qui n'apparaît pas.
  */
 export type ChoixDeProfils =
-  | { etat: "lus"; offerts: readonly ProfilOffert[]; refuses: readonly ProfilOffert[] }
+  | {
+      etat: "lus";
+      /** Appliqué à toute arrivée. Avec un refus non vide, aucune arrivée ne s'ouvre. */
+      base: ProfilOffert | null;
+      offerts: readonly ProfilOffert[];
+      refuses: readonly ProfilOffert[];
+    }
   | { etat: "illisible" };

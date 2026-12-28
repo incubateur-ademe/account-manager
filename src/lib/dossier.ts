@@ -34,11 +34,11 @@ import {
   empreinteDuPlan,
   exigerDesCombinaisonsValides,
 } from "@/core/plan";
-import type { Profil } from "@/core/policy";
+import { clesDeProfils } from "@/core/profils";
 import { adresseProuvee, autoriseUneRevocation } from "@/core/rapprochement";
 import { type ReferenceLue, referencesAgissantes } from "@/core/reference";
 import { Prisma } from "@/generated/prisma/client";
-import { octroisDUnProfil } from "@/lib/arrivee";
+import { AUCUN_PROFIL, octroisDesProfils, type ProfilsResolus } from "@/lib/arrivee";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { derogationsApplicables } from "@/lib/derogation";
@@ -335,15 +335,15 @@ export interface PlanCalcule {
 
 /**
  * Ce qu'il faudrait faire pour donner ou pour retirer ses accès à quelqu'un : ce que
- * les modèles déclarent, ce que les connecteurs disent aujourd'hui, et ce que le profil
- * choisi ouvre. Ne touche à rien, ni ici ni ailleurs.
+ * les modèles déclarent, ce que les connecteurs disent aujourd'hui, et ce que les profils
+ * du dossier apportent. Ne touche à rien, ni ici ni ailleurs.
  *
- * Le profil n'arrive que pour une arrivée, et son absence n'est pas une erreur : un
- * départ n'en applique aucun, et une arrivée ouverte sans profil est une arrivée qui
- * n'ouvre rien sur les systèmes couverts, ce qui reste une décision licite.
+ * Les profils donnent leurs accès à une arrivée et leurs étapes déclarées dans les deux
+ * sens : un départ retire ce qui est observé, jamais ce qu'un profil aurait dû donner.
+ * Un dossier sans profil est licite.
  *
- * Il arrive par paramètre plutôt que d'être lu ici, pour que l'appelant qui recalcule
- * un plan à l'exécution passe exactement celui que le dossier porte : lire la politique
+ * Ils arrivent par paramètre plutôt que d'être lus ici, pour que l'appelant qui recalcule
+ * un plan à l'exécution passe exactement ceux que le dossier porte : lire la politique
  * au fond de cette fonction ferait dépendre l'empreinte d'un fichier plutôt que du
  * dossier.
  */
@@ -352,7 +352,7 @@ export async function calculerPlan(
   personId: string,
   username: string,
   maintenant: Date,
-  profil?: Profil | undefined,
+  profils: ProfilsResolus = AUCUN_PROFIL,
   /**
    * L'instant auquel les tolérances se jugent, quand il n'est pas le présent.
    *
@@ -421,8 +421,8 @@ export async function calculerPlan(
     }
 
     systemes.push(connecteur.contract.key);
-    // Sans scope : ce qu'un connecteur rend ici est ce qu'une arrivée exige quel que
-    // soit le profil. Ce qui dépend du profil passe par `octroisDUnProfil`, qui porte
+    // Sans scope : ce qu'un connecteur rend ici est ce qu'une arrivée exige quels que
+    // soient les profils. Ce qui en dépend passe par `octroisDesProfils`, qui porte
     // le scope validé, et les deux voies ne doivent jamais proposer le même geste.
     proposees.push(
       ...(await connecteur.plan(
@@ -449,15 +449,15 @@ export async function calculerPlan(
   }
 
   const octrois =
-    sens === "ONBOARDING" && profil
-      ? await octroisDUnProfil(profil, personId, username, maintenant)
+    sens === "ONBOARDING" && profils.profils.length > 0
+      ? await octroisDesProfils(profils.profils, personId, username, maintenant)
       : AUCUN_OCTROI;
 
   proposees.push(...octrois.etapes);
 
   // L'ordre dans lequel les origines sont fournies n'a aucun effet : `assembler`
   // retrie par rang d'origine, sans quoi l'empreinte suivrait l'appelant.
-  const declarees = await etapesDeclarees(personId, sens, maintenant);
+  const declarees = await etapesDeclarees(personId, sens, maintenant, profils.cles);
   const assemblage = assembler({
     origines: [...declarees.origines, { origine: "connecteur", etapes: proposees }],
   });
@@ -510,6 +510,35 @@ export async function calculerPlan(
   };
 }
 
+export interface DossierOuvert {
+  id: string;
+  deja: boolean;
+  /**
+   * Ceux que le dossier porte, qui diffèrent des profils demandés quand il était déjà
+   * ouvert : son plan se calcule sur les siens, faute de quoi il naîtrait périmé.
+   */
+  profileKeys: string[];
+}
+
+/**
+ * Les profils de la dernière arrivée close de chacun, par identifiant de personne. Une
+ * personne absente de la table n'a aucune arrivée close.
+ */
+export async function profilsDesDernieresArrivees(
+  personIds: readonly string[],
+): Promise<Map<string, readonly string[]>> {
+  const arrivees = await prisma.accessCase.findMany({
+    where: { personId: { in: [...personIds] }, kind: "ONBOARDING", state: "DONE" },
+    // Un dossier clos avant que la date de clôture existe n'en porte pas, et PostgreSQL
+    // range les NULL en tête d'un tri décroissant.
+    orderBy: [{ closedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+    distinct: ["personId"],
+    select: { personId: true, profileKeys: true },
+  });
+
+  return new Map(arrivees.map(({ personId, profileKeys }) => [personId, profileKeys]));
+}
+
 /**
  * Ouvre un dossier, ou rend celui qui est déjà ouvert.
  *
@@ -528,19 +557,19 @@ export async function ouvrirDossier(
   sens: SensDossier,
   effectiveDate: Date | null,
   /**
-   * Le profil que cette arrivée applique. Il se fige à l'ouverture parce que le
-   * recalcul doit le retrouver : un plan recalculé sans lui ne porterait aucune de ses
-   * étapes d'octroi et se dirait obsolète tout seul.
+   * Les profils que ce dossier applique. Ils se figent à l'ouverture parce que le
+   * recalcul doit les retrouver : un plan recalculé sans eux ne porterait aucune de
+   * leurs étapes et se dirait obsolète tout seul.
    */
-  profileKey: string | null = null,
-): Promise<{ id: string; deja: boolean }> {
+  profileKeys: readonly string[] = [],
+): Promise<DossierOuvert> {
   const ouvert = await prisma.accessCase.findFirst({
     where: { personId, kind: sens, state: { in: [...ETATS_VIVANTS] } },
-    select: { id: true },
+    select: { id: true, profileKeys: true },
   });
 
   if (ouvert) {
-    return { id: ouvert.id, deja: true };
+    return { ...ouvert, deja: true };
   }
 
   try {
@@ -550,12 +579,12 @@ export async function ouvrirDossier(
         kind: sens,
         state: etatDeNaissance(sens),
         ...(effectiveDate ? { effectiveDate } : {}),
-        ...(profileKey ? { profileKey } : {}),
+        profileKeys: clesDeProfils(profileKeys),
       },
-      select: { id: true },
+      select: { id: true, profileKeys: true },
     });
 
-    return { id: cree.id, deja: false };
+    return { ...cree, deja: false };
   } catch (erreur) {
     if (!(erreur instanceof Prisma.PrismaClientKnownRequestError) || erreur.code !== "P2002") {
       throw erreur;
@@ -563,14 +592,14 @@ export async function ouvrirDossier(
 
     const gagnant = await prisma.accessCase.findFirst({
       where: { personId, kind: sens, state: { in: [...ETATS_VIVANTS] } },
-      select: { id: true },
+      select: { id: true, profileKeys: true },
     });
 
     if (!gagnant) {
       throw erreur;
     }
 
-    return { id: gagnant.id, deja: true };
+    return { ...gagnant, deja: true };
   }
 }
 

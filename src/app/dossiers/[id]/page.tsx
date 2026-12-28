@@ -22,10 +22,10 @@ import {
 import { ISSUE_DOSSIER, peutExecuter } from "@/core/execution";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import {
-  CLE_INCUBATEUR,
   ecartDeModele,
   echeanceDEtape,
   lireConsignes,
+  lireProprietaire,
   type OrigineFigee,
   origineFigeeSchema,
   rangerParEcheance,
@@ -35,7 +35,7 @@ import {
 import { etatDuCanal, participationVivante } from "@/core/participation";
 import { masseDuPlan, type OrigineEtape, peremptionDuPlan, type RaisonDEcart } from "@/core/plan";
 import { jourMetier } from "@/core/statut";
-import { profilDeLaPolitique } from "@/lib/arrivee";
+import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import { calculerPlan, lecturesConfirmees } from "@/lib/dossier";
 import { env } from "@/lib/env";
@@ -61,16 +61,27 @@ const ECART: Record<RaisonDEcart, string> = {
 };
 
 const PREFIXE_STARTUP = "modele:startup:";
+const PREFIXE_PROFIL = "modele:profil:";
 
-function origineLisible(origine: OrigineEtape, nomsDeStartup: ReadonlyMap<string, string>): string {
+/** Nommer un propriétaire de modèle : les startups par ghid, les profils par clé. */
+interface Noms {
+  startups: ReadonlyMap<string, string>;
+  profils: ReadonlyMap<string, string>;
+}
+
+function origineLisible(origine: OrigineEtape, noms: Noms): string {
   if (origine === "connecteur") {
     return "un système couvert";
   }
   if (origine === "modele:incubateur") {
     return "le modèle de l'incubateur";
   }
+  if (origine.startsWith(PREFIXE_PROFIL)) {
+    const cle = origine.slice(PREFIXE_PROFIL.length);
+    return `le modèle du profil « ${noms.profils.get(cle) ?? cle} »`;
+  }
   const ghid = origine.slice(PREFIXE_STARTUP.length);
-  return `le modèle de la startup ${nomsDeStartup.get(ghid) ?? ghid}`;
+  return `le modèle de la startup ${noms.startups.get(ghid) ?? ghid}`;
 }
 
 /**
@@ -107,8 +118,8 @@ interface GroupeDEtapes {
  * Les étapes réunies par ce qui les a demandées, dans leur ordre de lecture.
  *
  * Le regroupement suit l'ordre figé et ne le réarrange pas : c'est l'assemblage qui a
- * décidé du rang, l'incubateur d'abord, puis les startups par ghid, puis les
- * connecteurs. Un groupe se ferme dès que l'origine change, plutôt que de rassembler
+ * décidé du rang, l'incubateur d'abord, puis les profils par clé, les startups
+ * par ghid et les connecteurs. Un groupe se ferme dès que l'origine change, plutôt que de rassembler
  * ce qui ne se suit pas : la numérotation d'un groupe part du rang de sa première
  * étape, et rassembler mentirait dessus.
  *
@@ -137,14 +148,20 @@ function grouperParOrigine(lignes: readonly LigneDEtape[]): GroupeDEtapes[] {
  * l'étape : ce que le lecteur a besoin de savoir est à qui s'adresser quand une ligne
  * ne lui parle pas.
  */
-function titreDuGroupe(proprietaire: string | null, nomsDeStartup: ReadonlyMap<string, string>) {
+function titreDuGroupe(proprietaire: string | null, noms: Noms) {
   if (proprietaire === null) {
     return "Sur les systèmes couverts";
   }
-  if (proprietaire === CLE_INCUBATEUR) {
-    return "Demandé par l'incubateur";
+
+  const lu = lireProprietaire(proprietaire);
+  switch (lu.type) {
+    case "incubateur":
+      return "Demandé par l'incubateur";
+    case "profil":
+      return `Demandé par le profil « ${noms.profils.get(lu.cle) ?? lu.cle} »`;
+    case "startup":
+      return `Demandé par la startup ${noms.startups.get(lu.ghid) ?? lu.ghid}`;
   }
-  return `Demandé par la startup ${nomsDeStartup.get(proprietaire) ?? proprietaire}`;
 }
 
 /**
@@ -224,7 +241,7 @@ export default async function DossierPage({
       cancelledReason: true,
       effectiveDate: true,
       firstSignalAt: true,
-      profileKey: true,
+      profileKeys: true,
       person: { select: { id: true, username: true, fullname: true } },
       // Les révoqués restent au journal et n'ont plus rien à dire ici : la liste
       // montre ce qui ouvre, pas ce qui a ouvert.
@@ -317,10 +334,10 @@ export default async function DossierPage({
   // Sauf sur un dossier annulé : rien ne s'y compare plus, et sonder les connecteurs
   // pour afficher une dérive sans issue serait un appel sortant pour rien.
   //
-  // Le profil du dossier lui est passé, et c'est celui que le dossier porte et non
-  // celui qu'un formulaire redirait : sans lui, le recalcul d'une arrivée ne porterait
+  // Les profils du dossier lui sont passés, ceux que le dossier porte et non ceux
+  // qu'un formulaire redirait : sans eux, le recalcul d'une arrivée ne porterait
   // aucune de ses étapes d'octroi, et le plan se déclarerait obsolète tout seul.
-  const profil = profilDeLaPolitique(dossier.profileKey);
+  const profils = profilsDeLaPolitique(dossier.profileKeys);
   const actuel = annule
     ? null
     : await calculerPlan(
@@ -328,7 +345,7 @@ export default async function DossierPage({
         dossier.person.id,
         dossier.person.username,
         maintenant,
-        profil,
+        profils,
         // Le même instant que l'exécution, sans quoi l'écran annoncerait une dérive que
         // le lancement ne verrait pas, sur chaque plan confirmé dès la première
         // tolérance posée.
@@ -443,7 +460,7 @@ export default async function DossierPage({
   const proprietaires = [
     ...new Set([
       ...lignes.flatMap(({ origine }) =>
-        origine && origine.owner !== CLE_INCUBATEUR ? [origine.owner] : [],
+        origine && lireProprietaire(origine.owner).type === "startup" ? [origine.owner] : [],
       ),
       ...(actuel?.ecartees ?? []).flatMap(({ origine }) =>
         origine.startsWith(PREFIXE_STARTUP) ? [origine.slice(PREFIXE_STARTUP.length)] : [],
@@ -462,6 +479,14 @@ export default async function DossierPage({
   );
 
   const politique = policy();
+  const noms: Noms = {
+    startups: nomsDeStartup,
+    profils: new Map(politique.profiles.map(({ key, label }) => [key, label] as const)),
+  };
+  const nomsDesProfils = [
+    ...profils.profils.map(({ label }) => `« ${label} »`),
+    ...profils.inconnus.map((cle) => `« ${cle} » (que la politique ne déclare plus)`),
+  ];
   const declaresLocaux = politique.scope.local.map((entree) => entree.username);
   const droits: DroitAffiche[] = dossier.participations
     // Un droit périmé n'ouvre plus rien : il reste en base comme trace, et la mort d'un
@@ -528,8 +553,8 @@ export default async function DossierPage({
         {dossier.effectiveDate
           ? `, ${mots.dateDEffet} ${dateFr.format(dossier.effectiveDate)}`
           : ""}
-        {dossier.profileKey
-          ? `, profil « ${profil?.label ?? dossier.profileKey} »${profil ? "" : ", que la politique ne déclare plus"}`
+        {nomsDesProfils.length > 0
+          ? `, profil${nomsDesProfils.length > 1 ? "s" : ""} ${nomsDesProfils.join(", ")}`
           : ""}
       </p>
 
@@ -661,8 +686,8 @@ export default async function DossierPage({
           description={
             <>
               <p className={fr.cx("fr-mb-1w")}>
-                Un accès du profil appliqué ne s'applique pas en l'état. Tant que ces lignes ne sont
-                pas corrigées, aucune étape n'est produite, et le recalcul refusera de la même
+                Un accès d'un profil appliqué ne s'applique pas en l'état. Tant que ces lignes ne
+                sont pas corrigées, aucune étape n'est produite, et le recalcul refusera de la même
                 façon.
               </p>
               <ul className={fr.cx("fr-mb-1w")}>
@@ -731,7 +756,7 @@ export default async function DossierPage({
                   y répéterait ce que celui de la liste dit déjà. */}
               {groupes.length > 1 ? (
                 <h3 className={fr.cx("fr-h6", "fr-mt-3w", "fr-mb-0")}>
-                  {titreDuGroupe(groupe.proprietaire, nomsDeStartup)}
+                  {titreDuGroupe(groupe.proprietaire, noms)}
                 </h3>
               ) : null}
               <ol className={fr.cx("fr-mt-2w")} start={groupe.premier + 1}>
@@ -818,7 +843,7 @@ export default async function DossierPage({
                   {ECART[ecartee.raison]}
                 </Badge>{" "}
                 <span className={fr.cx("fr-text--sm")}>
-                  ({origineLisible(ecartee.origine, nomsDeStartup)})
+                  ({origineLisible(ecartee.origine, noms)})
                 </span>
                 {ecartee.detail ? (
                   <span className={fr.cx("fr-text--sm")}> {ecartee.detail}</span>

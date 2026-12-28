@@ -1,6 +1,7 @@
 import { CONNECTEURS, catalogueDOctroi } from "@/connectors";
 import type { CredentialProbe, PlannedStep, SubjectRef } from "@/core/connector";
 import { resolveCapability } from "@/core/connector";
+import type { SensDossier } from "@/core/dossier";
 import {
   assemblerOctrois,
   handlesSurs,
@@ -10,6 +11,7 @@ import {
   verifierProfils,
 } from "@/core/octroi";
 import type { Profil } from "@/core/policy";
+import { clesDeProfils } from "@/core/profils";
 import { adresseProuvee } from "@/core/rapprochement";
 import { NOMMAGE } from "@/lib/acces";
 import { prisma } from "@/lib/db";
@@ -104,11 +106,59 @@ async function identifiantsSurs(personId: string): Promise<Readonly<Record<strin
   return handlesSurs(personne?.githubLogin, constatees);
 }
 
-export function profilDeLaPolitique(key: string | null | undefined): Profil | undefined {
-  if (!key) {
-    return undefined;
+export interface ProfilsResolus {
+  /**
+   * Toutes les clés demandées, connues ou non. Les étapes d'un profil vivent en base et
+   * se retrouvent par elles : une clé retirée de la politique ne perd que ses accès.
+   */
+  cles: readonly string[];
+  /** Triés par clé, pour qu'un même choix donne le même plan quel que soit l'ordre des cases. */
+  profils: readonly Profil[];
+  /** Les clés que la politique ne porte pas, ou plus. */
+  inconnus: readonly string[];
+}
+
+export const AUCUN_PROFIL: ProfilsResolus = { cles: [], profils: [], inconnus: [] };
+
+export function profilsDeLaPolitique(cles: readonly string[]): ProfilsResolus {
+  const demandees = clesDeProfils(cles);
+  if (demandees.length === 0) {
+    return AUCUN_PROFIL;
   }
-  return policy().profiles.find((profil) => profil.key === key);
+
+  const parCle = new Map(policy().profiles.map((profil) => [profil.key, profil]));
+
+  return {
+    cles: demandees,
+    profils: demandees.flatMap((cle) => parCle.get(cle) ?? []),
+    inconnus: demandees.filter((cle) => !parCle.has(cle)),
+  };
+}
+
+/** Le profil que toute arrivée porte, quand la politique en désigne un. */
+export function profilDeBase(): Profil | undefined {
+  return policy().profiles.find((profil) => profil.base === true);
+}
+
+export const REFUS_POLITIQUE_ILLISIBLE =
+  "Le fichier de politique n'a pas pu être lu. Corrigez-le, puis rechargez la page.";
+
+/**
+ * Les profils à figer sur un dossier qui s'ouvre, celui de base compris à l'arrivée, ou
+ * `null` quand la politique est illisible. Ouvrir quand même figerait un dossier amputé
+ * de son profil de base, que rien ne compléterait ensuite.
+ */
+export function profilsAAppliquer(
+  sens: SensDossier,
+  choisis: readonly string[],
+): ProfilsResolus | null {
+  try {
+    const base = sens === "ONBOARDING" ? profilDeBase() : undefined;
+    return profilsDeLaPolitique(base ? [...choisis, base.key] : choisis);
+  } catch (erreur) {
+    console.error("[dossiers] politique illisible, aucun dossier n'est ouvert", erreur);
+    return null;
+  }
 }
 
 /**
@@ -119,14 +169,16 @@ export function profilDeLaPolitique(key: string | null | undefined): Profil | un
  * lise avant le clic plutôt qu'après : un profil dont un accès ne s'applique pas ne
  * produira aucun plan, et le proposer à choisir enverrait droit dans un mur.
  *
- * L'échec de lecture est absorbé, comme sur l'écran des systèmes. Ouvrir une arrivée
- * sans profil reste licite, et une politique refusée ne doit pas retirer ce geste-là
- * en plus du choix qu'elle emporte déjà.
+ * L'échec de lecture est absorbé, comme sur l'écran des systèmes : la page reste lisible
+ * et le formulaire annonce le refus que l'ouverture opposera.
+ *
+ * Le profil de base sort à part, refusé ou non : il s'applique sans être choisi, et ses
+ * refus bloquent toutes les arrivées.
  */
 export function profilsOfferts(): ChoixDeProfils {
   try {
     const catalogue = catalogueDOctroi();
-    const profils = policy().profiles.map((profil): ProfilOffert => {
+    const decrire = (profil: Profil): ProfilOffert => {
       const refus = verifierProfils([profil], catalogue);
 
       return {
@@ -144,10 +196,16 @@ export function profilsOfferts(): ChoixDeProfils {
           (motif) => `accès n°${motif.acces + 1} sur ${motif.systeme} : ${motif.motif}`,
         ),
       };
-    });
+    };
+
+    const base = profilDeBase();
+    const profils = policy()
+      .profiles.filter((profil) => profil !== base)
+      .map(decrire);
 
     return {
       etat: "lus",
+      base: base ? decrire(base) : null,
       offerts: profils.filter(({ refus }) => refus.length === 0),
       refuses: profils.filter(({ refus }) => refus.length > 0),
     };
@@ -158,15 +216,15 @@ export function profilsOfferts(): ChoixDeProfils {
 }
 
 /**
- * Les étapes qu'un profil ouvre pour une personne, et les refus qui empêchent d'en
+ * Les étapes que des profils ouvrent ensemble pour une personne, et les refus qui empêchent d'en
  * enregistrer aucune.
  *
  * Le catalogue interrogé est celui de tous les systèmes qui déclarent savoir donner,
  * et jamais celui des systèmes où la personne est observée : la source s'inverse d'un
  * sens à l'autre, puisqu'à l'arrivée elle n'a par définition encore aucun compte.
  */
-export async function octroisDUnProfil(
-  profil: Profil,
+export async function octroisDesProfils(
+  profils: readonly Profil[],
   personId: string,
   username: string,
   maintenant: Date,
@@ -192,5 +250,5 @@ export async function octroisDUnProfil(
     ...(Object.keys(handles).length > 0 ? { handles } : {}),
   };
 
-  return assemblerOctrois(profil, catalogue, sujet, maintenant);
+  return assemblerOctrois(profils, catalogue, sujet, maintenant);
 }

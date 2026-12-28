@@ -61,6 +61,7 @@ const ECRANS = [
   { nom: "21-collectes", chemin: "/collectes" },
   { nom: "22-modeles", chemin: "/modeles" },
   { nom: "23-modele-incubateur", chemin: "/modeles/incubateur" },
+  { nom: "32-modele-profil", chemin: "/modeles/profils/developpeur" },
   { nom: "24-modele-startup", chemin: `/startups/${STARTUP_ACTIVE}/modele` },
   { nom: "25-journal", chemin: "/journal" },
   { nom: "26-configuration", chemin: "/configuration" },

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { profilDeLaPolitique } from "@/lib/arrivee";
+import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import { calculerPlan, enregistrerPlan, ouvrirDossier } from "@/lib/dossier";
 import { engagementsOuverts } from "@/lib/geste";
@@ -99,11 +99,16 @@ async function confirmer(
   sens: "ONBOARDING" | "OFFBOARDING",
   personId: string,
   le: Date,
-  profileKey: string | null = null,
+  profileKeys: string[] = [],
 ): Promise<string> {
-  const dossier = await ouvrirDossier(personId, sens, null, profileKey);
-  const profil = profileKey === null ? undefined : profilDeLaPolitique(profileKey);
-  const calcule = await calculerPlan(sens, personId, USERNAME, le, profil ?? undefined);
+  const dossier = await ouvrirDossier(personId, sens, null, profileKeys);
+  const calcule = await calculerPlan(
+    sens,
+    personId,
+    USERNAME,
+    le,
+    profilsDeLaPolitique(profileKeys),
+  );
   const planId = await enregistrerPlan(
     { kind: sens, accessCaseId: dossier.id },
     calcule,
@@ -263,7 +268,7 @@ describe("un plan confirmé se reprend une fois périmé", () => {
       where: { id: personId },
       data: { communicationEmail: "nour.exemple@exemple.invalid" },
     });
-    const ancienId = await confirmer("ONBOARDING", personId, ilYA(10), "inventaire");
+    const ancienId = await confirmer("ONBOARDING", personId, ilYA(10), ["inventaire"]);
     const emission = await etape(ancienId, { systeme: "scalingo" });
     expect(emission.engagementKey).not.toBeNull();
     await prisma.planStep.update({
