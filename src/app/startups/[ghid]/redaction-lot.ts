@@ -46,6 +46,9 @@ export const LOT = {
     recapitulatif: "Constats clos",
   },
 
+  profilsDesDeparts:
+    "Chaque départ reprend les profils de la dernière arrivée close de la personne. Pour en choisir d'autres, ouvrez le départ depuis sa fiche.",
+
   ceQueLaSortieNeFaitPas:
     "Déclarer quelqu'un hors incubateur ne coupe aucun accès et ne ferme aucun constat. Fermez les constats avec le troisième bouton.",
 

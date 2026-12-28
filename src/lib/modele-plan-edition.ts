@@ -3,10 +3,12 @@ import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
 import {
   CLE_INCUBATEUR,
   type ConsignesDEtape,
+  cheminDuModele,
   cleDEtape,
   DELAI_MAXIMAL,
   delaiSchema,
   lienDEtapeSchema,
+  lireProprietaire,
   type SaisieAttendue,
   saisieAttendueSchema,
 } from "@/core/modele-plan";
@@ -55,10 +57,7 @@ function refus(erreur: string): ResultatDEcriture {
 }
 
 function cheminsDuModele(proprietaire: string): string[] {
-  return [
-    "/modeles",
-    proprietaire === CLE_INCUBATEUR ? "/modeles/incubateur" : `/startups/${proprietaire}/modele`,
-  ];
+  return ["/modeles", cheminDuModele(proprietaire)];
 }
 
 function cible(proprietaire: string, moment: TemplateKind): string {
@@ -286,7 +285,7 @@ async function completionRefusee(
   proprietaire: string,
   moment: TemplateKind,
 ): Promise<ResultatDEcriture | null> {
-  if (proprietaire === CLE_INCUBATEUR) {
+  if (lireProprietaire(proprietaire).type !== "startup") {
     return null;
   }
 

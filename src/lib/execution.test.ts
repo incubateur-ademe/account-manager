@@ -54,7 +54,7 @@ interface PlanEnBase {
   accessCase: {
     kind: string;
     state: string;
-    profileKey: string | null;
+    profileKeys: string[];
     person: { id: string; username: string };
   };
   steps: EtapeEnBase[];
@@ -445,11 +445,15 @@ const PROFIL: Profil = {
 const SEPT_JOURS = 7 * 24 * 60 * 60_000;
 
 async function figerLePlan(
-  profileKey: string | null = "developpeur",
+  profileKeys: string[] = ["developpeur"],
   expiresAt: Date = new Date(MAINTENANT.getTime() + SEPT_JOURS),
 ): Promise<void> {
-  const profil = base.profils.find((candidat) => candidat.key === profileKey);
-  const calcule = await calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT, profil);
+  const profils = {
+    cles: profileKeys,
+    profils: base.profils.filter(({ key }) => profileKeys.includes(key)),
+    inconnus: [],
+  };
+  const calcule = await calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT, profils);
 
   base.plan = {
     id: PLAN,
@@ -461,7 +465,7 @@ async function figerLePlan(
     accessCase: {
       kind: "ONBOARDING",
       state: "CONFIRMED",
-      profileKey,
+      profileKeys,
       person: { id: PERSONNE, username: USERNAME },
     },
     steps: calcule.etapes.map(({ etape, ordre }) => ({
@@ -1039,7 +1043,7 @@ describe("les gardes qui précèdent la moindre lecture", () => {
     // validité est derrière nous, mais son empreinte, elle, correspond toujours. La
     // veille et non une minute avant, un terme étant un jour entier depuis que les
     // dates se comparent à Paris.
-    await figerLePlan("developpeur", new Date(PLUS_TARD.getTime() - 24 * 60 * 60 * 1000));
+    await figerLePlan(["developpeur"], new Date(PLUS_TARD.getTime() - 24 * 60 * 60 * 1000));
 
     // When on lance l'exécution
     const refuse = await lancer();

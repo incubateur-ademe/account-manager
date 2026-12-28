@@ -15,7 +15,7 @@ import {
   responsablesEmployes,
 } from "@/app/modeles/lecture";
 import { MODELE } from "@/app/modeles/redaction";
-import { CLE_INCUBATEUR } from "@/core/modele-plan";
+import { CLE_INCUBATEUR, lireProprietaire } from "@/core/modele-plan";
 import { prisma } from "@/lib/db";
 import { etapesDeclareesPourLaStartup } from "@/lib/modele-plan";
 import { requireOperateur } from "@/lib/session";
@@ -53,8 +53,8 @@ export default async function ModeleDeStartupPage({ params }: Props) {
 
   // La clé de l'incubateur n'est pas un ghid : servie ici, cette page présenterait le
   // modèle qui s'applique à tout le monde comme celui d'une startup, et l'ouvrirait à
-  // l'édition sous ce nom. Son écran est `/modeles/incubateur`.
-  if (ghid === CLE_INCUBATEUR) {
+  // l'édition sous ce nom. Une clé de profil non plus. Leurs écrans sont sous `/modeles`.
+  if (lireProprietaire(ghid).type !== "startup") {
     notFound();
   }
 

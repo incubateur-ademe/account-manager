@@ -7,7 +7,7 @@ export interface AccesOffert {
 }
 
 /**
- * Un profil tel qu'il se choisit à l'ouverture d'une arrivée.
+ * Un profil tel qu'il se choisit à l'ouverture d'un dossier.
  *
  * Rendu par le serveur plutôt que lu par l'écran : la politique vit dans un fichier,
  * et un composant client n'y a aucun accès. Les types vivent ici, hors de `lib`, pour
@@ -29,5 +29,11 @@ export interface ProfilOffert {
  * couverts. Le taire ferait chercher un choix qui n'apparaît pas.
  */
 export type ChoixDeProfils =
-  | { etat: "lus"; offerts: readonly ProfilOffert[]; refuses: readonly ProfilOffert[] }
+  | {
+      etat: "lus";
+      /** Appliqué à toute arrivée. Avec un refus non vide, aucune arrivée ne s'ouvre. */
+      base: ProfilOffert | null;
+      offerts: readonly ProfilOffert[];
+      refuses: readonly ProfilOffert[];
+    }
   | { etat: "illisible" };

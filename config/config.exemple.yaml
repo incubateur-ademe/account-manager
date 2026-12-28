@@ -77,6 +77,13 @@ thresholds:
 # personne : c'est ce qui lui permet de vivre ici, dans le fichier qui ne designe
 # personne, plutot qu'en base.
 #
+# Une arrivee en cumule autant qu'on en coche, et chacun ajoute sans rien retirer. Un
+# profil au plus porte `base: true` : il s'applique a toute arrivee sans etre propose au
+# choix, et un second fait refuser le demarrage.
+#
+# Les etapes d'un profil se saisissent dans l'outil, a l'ecran des modeles. Elles sont
+# rangees sous sa cle : renommer une cle ici detache les etapes deja saisies.
+#
 # Le scope d'un acces appartient au connecteur vise, qui seul sait le valider : ce
 # fichier n'en verifie que la structure. Une faute de frappe dedans est signalee par
 # `pnpm policy:check` et non au demarrage, faute de quoi elle arreterait la collecte

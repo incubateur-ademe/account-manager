@@ -30,6 +30,7 @@ export function ActionsDePage({
   raisonNonEditable,
   surcharge,
   profils,
+  repris,
   departVivant,
   arriveeVivante,
 }: {
@@ -40,8 +41,10 @@ export function ActionsDePage({
   /** Pourquoi la fiche ne s'édite pas, à dire plutôt qu'à taire. */
   raisonNonEditable?: string;
   surcharge: SurchargePosee | null;
-  /** Les profils qu'une arrivée peut appliquer, lus par le serveur : un composant client n'atteint pas la politique. */
+  /** Les profils déclarés, lus par le serveur : un composant client n'atteint pas la politique. */
   profils: ChoixDeProfils;
+  /** Les profils de la dernière arrivée close, que le départ propose déjà cochés. */
+  repris: readonly string[];
 }) {
   const ouverture = useCleDOuverture(modaleAppartenance);
 
@@ -52,6 +55,8 @@ export function ActionsDePage({
           username={username}
           sens="OFFBOARDING"
           priorite="secondary"
+          profils={profils}
+          repris={repris}
           vivant={departVivant}
         />
         <BoutonDossier

@@ -37,7 +37,8 @@ export function BoutonDossier(
     priorite?: "primary" | "secondary";
     /** Le dossier de ce sens déjà ouvert, vers lequel le geste renvoie au lieu d'en ouvrir un. */
     vivant?: string | null;
-  } & ({ sens: "OFFBOARDING" } | { sens: "ONBOARDING"; profils: ChoixDeProfils }),
+    profils: ChoixDeProfils;
+  } & ({ sens: "OFFBOARDING"; repris: readonly string[] } | { sens: "ONBOARDING" }),
 ) {
   const { username, sens, priorite = "primary", vivant = null } = proprietes;
   const mots = LIBELLE_DOSSIER[sens];
@@ -82,7 +83,13 @@ export function BoutonDossier(
             profils={proprietes.profils}
           />
         ) : (
-          <FormulaireOuverture key={ouverture} username={username} sens="OFFBOARDING" />
+          <FormulaireOuverture
+            key={ouverture}
+            username={username}
+            sens="OFFBOARDING"
+            profils={proprietes.profils}
+            repris={proprietes.repris}
+          />
         )}
       </modale.Component>
     </>

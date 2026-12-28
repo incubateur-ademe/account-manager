@@ -224,7 +224,7 @@ describe("ce qu'un départ ouvert après la garde empêche encore d'écrire", ()
     // lecture ne s'y oppose, un dossier absent étant aussi un dossier sans porteur devant
     // qui se situer, et l'équipe transverse peut encore le pointer.
     const dossier = await prisma.accessCase.create({
-      data: { personId, kind: "ONBOARDING", state: "CONFIRMED", profileKey: "incubateur" },
+      data: { personId, kind: "ONBOARDING", state: "CONFIRMED", profileKeys: ["incubateur"] },
       select: { id: true },
     });
     const calcule = gesteManuel();

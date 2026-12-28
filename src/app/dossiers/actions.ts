@@ -9,13 +9,14 @@ import { REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { verifierProfils } from "@/core/octroi";
 import { echeanceEffective } from "@/core/rattachement-startup";
 import { actionTracee } from "@/lib/actions";
-import { profilDeLaPolitique } from "@/lib/arrivee";
+import { profilDeBase, profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
 import {
   calculerPlan,
   enregistrerPlanDOuverture,
   messageDeRefus,
   ouvrirDossier,
+  profilsDesDernieresArrivees,
 } from "@/lib/dossier";
 import { requireOperateur } from "@/lib/session";
 
@@ -35,22 +36,16 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     return { erreur: "Aucune personne n'a été choisie. Rechargez la page." };
   }
 
-  // Le profil ne vaut que pour une arrivée : un départ retire ce qui est observé, il
-  // n'applique aucun rôle.
-  const profilChoisi = sens === "ONBOARDING" ? String(formData.get("profil") ?? "").trim() : "";
-  const profil = profilDeLaPolitique(profilChoisi);
-
-  if (profilChoisi && !profil) {
-    return {
-      erreur: `Le profil « ${profilChoisi} » n'existe pas dans la politique. Choisissez-en un dans la liste, ou déclarez-le sous profiles.`,
-    };
-  }
+  const coches = formData.getAll("profil").map((cle) => String(cle).trim());
+  const base = sens === "ONBOARDING" ? profilDeBase() : null;
+  const profils = profilsDeLaPolitique([...coches, ...(base ? [base.key] : [])].filter(Boolean));
 
   // La seconde passe de la validation d'une politique, ici et pas au chargement : elle
-  // refuse ce profil sans faire tomber le reste, là où `policy()` qui lèverait
+  // refuse ces profils sans faire tomber le reste, là où `policy()` qui lèverait
   // arrêterait net la collecte nocturne de tout le parc. Elle précède l'ouverture, pour
   // que le refus arrive sous le formulaire plutôt qu'au milieu d'une écriture.
-  const refusDeProfil = profil ? verifierProfils([profil], catalogueDOctroi()) : [];
+  const refusDeProfil =
+    sens === "ONBOARDING" ? verifierProfils(profils.profils, catalogueDOctroi()) : [];
   if (refusDeProfil.length > 0) {
     return { erreur: messageDeRefus(refusDeProfil) };
   }
@@ -78,6 +73,19 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     return { erreur: "Cette personne n'existe plus." };
   }
 
+  // Un départ reprend les étapes d'un profil que la politique a retiré depuis, à la
+  // condition que l'arrivée l'ait porté. Tout autre inconnu vient d'un formulaire périmé.
+  const anciens =
+    sens === "OFFBOARDING" && profils.inconnus.length > 0
+      ? ((await profilsDesDernieresArrivees([personne.id])).get(personne.id) ?? [])
+      : [];
+  const inconnu = profils.inconnus.find((cle) => !anciens.includes(cle));
+  if (inconnu !== undefined) {
+    return {
+      erreur: `Le profil « ${inconnu} » n'existe pas dans la politique. Choisissez-en un dans la liste, ou déclarez-le sous profiles.`,
+    };
+  }
+
   const maintenant = new Date();
 
   // La date de départ de quelqu'un dont l'accès est prolongé est la date prolongée,
@@ -96,11 +104,11 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     after: {
       sens,
       echeance: echeance?.toISOString().slice(0, 10) ?? null,
-      profil: profil?.key ?? null,
+      profils: profils.cles,
     },
     revalider: [`/personnes/${personne.username}`],
     ecrire: async (operateur) => {
-      const dossier = await ouvrirDossier(personne.id, sens, echeance, profil?.key ?? null);
+      const dossier = await ouvrirDossier(personne.id, sens, echeance, profils.cles);
       if (dossier.deja) {
         dejaOuvert = true;
 
@@ -112,7 +120,13 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
         }
       }
 
-      const calcule = await calculerPlan(sens, personne.id, personne.username, maintenant, profil);
+      const calcule = await calculerPlan(
+        sens,
+        personne.id,
+        personne.username,
+        maintenant,
+        profilsDeLaPolitique(dossier.profileKeys),
+      );
 
       // La construction échoue et rien ne s'enregistre : un profil dont un accès ne
       // s'applique pas n'ouvre pas les autres à moitié.

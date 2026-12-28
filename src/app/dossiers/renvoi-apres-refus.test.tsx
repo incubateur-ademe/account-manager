@@ -125,21 +125,28 @@ describe("une liste déroulante après un refus", () => {
     }
   });
 
-  it("renvoie le profil et la date choisis à l'ouverture d'une arrivée, et non l'arrivée sans profil", async () => {
-    // Given une arrivée à ouvrir, et un profil choisi
+  it("renvoie les profils cochés et la date à l'ouverture d'une arrivée, et non l'arrivée sans profil", async () => {
+    // Given une arrivée à ouvrir, deux profils cochés sur trois
     render(
       <FormulaireOuverture
         username="nour.exemple"
         sens="ONBOARDING"
         profils={{
           etat: "lus",
-          offerts: [{ cle: "developpeur", libelle: "Développeur", ouvre: [], refus: [] }],
+          base: { cle: "membre", libelle: "Membre", ouvre: [], refus: [] },
+          offerts: [
+            { cle: "bizdev", libelle: "Bizdev", ouvre: [], refus: [] },
+            { cle: "designer", libelle: "Designer", ouvre: [], refus: [] },
+            { cle: "developpeur", libelle: "Développeur", ouvre: [], refus: [] },
+          ],
           refuses: [],
         }}
       />,
     );
     const utilisateur = userEvent.setup();
-    await utilisateur.selectOptions(screen.getByLabelText(/Profil appliqué/u), "developpeur");
+    expect(screen.queryByRole("checkbox", { name: "Membre" })).toBeNull();
+    await utilisateur.click(screen.getByRole("checkbox", { name: "Designer" }));
+    await utilisateur.click(screen.getByRole("checkbox", { name: "Développeur" }));
     await utilisateur.type(screen.getByLabelText(/Date d'arrivée/u), "2027-01-04");
 
     // When le serveur refuse
@@ -148,14 +155,14 @@ describe("une liste déroulante après un refus", () => {
       await screen.findByText("Un dossier d'arrivée est déjà ouvert sur cette personne."),
     ).toBeDefined();
 
-    // Then la liste renvoie le profil, et encore après un second refus du serveur
+    // Then les cases renvoient les deux profils, et encore après un second refus du serveur
     for (const envois of [1, 2]) {
       await vi.waitFor(() => expect(vi.mocked(ouvrirArrivee)).toHaveBeenCalledTimes(envois));
       await vi.waitFor(() => {
-        expect(aEnvoyer(screen.getByLabelText(/Profil appliqué/u))).toMatchObject({
-          profil: "developpeur",
-          date: "2027-01-04",
-        });
+        const date = screen.getByLabelText(/Date d'arrivée/u);
+        const envoi = new FormData(date.closest("form") as HTMLFormElement);
+        expect(envoi.getAll("profil")).toEqual(["designer", "developpeur"]);
+        expect(envoi.get("date")).toBe("2027-01-04");
       });
       if (envois === 1) {
         await utilisateur.click(screen.getByRole("button", { name: "Ouvrir le dossier" }));

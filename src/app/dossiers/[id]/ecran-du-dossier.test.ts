@@ -156,7 +156,7 @@ vi.mock("@/lib/db", () => ({
                 cancelledReason: null,
                 effectiveDate: base.dateDEffet,
                 firstSignalAt: new Date("2026-03-02T08:30:00Z"),
-                profileKey: null,
+                profileKeys: [],
                 person: {
                   id: "personne-camille",
                   username: PORTEUR,

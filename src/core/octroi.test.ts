@@ -361,6 +361,27 @@ describe("la politique charge un profil sans en valider le scope", () => {
     // fonctionne, elle n'ouvre simplement rien automatiquement à l'arrivée.
     expect(policySchema.parse({ version: 1 }).profiles).toEqual([]);
   });
+
+  it("accepte un seul profil de base, et refuse le fichier dès le second", () => {
+    const politique = (...bases: (boolean | undefined)[]) =>
+      policySchema.safeParse({
+        version: 1,
+        profiles: bases.map((base, rang) => ({
+          key: `profil-${rang}`,
+          label: `Profil ${rang}`,
+          ...(base === undefined ? {} : { base }),
+        })),
+      });
+
+    expect(politique(undefined, undefined).success).toBe(true);
+    expect(politique(true, undefined, false).success).toBe(true);
+
+    const deux = politique(true, undefined, true);
+    expect(deux.success).toBe(false);
+    expect(deux.error?.issues.map(({ message }) => message)).toEqual([
+      "un seul profil peut porter base: true, retirez-le des autres",
+    ]);
+  });
 });
 
 describe("un scope mal formé se charge quand même, et c'est la seconde passe qui le nomme", () => {
@@ -585,7 +606,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
     ]);
 
     // When on assemble ses octrois pour une personne dont on connaît le compte
-    const { etapes, refus } = assemblerOctrois(developpeur, [octroyeur()], ALICE, LE_5_JANVIER);
+    const { etapes, refus } = assemblerOctrois([developpeur], [octroyeur()], ALICE, LE_5_JANVIER);
 
     // Then rien n'est refusé, et chaque accès a produit son étape
     expect(refus).toEqual([]);
@@ -613,6 +634,46 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
     expect(etapes[1]?.manual?.doneWhen).toContain("invitations en attente");
   });
 
+  it("cumule deux profils sans doubler un accès, garde le terme le plus court et montre deux rôles distincts", () => {
+    // Given trois profils qui ouvrent la même place ordinaire, un sans terme, un à trente
+    // jours et un à quatre-vingt-dix, et un quatrième qui ouvre l'administration
+    const membre = profil("membre", [{ system: "github", scope: MEMBRE }]);
+    const court = profil("court", [{ system: "github", scope: MEMBRE, expiresInDays: 30 }]);
+    const long = profil("long", [{ system: "github", scope: MEMBRE, expiresInDays: 90 }]);
+    const administration = profil("administration", [
+      { system: "github", scope: ADMIN, expiresInDays: 90 },
+    ]);
+
+    // When on les assemble dans des ordres qui font passer le terme court en premier, au
+    // milieu et en dernier
+    for (const profils of [
+      [court, long, administration, membre],
+      [membre, administration, court, long],
+      [administration, long, membre, court],
+    ]) {
+      const { etapes, refus } = assemblerOctrois(profils, [octroyeur()], ALICE, LE_5_JANVIER);
+      const parCle = new Map(etapes.map((etape) => [etape.idempotencyKey, etape.grantExpiresAt]));
+
+      // Then la place partagée n'apparaît qu'une fois, avec l'échéance la plus courte
+      expect(refus).toEqual([]);
+      expect(etapes).toHaveLength(2);
+      expect(parCle.get("github:incubateur-ademe:grant:alice.martin:member")).toEqual(
+        echeanceDOctroi(30, LE_5_JANVIER),
+      );
+
+      // Then l'autre rôle reste une étape à part, avec son propre terme
+      expect(parCle.get("github:incubateur-ademe:grant:alice.martin:admin")).toEqual(
+        echeanceDOctroi(90, LE_5_JANVIER),
+      );
+    }
+
+    // Then un seul profil refusé suffit à ne rien ouvrir, y compris de son voisin valide
+    const sansTerme = profil("sans-terme", [{ system: "github", scope: ADMIN }]);
+    const bloque = assemblerOctrois([membre, sansTerme], [octroyeur()], ALICE, LE_5_JANVIER);
+    expect(bloque.etapes).toEqual([]);
+    expect(bloque.refus.map((refus) => refus.profil)).toEqual(["sans-terme"]);
+  });
+
   it("refuse en bloc un accès élevé sans échéance, en nommant le profil, le système et le rôle", () => {
     // Given un profil où l'administration a été écrite sans terme, à côté d'un accès
     // parfaitement valide
@@ -622,7 +683,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
     ]);
 
     // When on assemble
-    const { etapes, refus } = assemblerOctrois(sansTerme, [octroyeur()], ALICE, LE_5_JANVIER);
+    const { etapes, refus } = assemblerOctrois([sansTerme], [octroyeur()], ALICE, LE_5_JANVIER);
 
     // Then la construction échoue, et elle échoue en bloc : l'accès valide ne part pas
     // à moitié pendant que son voisin attend une correction
@@ -652,7 +713,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
     ]);
 
     // When on assemble
-    const { etapes, refus } = assemblerOctrois(boiteux, [octroyeur()], ALICE, LE_5_JANVIER);
+    const { etapes, refus } = assemblerOctrois([boiteux], [octroyeur()], ALICE, LE_5_JANVIER);
 
     // Then rien n'est construit, et les deux motifs sont ceux du fichier de politique
     expect(etapes).toEqual([]);
@@ -673,7 +734,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
     ]);
 
     // When on assemble
-    const { etapes, refus } = assemblerOctrois(deuxRoles, [octroyeur()], ALICE, LE_5_JANVIER);
+    const { etapes, refus } = assemblerOctrois([deuxRoles], [octroyeur()], ALICE, LE_5_JANVIER);
 
     // Then rien n'est construit : les deux étapes viseraient la même place, la première
     // exécutée ferait constater à la seconde un autre rôle que celui qu'elle attend, et
@@ -725,7 +786,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
 
     // When on assemble un profil sans terme
     const sansTerme = assemblerOctrois(
-      profil("developpeur", [ordinaire]),
+      [profil("developpeur", [ordinaire])],
       [zele],
       ALICE,
       LE_5_JANVIER,
@@ -747,7 +808,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
 
     // When le profil borne l'accès à quatre-vingt-dix jours
     const borne = assemblerOctrois(
-      profil("developpeur", [{ ...ordinaire, expiresInDays: 90 }]),
+      [profil("developpeur", [{ ...ordinaire, expiresInDays: 90 }])],
       [zele],
       ALICE,
       LE_5_JANVIER,
@@ -765,7 +826,7 @@ describe("un profil ouvre exactement ce qu'il déclare, et le socle y ajoute le 
       planifier: (scope, sujet) => [{ ...etapeDouble(scope, sujet), grantExpiresAt: DANS_DIX_ANS }],
     });
     const libre = assemblerOctrois(
-      profil("developpeur", [ordinaire]),
+      [profil("developpeur", [ordinaire])],
       [modeste],
       ALICE,
       LE_5_JANVIER,
@@ -803,7 +864,7 @@ describe("un octroi impossible produit une étape, jamais une omission", () => {
 
     // When on assemble un profil qui vise ce système
     const { etapes, refus } = assemblerOctrois(
-      profil("developpeur", [{ system: "github", scope: MEMBRE }]),
+      [profil("developpeur", [{ system: "github", scope: MEMBRE }])],
       [sansVoie],
       ALICE,
       LE_5_JANVIER,
@@ -835,7 +896,7 @@ describe("un octroi impossible produit une étape, jamais une omission", () => {
     });
 
     const memeSujetAutreRole = assemblerOctrois(
-      profil("developpeur", [{ system: "github", scope: ADMIN, expiresInDays: 180 }]),
+      [profil("developpeur", [{ system: "github", scope: ADMIN, expiresInDays: 180 }])],
       [sansVoie],
       ALICE,
       LE_5_JANVIER,
@@ -857,7 +918,7 @@ describe("un octroi impossible produit une étape, jamais une omission", () => {
 
     // When on assemble
     const { etapes } = assemblerOctrois(
-      profil("developpeur", [{ system: "github", scope: MEMBRE, expiresInDays: 90 }]),
+      [profil("developpeur", [{ system: "github", scope: MEMBRE, expiresInDays: 90 }])],
       [muet],
       ALICE,
       LE_5_JANVIER,
@@ -890,7 +951,7 @@ describe("un octroi impossible produit une étape, jamais une omission", () => {
 
     // When on assemble un profil qui vise ce système
     const { etapes } = assemblerOctrois(
-      profil("developpeur", [{ system: "github", scope: MEMBRE }]),
+      [profil("developpeur", [{ system: "github", scope: MEMBRE }])],
       [muetMaisArme],
       ALICE,
       LE_5_JANVIER,
@@ -921,7 +982,7 @@ describe("l'arrivée ne se prive pas d'un accès sur un doute d'identité", () =
 
     // When on assemble son arrivée
     const { etapes, refus } = assemblerOctrois(
-      profil("developpeur", [{ system: "github", scope: MEMBRE }]),
+      [profil("developpeur", [{ system: "github", scope: MEMBRE }])],
       [octroyeur()],
       douteuse,
       LE_5_JANVIER,

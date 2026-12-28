@@ -105,7 +105,7 @@ const profileSchema = z
       .min(1)
       .meta({
         description:
-          "Identifiant stable du profil, qui est ce qu'une arrivée désigne. Le changer ne renomme rien : les plans déjà ouverts continuent de citer l'ancien.",
+          "Identifiant stable du profil, qui est ce qu'un dossier et un modèle d'étapes désignent. Le changer ne renomme rien : les dossiers déjà ouverts continuent de citer l'ancien, et les étapes déclarées sous l'ancien ne s'appliquent plus au nouveau.",
         examples: ["developpeur"],
       }),
     label: z
@@ -114,6 +114,14 @@ const profileSchema = z
       .meta({
         description: "Nom lisible, tel qu'il apparaît au moment de choisir.",
         examples: ["Développeur d'une startup d'État"],
+      }),
+    base: z
+      .boolean()
+      .optional()
+      .meta({
+        description:
+          "Vrai pour le profil que toute arrivée reçoit, sans qu'il se choisisse. Un seul profil peut le porter. Sans lui, une arrivée n'ouvre que les profils cochés.",
+        examples: [true],
       }),
     accesses: z
       .array(accesDeProfilSchema)
@@ -128,7 +136,7 @@ const profileSchema = z
   })
   .meta({
     description:
-      "Un ensemble d'accès qu'une arrivée ouvre d'un coup. Il ne nomme personne : c'est un rôle, pas une liste de gens.",
+      "Un rôle, qui ouvre des accès à l'arrivée et ajoute ses étapes déclarées à l'arrivée comme au départ. Un dossier en cumule plusieurs. Il ne nomme personne.",
   });
 
 export type Profil = z.infer<typeof profileSchema>;
@@ -301,10 +309,14 @@ const declareSchema = z
         (profils) => new Set(profils.map((profil) => profil.key)).size === profils.length,
         "deux profils ne peuvent pas partager la même clé, qui est ce qu'une arrivée désigne",
       )
+      .refine(
+        (profils) => profils.filter((profil) => profil.base).length <= 1,
+        "un seul profil peut porter base: true, retirez-le des autres",
+      )
       .default([])
       .meta({
         description:
-          "Ensembles d'accès qu'une arrivée ouvre d'un coup. Le scope de chaque accès n'est vérifié que par le connecteur visé, et ailleurs : une faute de frappe ici ne doit pas empêcher la politique de se charger, sans quoi elle arrêterait la collecte de tout le parc au lieu du seul octroi qu'elle abîme.",
+          "Rôles qu'un dossier cumule. Le scope de chaque accès n'est vérifié que par le connecteur visé, et ailleurs : une faute de frappe ici ne doit pas empêcher la politique de se charger, sans quoi elle arrêterait la collecte de tout le parc au lieu du seul octroi qu'elle abîme.",
         examples: [
           [
             {

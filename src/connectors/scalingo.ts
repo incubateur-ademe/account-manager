@@ -1344,7 +1344,7 @@ async function refusDeRegion(
  *
  * Le terme ensuite, et ce refus n'est pas une ceinture de trop, mais ce n'est pas pour la
  * raison qui était écrite ici : un geste hors dossier passe bien par `assemblerOctrois`, via
- * `octroisDUnProfil`, donc son terme y est exigé comme celui d'une arrivée. Ce que cette
+ * `octroisDesProfils`, donc son terme y est exigé comme celui d'une arrivée. Ce que cette
  * garde tient est ailleurs : le terme est posé par le socle, vit hors de l'empreinte, et
  * arrive ici recopié depuis la ligne en base. Un plan écrit avant que la règle existe, une
  * colonne restée vide, un futur appelant qui construirait l'étape autrement, et l'émission

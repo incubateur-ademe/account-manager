@@ -523,19 +523,17 @@ model AccessCase {
   /// le premier create ecrit un peu vite.
   state CaseState
 
-  /// Le profil que cette arrivee applique, tel qu'il est declare dans la politique.
-  /// Il vit sur le dossier et pas sur le plan : c'est lui qui rend le recalcul
-  /// reproductible, un plan recalcule sans savoir quel profil l'a produit ne
-  /// retrouverait aucune de ses etapes d'octroi et se declarerait obsolete tout seul.
+  /// Les profils que ce dossier applique, tels qu'ils sont declares dans la politique,
+  /// tries et sans doublon. Ils vivent sur le dossier et pas sur le plan : ce sont eux
+  /// qui rendent le recalcul reproductible, un plan recalcule sans savoir quels profils
+  /// l'ont produit ne retrouverait aucune de leurs etapes et se declarerait obsolete tout
+  /// seul. Une arrivee en tire des acces et des etapes, un depart des etapes seulement.
   ///
-  /// Une cle et non une relation : les profils vivent dans le fichier de politique,
-  /// pas en base. Un profil retire de la politique laisse donc une cle qui ne resout
-  /// plus, et c'est le comportement voulu, le dossier disant ce qui a ete choisi ce
-  /// jour-la plutot que ce qui existe aujourd'hui.
-  ///
-  /// Nulle pour un depart, qui n'applique aucun profil, et pour une arrivee ouverte
-  /// avant que le choix n'existe.
-  profileKey String?
+  /// Des cles et non une relation : les profils vivent dans le fichier de politique, pas
+  /// en base. Un profil retire de la politique laisse donc une cle qui ne resout plus, et
+  /// c'est le comportement voulu, le dossier disant ce qui a ete choisi ce jour-la plutot
+  /// que ce qui existe aujourd'hui.
+  profileKeys String[] @default([])
 
   firstSignalAt   DateTime  @default(now())
   effectiveDate   DateTime? @db.Date
@@ -653,7 +651,7 @@ model Plan {
   subjectId String?
 
   /// L'intention gelee d'un geste hors dossier : le systeme vise, le scope, le terme et
-  /// la justification. Elle est a son recalcul ce que AccessCase.profileKey est a celui
+  /// la justification. Elle est a son recalcul ce que AccessCase.profileKeys est a celui
   /// d'une arrivee, c'est-a-dire la seule entree dont son empreinte redecoule. Nulle sur
   /// un plan de dossier.
   intent Json?
@@ -855,7 +853,8 @@ enum TemplateKind {
 model PlanTemplate {
   id String @id @default(cuid())
 
-  /// ghid de la startup proprietaire, ou la constante reservee "*incubateur".
+  /// ghid de la startup proprietaire, "*profil:<cle>" pour un profil de la politique, ou
+  /// la constante reservee "*incubateur".
   /// Chaine non nullable : dans PostgreSQL deux NULL ne s'egalent pas, et une
   /// colonne nullable laisserait creer plusieurs modeles d'incubateur pour un meme
   /// moment. Le caractere * est impossible dans un ghid beta.gouv, la collision est

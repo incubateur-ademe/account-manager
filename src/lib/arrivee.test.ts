@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlannedStep } from "@/core/connector";
+import { cleDEtape, proprietaireDeProfil, SYSTEME_MODELE } from "@/core/modele-plan";
 import type { Profil } from "@/core/policy";
-import { catalogueOctroyeur, profilsOfferts } from "@/lib/arrivee";
+import {
+  catalogueOctroyeur,
+  profilDeBase,
+  profilsDeLaPolitique,
+  profilsOfferts,
+} from "@/lib/arrivee";
 import { calculerPlan, enregistrerPlan, messageDeRefus, type PlanCalcule } from "@/lib/dossier";
 
 interface IdentiteEnBase {
@@ -11,6 +17,13 @@ interface IdentiteEnBase {
   handle: string;
   matchMethod: string;
   grants?: readonly { role: string; resource: { externalId: string; label: string } }[];
+}
+
+interface ModeleEnBase {
+  ownerKey: string;
+  kind: string;
+  startupsMayExtend: boolean;
+  steps: readonly unknown[];
 }
 
 interface PlanEcrit {
@@ -30,6 +43,7 @@ const base = vi.hoisted(() => ({
   githubLogin: null as string | null,
   identites: [] as IdentiteEnBase[],
   profils: [] as Profil[],
+  modeles: [] as ModeleEnBase[],
   plansEcrits: [] as PlanEcrit[],
 }));
 
@@ -78,7 +92,14 @@ vi.mock("@/lib/db", async () =>
           base.identites.map((identite) => ({ grants: [], ...identite, vanishedAt: null })),
         ) as unknown as Promise<unknown[]> & { options?: typeof options },
     },
-    planTemplate: { findMany: () => Promise.resolve([]) },
+    planTemplate: {
+      findMany: ({ where }: { where: { ownerKey: { in: readonly string[] }; kind: string } }) =>
+        Promise.resolve(
+          base.modeles.filter(
+            ({ ownerKey, kind }) => where.ownerKey.in.includes(ownerKey) && kind === where.kind,
+          ),
+        ),
+    },
     derogation: { findMany: () => Promise.resolve([]) },
     planStep: { findMany: () => Promise.resolve([]) },
     plan: {
@@ -140,8 +161,14 @@ const HORS_PARC: Profil = {
   ],
 };
 
-const arrivee = (profil?: Profil) =>
-  calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT, profil);
+const resolus = (...profils: Profil[]) => ({
+  cles: profils.map(({ key }) => key),
+  profils,
+  inconnus: [],
+});
+
+const arrivee = (...profils: Profil[]) =>
+  calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT, resolus(...profils));
 
 const depart = () => calculerPlan("OFFBOARDING", PERSONNE, USERNAME, MAINTENANT);
 
@@ -175,6 +202,7 @@ beforeEach(() => {
   base.identites.length = 0;
   base.profils.length = 0;
   base.profils.push(DEVELOPPEUSE, ADMINISTRATION, HORS_PARC);
+  base.modeles.length = 0;
   base.plansEcrits.length = 0;
 });
 
@@ -466,5 +494,92 @@ describe("un doute d'identité ne prive pas d'un accès, et n'autorise jamais un
     });
     expect(retrait.label).toContain("(compte cam-rvt)");
     expect(coupure.nonConfirmes).toEqual([]);
+  });
+});
+
+describe("plusieurs profils se cumulent sur un même dossier", () => {
+  const modele = (cle: string, kind: string, titre: string): ModeleEnBase => ({
+    ownerKey: proprietaireDeProfil(cle),
+    kind,
+    startupsMayExtend: false,
+    steps: [
+      {
+        key: cleDEtape(titre),
+        position: 0,
+        title: titre,
+        runbook: null,
+        deeplink: null,
+        doneWhen: "C'est constaté.",
+        input: null,
+        riskLevel: "LOW",
+        expectedActor: "OPERATOR",
+        validationBy: null,
+        dueOffsetDays: null,
+        responsible: null,
+        nature: "ACTION",
+      },
+    ],
+  });
+  const titres = (plan: PlanCalcule) =>
+    etapesDe(plan, SYSTEME_MODELE).map(({ idempotencyKey }) => idempotencyKey);
+
+  it("applique le profil de base sans le proposer, et le laisse voir quand il est refusé", () => {
+    // Given une politique sans profil de base : tout se choisit, comme avant
+    expect(profilDeBase()).toBeUndefined();
+    const sansBase = profilsOfferts();
+    expect(sansBase.etat === "lus" && sansBase.base).toBeNull();
+
+    // When un profil devient celui de base
+    const socle: Profil = { key: "membre", label: "Membre", base: true, accesses: [] };
+    base.profils.push(socle);
+    const choix = profilsOfferts();
+    if (choix.etat !== "lus") {
+      throw new Error("la politique aurait dû se lire");
+    }
+
+    // Then il sort du choix, dans les deux listes, et se présente à part
+    expect(profilDeBase()?.key).toBe("membre");
+    expect(choix.base?.cle).toBe("membre");
+    expect(choix.offerts.map(({ cle }) => cle)).toEqual(["developpeuse"]);
+    expect(choix.refuses.map(({ cle }) => cle)).toEqual(["administration-github", "hors-parc"]);
+
+    // Then un profil de base qui ne s'applique pas porte ses refus, qui bloquent les arrivées
+    base.profils.splice(0, base.profils.length, { ...HORS_PARC, base: true });
+    const bloque = profilsOfferts();
+    expect(bloque.etat === "lus" && bloque.base?.refus.length).toBe(1);
+    expect(bloque.etat === "lus" && bloque.refuses).toEqual([]);
+  });
+
+  it("donne les étapes des profils dans les deux sens, et leurs accès à l'arrivée seulement", async () => {
+    // Given deux profils qui portent chacun une étape d'arrivée et de départ, et une clé
+    // que la politique ne connaît plus mais dont le modèle est resté en base
+    for (const cle of ["developpeuse", "retire"]) {
+      base.modeles.push(
+        modele(cle, "ONBOARDING", `Accueillir ${cle}`),
+        modele(cle, "OFFBOARDING", `Raccompagner ${cle}`),
+      );
+    }
+    base.modeles.push(modele("hors-parc", "ONBOARDING", "Étape d'un profil non porté"));
+
+    // When on résout les profils du dossier, écrits en désordre et en double
+    const portes = profilsDeLaPolitique(["retire", "developpeuse", "retire"]);
+    expect(portes.cles).toEqual(["developpeuse", "retire"]);
+    expect(portes.inconnus).toEqual(["retire"]);
+
+    // Then l'arrivée ouvre l'accès du profil connu et porte les étapes des deux
+    const entree = await calculerPlan("ONBOARDING", PERSONNE, USERNAME, MAINTENANT, portes);
+    expect(uneEtape(entree, "github").idempotencyKey).toBe(CLE_GITHUB);
+    expect(titres(entree)).toEqual(["modele:accueillir-developpeuse", "modele:accueillir-retire"]);
+
+    // Then le départ porte leurs étapes de départ et n'ouvre aucun accès
+    const sortie = await calculerPlan("OFFBOARDING", PERSONNE, USERNAME, MAINTENANT, portes);
+    expect(titres(sortie)).toEqual([
+      "modele:raccompagner-developpeuse",
+      "modele:raccompagner-retire",
+    ]);
+    expect(sortie.etapes.filter(({ etape }) => etape.capability === "grant")).toEqual([]);
+
+    // Then un départ sans profil ne porte aucune de ces étapes
+    expect(titres(await depart())).toEqual([]);
   });
 });

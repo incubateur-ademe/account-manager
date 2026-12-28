@@ -5,12 +5,17 @@ import { Table } from "@codegouvfr/react-dsfr/Table";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { CLE_INCUBATEUR } from "@/core/modele-plan";
+import {
+  CLE_INCUBATEUR,
+  cheminDuModele,
+  lireProprietaire,
+  proprietaireDeProfil,
+} from "@/core/modele-plan";
 import type { TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { requireOperateur } from "@/lib/session";
 
-import { departSansSecondRegard, etapesAAutomatiser, MOMENTS } from "./lecture";
+import { departSansSecondRegard, etapesAAutomatiser, MOMENTS, profilsDeclares } from "./lecture";
 import { MODELE } from "./redaction";
 
 export const metadata: Metadata = { title: "Modèles de plan" };
@@ -66,13 +71,38 @@ export default async function ModelesPage() {
   // Un renommage amont n'y paraît pas, la collecte gardant l'ancienne ligne sous
   // `vanishedAt`.
   const orphelins = [...parProprietaire.keys()]
-    .filter((proprietaire) => proprietaire !== CLE_INCUBATEUR && !connues.has(proprietaire))
+    .filter(
+      (proprietaire) =>
+        lireProprietaire(proprietaire).type === "startup" && !connues.has(proprietaire),
+    )
     .sort((a, b) => a.localeCompare(b, "fr"));
 
-  const nomDuProprietaire = (proprietaire: string) =>
-    proprietaire === CLE_INCUBATEUR
-      ? "Incubateur"
-      : (startups.find((startup) => startup.ghid === proprietaire)?.name ?? proprietaire);
+  const profils = profilsDeclares();
+  const profilsDetaches =
+    profils === null
+      ? []
+      : [...parProprietaire]
+          .flatMap(([proprietaire, comptes]) => {
+            const lu = lireProprietaire(proprietaire);
+            return lu.type === "profil" &&
+              comptes.ONBOARDING + comptes.OFFBOARDING > 0 &&
+              !profils.some(({ cle }) => cle === lu.cle)
+              ? [{ proprietaire, cle: lu.cle, comptes }]
+              : [];
+          })
+          .sort((a, b) => a.cle.localeCompare(b.cle, "fr"));
+
+  const nomDuProprietaire = (proprietaire: string): string => {
+    const lu = lireProprietaire(proprietaire);
+    switch (lu.type) {
+      case "incubateur":
+        return "Incubateur";
+      case "profil":
+        return `Profil ${profils?.find(({ cle }) => cle === lu.cle)?.libelle ?? lu.cle}`;
+      case "startup":
+        return startups.find((startup) => startup.ghid === lu.ghid)?.name ?? lu.ghid;
+    }
+  };
 
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
@@ -124,6 +154,37 @@ export default async function ModelesPage() {
       </section>
 
       <section className={fr.cx("fr-mt-6w")}>
+        <h2 className={fr.cx("fr-h5")}>Les modèles des profils</h2>
+
+        {profils === null ? <p>{MODELE.profils.illisible}</p> : null}
+        {profils?.length === 0 ? <p>{MODELE.profils.aucun}</p> : null}
+        {profils && profils.length > 0 ? (
+          <Table
+            headers={["Profil", "Arrivée", "Départ"]}
+            data={profils.map(({ cle, libelle, base }) => {
+              const proprietaire = proprietaireDeProfil(cle);
+              const comptes = parProprietaire.get(proprietaire) ?? AUCUNE;
+              return [
+                <div key="p">
+                  <Link href={cheminDuModele(proprietaire)}>{libelle}</Link>
+                  {base ? (
+                    <>
+                      {" "}
+                      <Badge severity="info" small noIcon>
+                        toute arrivée
+                      </Badge>
+                    </>
+                  ) : null}
+                </div>,
+                etapes(comptes, "ONBOARDING"),
+                etapes(comptes, "OFFBOARDING"),
+              ];
+            })}
+          />
+        ) : null}
+      </section>
+
+      <section className={fr.cx("fr-mt-6w")}>
         <h2 className={fr.cx("fr-h5")}>Les modèles des startups</h2>
         <p>
           Les étapes d'une startup n'entrent dans un plan que si le modèle de l'incubateur
@@ -170,14 +231,7 @@ export default async function ModelesPage() {
             headers={["Étape", "Modèle", "Moment", "Remplacée par"]}
             data={aAutomatiser.map((etape) => [
               etape.titre,
-              <Link
-                key="m"
-                href={
-                  etape.proprietaire === CLE_INCUBATEUR
-                    ? "/modeles/incubateur"
-                    : `/startups/${encodeURIComponent(etape.proprietaire)}/modele`
-                }
-              >
+              <Link key="m" href={cheminDuModele(etape.proprietaire)}>
                 {nomDuProprietaire(etape.proprietaire)}
               </Link>,
               MOMENTS.find(({ moment }) => moment === etape.moment)?.titre,
@@ -185,6 +239,31 @@ export default async function ModelesPage() {
             ])}
           />
         </section>
+      ) : null}
+
+      {profilsDetaches.length > 0 ? (
+        <Alert
+          as="h2"
+          className={fr.cx("fr-mt-4w")}
+          severity="warning"
+          title={`${profilsDetaches.length} profil${profilsDetaches.length > 1 ? "s" : ""} absent${profilsDetaches.length > 1 ? "s" : ""} de la politique`}
+          description={
+            <>
+              <p className={fr.cx("fr-mb-1w")}>{MODELE.profils.detaches}</p>
+              <ul className={fr.cx("fr-mb-0")}>
+                {profilsDetaches.map(({ proprietaire, cle, comptes }) => (
+                  <li key={proprietaire}>
+                    <Link href={cheminDuModele(proprietaire)}>{cle}</Link>{" "}
+                    <span className={fr.cx("fr-text--sm")}>
+                      ({etapes(comptes, "ONBOARDING")} à l'arrivée, {etapes(comptes, "OFFBOARDING")}{" "}
+                      au départ)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          }
+        />
       ) : null}
 
       {orphelins.length > 0 ? (

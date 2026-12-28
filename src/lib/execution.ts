@@ -28,7 +28,7 @@ import type { Voie } from "@/core/participation";
 import { estExecutable, type Masse, masseDuPlan, refusDeMasse } from "@/core/plan";
 import { periodiciteDUnTerme } from "@/core/revue";
 import type { Prisma } from "@/generated/prisma/client";
-import { profilDeLaPolitique } from "@/lib/arrivee";
+import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import {
@@ -171,7 +171,7 @@ async function planEnBase(planId: string) {
         select: {
           kind: true,
           state: true,
-          profileKey: true,
+          profileKeys: true,
           person: { select: { id: true, username: true } },
         },
       },
@@ -429,7 +429,7 @@ export async function executerPlan(
       ancrage.dossier.person.id,
       ancrage.dossier.person.username,
       maintenant,
-      profilDeLaPolitique(ancrage.dossier.profileKey),
+      profilsDeLaPolitique(ancrage.dossier.profileKeys),
       // Les tolérances telles qu'elles étaient à la confirmation, et non celles du jour :
       // une pose ou une expiration survenue depuis déplacerait l'empreinte, et ce plan
       // serait à reprendre et à confirmer de nouveau sans que rien n'ait bougé dehors.

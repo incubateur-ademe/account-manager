@@ -6,6 +6,7 @@ import {
   lireSaisieAttendue,
   type ModeleDePlan,
   modeleDuPlan,
+  proprietaireDeProfil,
 } from "@/core/modele-plan";
 import { startupsEffectives } from "@/core/rattachement-startup";
 import type {
@@ -158,6 +159,7 @@ export async function etapesDeclarees(
   personId: string,
   kind: PlanKind,
   maintenant: Date,
+  profils: readonly string[] = [],
 ): Promise<EtapesDeModeles> {
   const moment = modeleDuPlan(kind);
   if (moment === null) {
@@ -184,6 +186,7 @@ export async function etapesDeclarees(
       ownerKey: {
         in: [
           CLE_INCUBATEUR,
+          ...profils.map(proprietaireDeProfil),
           ...startupsEffectives(personne.startups, personne.startupAssignments, maintenant),
         ],
       },

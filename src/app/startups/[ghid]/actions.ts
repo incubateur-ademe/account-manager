@@ -12,8 +12,14 @@ import {
   phasesDesStartups,
   SELECTION_APPARTENANCE,
 } from "@/lib/appartenance";
+import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
-import { calculerPlan, enregistrerPlanDOuverture, ouvrirDossier } from "@/lib/dossier";
+import {
+  calculerPlan,
+  enregistrerPlanDOuverture,
+  ouvrirDossier,
+  profilsDesDernieresArrivees,
+} from "@/lib/dossier";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
 
@@ -240,6 +246,8 @@ export async function ouvrirDepartsEnLot(_etat: EtatLot, formData: FormData): Pr
         maintenant,
       );
 
+      const profils = (await profilsDesDernieresArrivees([personne.id])).get(personne.id) ?? [];
+
       let dejaOuvert = false;
       const dossierId = await actionTracee({
         action: "dossier.ouverture",
@@ -249,13 +257,14 @@ export async function ouvrirDepartsEnLot(_etat: EtatLot, formData: FormData): Pr
         after: {
           sens: "OFFBOARDING",
           echeance: echeance?.toISOString().slice(0, 10) ?? null,
+          profils,
           raison: entree.raison,
           startup: entree.ghid,
           lot,
         },
         revalider: cheminsDe(entree.ghid, personne.username),
         ecrire: async (operateur) => {
-          const dossier = await ouvrirDossier(personne.id, "OFFBOARDING", echeance);
+          const dossier = await ouvrirDossier(personne.id, "OFFBOARDING", echeance, profils);
           if (dossier.deja) {
             dejaOuvert = true;
 
@@ -271,6 +280,7 @@ export async function ouvrirDepartsEnLot(_etat: EtatLot, formData: FormData): Pr
             personne.id,
             personne.username,
             maintenant,
+            profilsDeLaPolitique(dossier.profileKeys),
           );
           await enregistrerPlanDOuverture(
             { kind: "OFFBOARDING", accessCaseId: dossier.id },

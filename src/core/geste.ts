@@ -7,7 +7,7 @@ import type { Profil } from "@/core/policy";
 /**
  * Ce qu'un opérateur a demandé, tel qu'il l'a demandé, figé à l'ouverture du geste.
  *
- * Elle est à son recalcul ce que `AccessCase.profileKey` est à celui d'une arrivée : la
+ * Elle est à son recalcul ce que `AccessCase.profileKeys` est à celui d'une arrivée : la
  * seule entrée dont l'empreinte redécoule, et la raison pour laquelle elle se fige plutôt
  * que de se relire. Un geste recalculé sur ce que l'opérateur voudrait aujourd'hui
  * comparerait une empreinte à elle-même, et la garde d'écart ne garderait plus rien.

@@ -224,7 +224,7 @@
       "additionalProperties": false
     },
     "profiles": {
-      "description": "Ensembles d'accès qu'une arrivée ouvre d'un coup. Le scope de chaque accès n'est vérifié que par le connecteur visé, et ailleurs : une faute de frappe ici ne doit pas empêcher la politique de se charger, sans quoi elle arrêterait la collecte de tout le parc au lieu du seul octroi qu'elle abîme.",
+      "description": "Rôles qu'un dossier cumule. Le scope de chaque accès n'est vérifié que par le connecteur visé, et ailleurs : une faute de frappe ici ne doit pas empêcher la politique de se charger, sans quoi elle arrêterait la collecte de tout le parc au lieu du seul octroi qu'elle abîme.",
       "type": "array",
       "items": {
         "type": "object",
@@ -232,7 +232,7 @@
           "key": {
             "type": "string",
             "minLength": 1,
-            "description": "Identifiant stable du profil, qui est ce qu'une arrivée désigne. Le changer ne renomme rien : les plans déjà ouverts continuent de citer l'ancien.",
+            "description": "Identifiant stable du profil, qui est ce qu'un dossier et un modèle d'étapes désignent. Le changer ne renomme rien : les dossiers déjà ouverts continuent de citer l'ancien, et les étapes déclarées sous l'ancien ne s'appliquent plus au nouveau.",
             "examples": [
               "developpeur"
             ]
@@ -244,6 +244,13 @@
             "examples": [
               "Développeur d'une startup d'État"
             ]
+          },
+          "base": {
+            "description": "Vrai pour le profil que toute arrivée reçoit, sans qu'il se choisisse. Un seul profil peut le porter. Sans lui, une arrivée n'ouvre que les profils cochés.",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
           },
           "accesses": {
             "description": "Les accès que ce profil ouvre. Un profil sans accès reste licite : il dit qu'une arrivée de ce type n'ouvre rien sur les systèmes couverts, ce qui n'est pas la même chose que ne pas exister.",
@@ -297,7 +304,7 @@
           "label"
         ],
         "additionalProperties": false,
-        "description": "Un ensemble d'accès qu'une arrivée ouvre d'un coup. Il ne nomme personne : c'est un rôle, pas une liste de gens."
+        "description": "Un rôle, qui ouvre des accès à l'arrivée et ajoute ses étapes déclarées à l'arrivée comme au départ. Un dossier en cumule plusieurs. Il ne nomme personne."
       }
     },
     "connectors": {

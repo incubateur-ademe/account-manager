@@ -2076,7 +2076,7 @@ describe("ce qu'un jeton restreint ouvre, et ce qu'il n'ouvre jamais", () => {
     expect(proposees[0]?.capability).toBe("grant");
 
     // When un profil demande ce jeton sans échéance
-    const sansTerme = assemblerOctrois(profil(), catalogue, SUJET, LE_10);
+    const sansTerme = assemblerOctrois([profil()], catalogue, SUJET, LE_10);
 
     // Then rien ne sort, et le refus nomme le champ à écrire : la règle existante sur les
     // accès à risque élevé suffit, elle n'a rien appris de neuf
@@ -2085,7 +2085,7 @@ describe("ce qu'un jeton restreint ouvre, et ce qu'il n'ouvre jamais", () => {
     expect(sansTerme.refus[0]?.motif).toContain("expiresInDays");
 
     // When le profil borne l'accès à sept jours
-    const borne = assemblerOctrois(profil(7), catalogue, SUJET, LE_10);
+    const borne = assemblerOctrois([profil(7)], catalogue, SUJET, LE_10);
 
     // Then l'étape sort, et c'est le socle qui pose son terme, jamais le connecteur
     expect(borne.refus).toEqual([]);
@@ -2099,22 +2099,24 @@ describe("ce qu'un jeton restreint ouvre, et ce qu'il n'ouvre jamais", () => {
       "scalingo:jeton:inventaire-d-une-region:osc-fr1:nour.exemple",
     );
     const collaboration = assemblerOctrois(
-      {
-        key: "developpeuse",
-        label: "Développeuse",
-        accesses: [
-          {
-            system: "scalingo",
-            scope: {
-              nature: "collaboration",
-              region: "osc-fr1",
-              application: "mon-application",
-              role: "limited",
+      [
+        {
+          key: "developpeuse",
+          label: "Développeuse",
+          accesses: [
+            {
+              system: "scalingo",
+              scope: {
+                nature: "collaboration",
+                region: "osc-fr1",
+                application: "mon-application",
+                role: "limited",
+              },
+              expiresInDays: 90,
             },
-            expiresInDays: 90,
-          },
-        ],
-      },
+          ],
+        },
+      ],
       catalogue,
       SUJET,
       LE_10,
