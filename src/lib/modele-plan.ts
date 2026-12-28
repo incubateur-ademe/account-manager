@@ -8,7 +8,13 @@ import {
   modeleDuPlan,
 } from "@/core/modele-plan";
 import { startupsEffectives } from "@/core/rattachement-startup";
-import type { PlanKind, RiskLevel, StepActor, TemplateKind } from "@/generated/prisma/enums";
+import type {
+  PlanKind,
+  RiskLevel,
+  StepActor,
+  StepNature,
+  TemplateKind,
+} from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 
 /**
@@ -28,6 +34,10 @@ export const SELECTION_ETAPE = {
   riskLevel: true,
   expectedActor: true,
   validationBy: true,
+  delayDays: true,
+  responsible: true,
+  nature: true,
+  replacedBy: true,
 } as const;
 
 export interface LigneDEtape {
@@ -41,6 +51,10 @@ export interface LigneDEtape {
   riskLevel: RiskLevel;
   expectedActor: StepActor;
   validationBy: StepActor | null;
+  delayDays: number | null;
+  responsible: string | null;
+  nature: StepNature;
+  replacedBy: string | null;
 }
 
 interface LigneDeModele {
@@ -87,6 +101,9 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
         risque: etape.riskLevel,
         acteur: etape.expectedActor,
         controleur: etape.validationBy,
+        delai: etape.delayDays,
+        responsable: etape.responsible,
+        nature: etape.nature,
         ...saisieDeLEtape(etape),
       }),
     ),

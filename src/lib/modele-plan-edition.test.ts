@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CLE_INCUBATEUR } from "@/core/modele-plan";
 import { Prisma } from "@/generated/prisma/client";
-import type { RiskLevel, StepActor, TemplateKind } from "@/generated/prisma/enums";
+import type { RiskLevel, StepActor, StepNature, TemplateKind } from "@/generated/prisma/enums";
 
 import { ajouterEtape, type EtapeSaisie, modifierEtape } from "./modele-plan-edition";
 
@@ -26,6 +26,10 @@ interface EtapeEnBase {
   riskLevel: RiskLevel;
   expectedActor: StepActor;
   validationBy: StepActor | null;
+  delayDays: number | null;
+  responsible: string | null;
+  nature: StepNature;
+  replacedBy: string | null;
 }
 
 interface TraceEnBase {
@@ -177,6 +181,10 @@ const saisie = (titre: string, over: Partial<EtapeSaisie> = {}): EtapeSaisie => 
   acteur: "OPERATOR",
   controleur: null,
   saisie: null,
+  delai: null,
+  responsable: null,
+  nature: "ACTION",
+  remplaceePar: null,
   ...over,
 });
 
@@ -214,6 +222,10 @@ describe("l'édition d'une étape de modèle", () => {
         critere: "La charte signée est au dossier.",
         risque: "HIGH",
         saisie: { libelle: "Date de signature", obligatoire: true },
+        delai: -7,
+        responsable: "  Chargée de recrutement ",
+        nature: "NOTIFICATION",
+        remplaceePar: " API de l'espace-membre ",
       }),
     );
 
@@ -223,6 +235,12 @@ describe("l'édition d'une étape de modèle", () => {
     expect(creee?.doneWhen).toBe("La charte signée est au dossier.");
     expect(creee?.riskLevel).toBe("HIGH");
     expect(creee?.input).toEqual({ libelle: "Date de signature", obligatoire: true });
+    expect(creee).toMatchObject({
+      delayDays: -7,
+      responsible: "Chargée de recrutement",
+      nature: "NOTIFICATION",
+      replacedBy: "API de l'espace-membre",
+    });
 
     // Then la clé, elle, n'a pas bougé d'un caractère. La recalculer ferait de cette
     // étape une autre étape : son `idempotencyKey` changerait, un plan figé la dirait
@@ -235,12 +253,40 @@ describe("l'édition d'une étape de modèle", () => {
     const trace = base.journal.at(-1);
     expect(trace?.action).toBe("modele.etape.modification");
     expect(trace?.targetId).toBe(`${CLE_INCUBATEUR}:ONBOARDING`);
-    expect(trace?.before).toMatchObject({ cle: "signer-la-charte", titre: "Signer la charte" });
+    expect(trace?.before).toMatchObject({
+      cle: "signer-la-charte",
+      titre: "Signer la charte",
+      delai: null,
+      responsable: null,
+      nature: "ACTION",
+      remplaceePar: null,
+    });
     expect(trace?.after).toMatchObject({
       cle: "signer-la-charte",
       titre: "Faire signer la charte d'engagement",
       risque: "HIGH",
+      delai: -7,
+      responsable: "Chargée de recrutement",
+      nature: "NOTIFICATION",
+      remplaceePar: "API de l'espace-membre",
     });
+
+    // Then un délai hors bornes ou fractionnaire se refuse sans rien écrire, et un
+    // responsable vidé redevient l'absence de responsable plutôt qu'un nom vide.
+    const ecritures = base.journal.length;
+    for (const delai of [366, -366, 1.5, Number.NaN]) {
+      expect(await modifierEtape(creee?.id ?? "", saisie("Signer", { delai })), `${delai}`).toEqual(
+        {
+          ok: false,
+          erreur: "Donnez au délai un nombre entier de jours, entre -365 et 365.",
+        },
+      );
+    }
+    expect(creee?.delayDays).toBe(-7);
+    expect(base.journal).toHaveLength(ecritures);
+
+    await modifierEtape(creee?.id ?? "", saisie("Signer", { delai: 365, responsable: "  " }));
+    expect(creee).toMatchObject({ delayDays: 365, responsible: null });
   });
 
   it("refuse à la création ce qu'une clé figée n'a plus à refuser ensuite", async () => {

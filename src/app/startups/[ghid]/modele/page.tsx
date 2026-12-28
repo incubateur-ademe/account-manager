@@ -12,6 +12,7 @@ import {
   etapesNeutralisees,
   MOMENTS,
   modelesDuProprietaire,
+  responsablesEmployes,
 } from "@/app/modeles/lecture";
 import { MODELE } from "@/app/modeles/redaction";
 import { CLE_INCUBATEUR } from "@/core/modele-plan";
@@ -57,12 +58,13 @@ export default async function ModeleDeStartupPage({ params }: Props) {
     notFound();
   }
 
-  const [startup, modeles, incubateur, autorise, declarees] = await Promise.all([
+  const [startup, modeles, incubateur, autorise, declarees, responsables] = await Promise.all([
     prisma.startup.findUnique({ where: { ghid }, select: SELECTION_EN_TETE }),
     modelesDuProprietaire(ghid),
     modelesDuProprietaire(CLE_INCUBATEUR),
     autorisationsDeLIncubateur(),
     etapesDeclareesPourLaStartup(ghid),
+    responsablesEmployes(),
   ]);
 
   const declare = modeles.some((modele) => modele.existe);
@@ -196,7 +198,12 @@ export default async function ModeleDeStartupPage({ params }: Props) {
                 description={MODELE.dejaDemandee(etape.titre, etape.sansControle)}
               />
             ))}
-            <Editeur proprietaire={ghid} moment={moment} etapes={modele?.etapes ?? []} />
+            <Editeur
+              proprietaire={ghid}
+              moment={moment}
+              etapes={modele?.etapes ?? []}
+              responsables={responsables}
+            />
           </section>
         );
       })}

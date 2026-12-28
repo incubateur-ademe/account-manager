@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { jourSaisi } from "@/core/derogation";
 import type { Acteur, EtatEtape, EtatValidation, SensDossier } from "@/core/dossier";
 import {
   dossierVivant,
@@ -23,7 +24,7 @@ import {
   validationApresPointage,
 } from "@/core/dossier";
 import { ancrageLu, intentionDUnGeste, SENS_D_UN_GESTE } from "@/core/geste";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import { LIBELLE_DOSSIER, REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
 import { pointagesReportes } from "@/core/report";
@@ -995,6 +996,77 @@ export async function annulerDossier(
           }
         }
       });
+    },
+  });
+
+  return {};
+}
+
+/**
+ * Déplace les échéances d'une arrivée sans toucher à son plan : elles se calculent à
+ * l'affichage, et l'empreinte d'un plan confirmé ne porte que les délais.
+ */
+export async function corrigerDateDArrivee(
+  _etat: EtatAction | null,
+  formData: FormData,
+): Promise<EtatAction> {
+  await requireOperateur();
+
+  const dossierId = String(formData.get("dossierId") ?? "").trim();
+  const saisie = String(formData.get("date") ?? "").trim();
+  const date = jourSaisi(saisie);
+
+  if (saisie && !date) {
+    return { erreur: REFUS_DATE_D_ARRIVEE };
+  }
+
+  const dossier = await prisma.accessCase.findUnique({
+    where: { id: dossierId },
+    select: {
+      id: true,
+      kind: true,
+      state: true,
+      effectiveDate: true,
+      person: { select: { username: true } },
+    },
+  });
+
+  if (!dossier) {
+    return { erreur: "Ce dossier n'existe plus." };
+  }
+
+  if (dossier.kind !== "ONBOARDING") {
+    return { erreur: "Seule la date d'une arrivée se corrige ici. Rechargez la page." };
+  }
+
+  if (!dossierVivant(dossier.state)) {
+    return { erreur: "Ce dossier n'est plus ouvert. Sa date ne se corrige plus." };
+  }
+
+  await actionTracee({
+    action: "dossier.date",
+    targetType: "personne",
+    targetId: dossier.person.username,
+    before: {
+      dossier: dossier.id,
+      date: dossier.effectiveDate?.toISOString().slice(0, 10) ?? null,
+    },
+    after: { dossier: dossier.id, date: date?.toISOString().slice(0, 10) ?? null },
+    revalider: [`/dossiers/${dossier.id}`],
+    ecrire: async () => {
+      const { count } = await prisma.accessCase.updateMany({
+        where: {
+          id: dossier.id,
+          state: { in: [...ETATS_VIVANTS] },
+          // La trace, déjà écrite, nomme cette date comme celle qu'on remplace.
+          effectiveDate: dossier.effectiveDate,
+        },
+        data: { effectiveDate: date },
+      });
+
+      if (count === 0) {
+        throw new Error("Ce dossier a changé pendant la correction de sa date.");
+      }
     },
   });
 

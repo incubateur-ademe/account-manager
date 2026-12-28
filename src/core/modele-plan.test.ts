@@ -5,10 +5,13 @@ import {
   cleDEtape,
   type EtapeDeModele,
   ecartDeModele,
+  echeanceDEtape,
   etapesDepuisModeles,
+  lireConsignes,
   lireSaisieAttendue,
   type ModeleDePlan,
   modeleDuPlan,
+  rangerParEcheance,
   SYSTEME_MODELE,
   saisieAttendueSchema,
 } from "./modele-plan";
@@ -26,6 +29,9 @@ const declaree = (titre: string, over: Partial<EtapeDeModele> = {}): EtapeDeMode
   controleur: null,
   saisie: null,
   saisieIllisible: false,
+  delai: null,
+  responsable: null,
+  nature: "ACTION",
   ...over,
 });
 
@@ -329,6 +335,9 @@ describe("étapes issues des modèles déclarés", () => {
       ["la saisie retirée", { saisie: null }],
       ["la marche à suivre", { marcheASuivre: "Passer par le coffre." }],
       ["le lien", { lien: "https://exemple.org/badges/rendus" }],
+      ["le délai", { delai: -7 }],
+      ["le responsable", { responsable: "Office manager" }],
+      ["la nature", { nature: "NOTIFICATION" }],
     ];
 
     // Then chacune déplace l'empreinte. Une étape déclarée n'a ni système ni action
@@ -355,6 +364,59 @@ describe("étapes issues des modèles déclarés", () => {
       return sansRepartition;
     });
     expect(empreinteDuPlan(muettes)).toBe(reference.empreinte);
+  });
+
+  it("date et range les étapes d'un plan à partir des consignes qu'il a gelées", () => {
+    // Given un modèle dont une étape porte un délai, un responsable et une nature
+    const annonce = declaree("Annoncer l'arrivée", {
+      delai: -7,
+      responsable: "Office manager",
+      nature: "NOTIFICATION",
+    });
+    const [gelee] = assemblage([incubateur([annonce])], "ONBOARDING").etapes;
+
+    // Then le plan rend exactement les consignes déclarées
+    expect(gelee && lireConsignes(gelee.etape)).toEqual({
+      delai: -7,
+      responsable: "Office manager",
+      nature: "NOTIFICATION",
+    });
+
+    // Then un plan antérieur à ces champs, une valeur abîmée et une étape de connecteur
+    // rendent les défauts. Un paramètre de connecteur peut s'appeler `nature` ou `delai`
+    // sans rien dire d'une étape de modèle.
+    const defauts = { delai: null, responsable: null, nature: "ACTION" };
+    expect(lireConsignes({ systemKey: SYSTEME_MODELE, params: {} })).toEqual(defauts);
+    expect(lireConsignes({ systemKey: SYSTEME_MODELE, params: null })).toEqual(defauts);
+    expect(
+      lireConsignes({
+        systemKey: SYSTEME_MODELE,
+        params: { delai: 4000, responsable: "Office manager", nature: "AUTRE" },
+      }),
+    ).toEqual({ ...defauts, responsable: "Office manager" });
+    expect(
+      lireConsignes({ systemKey: "github", params: { delai: 3, nature: "NOTIFICATION" } }),
+    ).toEqual(defauts);
+
+    // Then l'échéance se compte en jours calendaires, avant comme après la date d'effet,
+    // et ne perd pas un jour au passage à l'heure d'été
+    const jour = (texte: string) => new Date(`${texte}T00:00:00.000Z`);
+    expect(echeanceDEtape(jour("2027-01-04"), -7)).toEqual(jour("2026-12-28"));
+    expect(echeanceDEtape(jour("2027-01-04"), 0)).toEqual(jour("2027-01-04"));
+    expect(echeanceDEtape(jour("2027-03-27"), 2)).toEqual(jour("2027-03-29"));
+    expect(echeanceDEtape(null, -7)).toBeNull();
+    expect(echeanceDEtape(jour("2027-01-04"), null)).toBeNull();
+
+    // Then les étapes datées passent devant, par jour croissant, et les autres gardent
+    // leur ordre entre elles
+    const ligne = (nom: string, echeance: Date | null) => ({ nom, echeance });
+    const rangees = rangerParEcheance([
+      ligne("sans-date-1", null),
+      ligne("tard", jour("2027-02-01")),
+      ligne("sans-date-2", null),
+      ligne("tot", jour("2027-01-01")),
+    ]);
+    expect(rangees.map(({ nom }) => nom)).toEqual(["tot", "tard", "sans-date-1", "sans-date-2"]);
   });
 
   it("écarte une étape à la saisie illisible, sauf si l'autorisation l'avait déjà neutralisée", () => {

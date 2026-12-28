@@ -250,6 +250,10 @@ describe("L'éditeur d'un modèle de plan", () => {
             controleur: "OPERATOR",
             saisie: null,
             saisieIllisible: false,
+            delai: null,
+            responsable: null,
+            nature: "ACTION",
+            remplaceePar: null,
           },
         ]}
       />,

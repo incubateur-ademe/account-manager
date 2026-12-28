@@ -14,7 +14,7 @@ import type {
 } from "@/core/dossier";
 import { peutClore } from "@/core/dossier";
 import type { IntentionDUnGeste } from "@/core/geste";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import { LIBELLE_DOSSIER, REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { empreinteDuPlan } from "@/core/plan";
 import { calculerPlan, enregistrerPlan } from "@/lib/dossier";
 import type { ResultatDExecution } from "@/lib/execution";
@@ -24,6 +24,7 @@ import { operatrice } from "@/test/doubles/session";
 import {
   cloreDossier,
   confirmerPlan,
+  corrigerDateDArrivee,
   lancerExecution,
   pointerEtape,
   validerEtape,
@@ -88,6 +89,7 @@ interface DossierEnBase {
   personId: string;
   kind: SensDossier;
   state: EtatDossier;
+  effectiveDate?: Date | null;
 }
 
 /** Un droit de participer, tel que la garde le relit à chaque geste. */
@@ -429,6 +431,7 @@ vi.mock("@/lib/db", () => ({
           id: dossier.id,
           kind: dossier.kind,
           state: dossier.state,
+          effectiveDate: dossier.effectiveDate ?? null,
           person: { username: USERNAME },
           plans: dernier
             ? [
@@ -455,17 +458,26 @@ vi.mock("@/lib/db", () => ({
         where,
         data,
       }: {
-        where: { id: string; state: { in: readonly EtatDossier[] } };
-        data: { state: EtatDossier };
+        where: {
+          id: string;
+          state: { in: readonly EtatDossier[] };
+          effectiveDate?: Date | null;
+        };
+        data: { state?: EtatDossier; effectiveDate?: Date | null };
       }) => {
         const dossier = base.dossiers.find(
-          (candidat) => candidat.id === where.id && where.state.in.includes(candidat.state),
+          (candidat) =>
+            candidat.id === where.id &&
+            where.state.in.includes(candidat.state) &&
+            (where.effectiveDate === undefined ||
+              (candidat.effectiveDate?.getTime() ?? null) ===
+                (where.effectiveDate?.getTime() ?? null)),
         );
         if (!dossier) {
           return Promise.resolve({ count: 0 });
         }
-        base.gestes.push(`dossier:${data.state}`);
-        dossier.state = data.state;
+        base.gestes.push(`dossier:${data.state ?? "date"}`);
+        Object.assign(dossier, data);
         return Promise.resolve({ count: 1 });
       },
     },
@@ -1962,6 +1974,66 @@ describe("la clôture d'une arrivée qui n'avait rien à donner", () => {
       "plan:EXECUTED",
     ]);
     expect(base.journal.at(-1)?.after).toMatchObject({ etat: "DONE", plan: "EXECUTED" });
+  });
+});
+
+describe("la correction d'une date d'arrivée", () => {
+  it("trace l'ancienne date et la nouvelle, et refuse ce qui n'est pas une arrivée ouverte", async () => {
+    // Given une arrivée ouverte sans date
+    const { dossier } = await dossierAvecPlan("ONBOARDING");
+    const corriger = (date: string, dossierId = dossier.id) =>
+      corrigerDateDArrivee(null, formulaire({ dossierId, date }));
+
+    // When l'opératrice pose une date
+    base.revalidations.length = 0;
+    expect((await corriger("2027-01-04")).erreur).toBeUndefined();
+
+    // Then la date est écrite après sa trace, et l'état du dossier n'a pas bougé
+    expect(dossier.effectiveDate).toEqual(new Date("2027-01-04T00:00:00.000Z"));
+    expect(dossier.state).toBe("CONFIRMED");
+    expect(base.gestes.slice(-2)).toEqual(["journal:dossier.date:SUCCESS", "dossier:date"]);
+    expect(base.journal.at(-1)).toMatchObject({
+      actorUsername: "operatrice.exemple",
+      before: { dossier: dossier.id, date: null },
+      after: { dossier: dossier.id, date: "2027-01-04" },
+    });
+    expect(base.revalidations).toContain(`/dossiers/${dossier.id}`);
+
+    // Then un champ vidé efface la date, et le journal garde celle qu'elle remplace
+    await corriger("");
+    expect(dossier.effectiveDate).toBeNull();
+    expect(base.journal.at(-1)).toMatchObject({
+      before: { date: "2027-01-04" },
+      after: { date: null },
+    });
+
+    // Then deux corrections parties de la même date ne passent pas toutes les deux : la
+    // seconde journaliserait comme remplacée une date qui ne l'était déjà plus
+    const croisees = await Promise.allSettled([corriger("2027-01-11"), corriger("2027-01-18")]);
+    expect(croisees.map((issue) => issue.status)).toEqual(["fulfilled", "rejected"]);
+    expect(dossier.effectiveDate).toEqual(new Date("2027-01-11T00:00:00.000Z"));
+    expect(base.journal.at(-1)).toMatchObject({
+      result: "FAILURE",
+      after: { date: "2027-01-18" },
+    });
+
+    // Then un jour qui n'existe pas, un dossier disparu, un départ et un dossier clos se
+    // refusent sans rien écrire ni tracer
+    await corriger("2027-01-04");
+    const gestes = base.gestes.length;
+    expect((await corriger("2027-02-30")).erreur).toBe(REFUS_DATE_D_ARRIVEE);
+    expect((await corriger("2027-01-05", "disparu")).erreur).toBe("Ce dossier n'existe plus.");
+    dossier.kind = "OFFBOARDING";
+    expect((await corriger("2027-01-05")).erreur).toBe(
+      "Seule la date d'une arrivée se corrige ici. Rechargez la page.",
+    );
+    dossier.kind = "ONBOARDING";
+    dossier.state = "DONE";
+    expect((await corriger("2027-01-05")).erreur).toBe(
+      "Ce dossier n'est plus ouvert. Sa date ne se corrige plus.",
+    );
+    expect(dossier.effectiveDate).toEqual(new Date("2027-01-04T00:00:00.000Z"));
+    expect(base.gestes).toHaveLength(gestes);
   });
 });
 

@@ -10,8 +10,9 @@ import {
   type SensDossier,
 } from "@/core/dossier";
 import { motDuTier } from "@/core/lexique";
-import type { SaisieAttendue } from "@/core/modele-plan";
-import { dateLocale } from "@/ui/dates";
+import { LIBELLE_NATURE } from "@/core/libelle-dossier";
+import type { ConsignesDEtape, SaisieAttendue } from "@/core/modele-plan";
+import { dateFr, dateLocale } from "@/ui/dates";
 import { Etape } from "./Etape";
 import { Validation } from "./Pointage";
 
@@ -73,6 +74,13 @@ export interface EtapeFigee {
   grantExpiresAt: Date | null;
 }
 
+/** Ce que le modèle dit d'une étape, daté par le dossier. Un geste hors dossier n'en a pas. */
+export interface SuiviDEtape {
+  consignes: ConsignesDEtape;
+  echeance: Date | null;
+  enRetard: boolean;
+}
+
 export function EtapeOperateur({
   etape,
   saisie,
@@ -82,6 +90,7 @@ export function EtapeOperateur({
   sens,
   declarant,
   valideur,
+  suivi,
 }: {
   etape: EtapeFigee;
   saisie: SaisieAttendue | null;
@@ -95,6 +104,7 @@ export function EtapeOperateur({
   declarant: Declarant;
   /** Le même, tel que la garde de validation a besoin de le connaître. */
   valideur: ActeurNomme;
+  suivi?: SuiviDEtape;
 }) {
   const aide = marche(etape.manual);
   const tier = motDuTier(etape.tier);
@@ -131,11 +141,31 @@ export function EtapeOperateur({
             <Badge severity="error" small noIcon>
               risque élevé
             </Badge>
+          ) : null}{" "}
+          {suivi && suivi.consignes.nature !== "ACTION" ? (
+            <Badge severity="info" small noIcon>
+              {LIBELLE_NATURE[suivi.consignes.nature]}
+            </Badge>
+          ) : null}{" "}
+          {suivi?.enRetard ? (
+            <Badge severity="warning" small noIcon>
+              en retard
+            </Badge>
           ) : null}
         </>
       }
       details={
         <>
+          {suivi?.echeance ? (
+            <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
+              Échéance : {dateFr.format(suivi.echeance)}
+            </p>
+          ) : null}
+          {suivi?.consignes.responsable ? (
+            <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
+              Responsable : {suivi.consignes.responsable}
+            </p>
+          ) : null}
           {voie ? <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>{voie}</p> : null}
           {aide.runbook ? (
             <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>{aide.runbook}</p>

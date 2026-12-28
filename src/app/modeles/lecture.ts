@@ -1,6 +1,6 @@
 import type { Acteur } from "@/core/dossier";
 import { CLE_INCUBATEUR, type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
-import type { RiskLevel, TemplateKind } from "@/generated/prisma/enums";
+import type { RiskLevel, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
 
@@ -27,6 +27,10 @@ export interface EtapeAffichee {
   acteur: Acteur;
   controleur: Acteur | null;
   saisie: SaisieAttendue | null;
+  delai: number | null;
+  responsable: string | null;
+  nature: StepNature;
+  remplaceePar: string | null;
   /**
    * Vrai quand la valeur stockée n'est pas une saisie attendue. L'étape s'affiche
    * quand même : c'est depuis cet écran qu'elle se répare, et la faire disparaître
@@ -56,6 +60,10 @@ function etapeAffichee(etape: LigneDEtape & { id: string }): EtapeAffichee {
     acteur: etape.expectedActor,
     controleur: etape.validationBy,
     saisie: saisie?.success === true ? saisie.data : null,
+    delai: etape.delayDays,
+    responsable: etape.responsible,
+    nature: etape.nature,
+    remplaceePar: etape.replacedBy,
     saisieIllisible: saisie !== null && !saisie.success,
   };
 }
@@ -90,6 +98,54 @@ export async function modelesDuProprietaire(proprietaire: string): Promise<Model
         }
       : { moment, existe: false, startupsPeuventCompleter: false, etapes: [] };
   });
+}
+
+/** Les responsables déjà nommés dans un modèle, proposés à la saisie. */
+export async function responsablesEmployes(): Promise<string[]> {
+  const lignes = await prisma.planTemplateStep.findMany({
+    where: { responsible: { not: null } },
+    distinct: ["responsible"],
+    orderBy: { responsible: "asc" },
+    select: { responsible: true },
+  });
+
+  return lignes.flatMap(({ responsible }) => (responsible === null ? [] : [responsible]));
+}
+
+export interface EtapeAAutomatiser {
+  id: string;
+  proprietaire: string;
+  moment: TemplateKind;
+  titre: string;
+  remplaceePar: string;
+}
+
+/** Les étapes que quelque chose doit remplacer un jour, tous modèles confondus. */
+export async function etapesAAutomatiser(): Promise<EtapeAAutomatiser[]> {
+  const lignes = await prisma.planTemplateStep.findMany({
+    where: { replacedBy: { not: null } },
+    orderBy: [{ replacedBy: "asc" }, { title: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      replacedBy: true,
+      template: { select: { ownerKey: true, kind: true } },
+    },
+  });
+
+  return lignes.flatMap(({ id, title, replacedBy, template }) =>
+    replacedBy === null
+      ? []
+      : [
+          {
+            id,
+            proprietaire: template.ownerKey,
+            moment: template.kind,
+            titre: title,
+            remplaceePar: replacedBy,
+          },
+        ],
+  );
 }
 
 /**

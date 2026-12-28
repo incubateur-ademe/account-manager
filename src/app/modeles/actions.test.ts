@@ -21,6 +21,8 @@ function formulaire(champs: Record<string, string>): FormData {
   donnees.set("moment", "OFFBOARDING");
   donnees.set("titre", "Signer la décharge");
   donnees.set("critere", "La décharge signée est au dossier.");
+  donnees.set("nature", "ACTION");
+  donnees.set("acteur", "OPERATOR");
   for (const [nom, valeur] of Object.entries(champs)) {
     donnees.set(nom, valeur);
   }
@@ -82,5 +84,48 @@ describe("les deux rôles, tels que le formulaire des modèles les exprime", () 
     // de tout ce qui se croit sur parole, et l'écran l'offre en premier.
     expect(surParole.erreur).toBeUndefined();
     expect(recu.saisies.at(-1)).toMatchObject({ acteur: "SUBJECT", controleur: null });
+  });
+
+  it("lit les consignes telles que saisies, et refuse un délai ou une nature illisible sans rien écrire", async () => {
+    // Given un délai qui n'est pas un nombre entier de jours, puis une nature hors liste
+    for (const delai of ["sept", "1.5", "1e2"]) {
+      const refus = await ajouterEtapeAuModele(null, formulaire({ delai }));
+      expect(refus.erreur).toContain("nombre entier de jours");
+    }
+    const natureInconnue = await ajouterEtapeAuModele(null, formulaire({ nature: "RAPPEL" }));
+
+    // Then chaque refus nomme son champ, et rien n'est parti vers la base
+    expect(natureInconnue.erreur).toContain("nature");
+    expect(recu.saisies).toHaveLength(0);
+
+    // When les consignes sont lisibles, avec un délai qui précède la date d'effet
+    const posee = await ajouterEtapeAuModele(
+      null,
+      formulaire({
+        delai: "-7",
+        responsable: "Chargé de recrutement",
+        nature: "NOTIFICATION",
+        remplaceePar: "API de l'espace-membre",
+      }),
+    );
+
+    // Then elles arrivent telles quelles à l'écriture
+    expect(posee.erreur).toBeUndefined();
+    expect(recu.saisies.at(-1)).toMatchObject({
+      delai: -7,
+      responsable: "Chargé de recrutement",
+      nature: "NOTIFICATION",
+      remplaceePar: "API de l'espace-membre",
+    });
+
+    // When les champs facultatifs sont vides
+    await ajouterEtapeAuModele(null, formulaire({ delai: "", responsable: "", remplaceePar: "" }));
+
+    // Then ils valent une absence, et non un délai de zéro jour
+    expect(recu.saisies.at(-1)).toMatchObject({
+      delai: null,
+      responsable: null,
+      remplaceePar: null,
+    });
   });
 });

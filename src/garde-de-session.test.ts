@@ -172,6 +172,7 @@ const CHARGES: Readonly<Record<string, readonly unknown[]>> = {
   validerEtape: [null, champs({ etapeId: ETAPE, verdict: "accepter", note: "" })],
   cloreDossier: [null, champs({ dossierId: DOSSIER })],
   annulerDossier: [null, champs({ dossierId: DOSSIER, motif: "ouvert par erreur" })],
+  corrigerDateDArrivee: [null, champs({ dossierId: DOSSIER, date: "2027-01-04" })],
   recalculerPlan: [null, champs({ planId: PLAN })],
   lancerExecution: [null, champs({ planId: PLAN, masse: "confirmee" })],
   basculerAutorisationDesStartups: [null, champs({ moment: "ONBOARDING", autorise: "oui" })],

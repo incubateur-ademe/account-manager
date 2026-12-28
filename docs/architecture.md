@@ -566,6 +566,10 @@ troisième dossier. Ni l'arrivée ni le départ ne sont des événements qui n'a
 qu'une fois par personne, et un modèle de plan s'applique donc autant de fois qu'il y a
 de dossiers.
 
+**La date d'effet d'une arrivée est facultative.** L'ouverture la demande, et l'opérateur la
+corrige tant que le dossier est ouvert. Sans elle, les étapes gardent l'ordre du plan et
+n'ont pas d'échéance. Elle reste hors de l'empreinte, donc la corriger ne périme aucun plan.
+
 **Un plan n'a pas toujours un dossier.** Un geste hors dossier ouvre un accès en cours de
 mission, hors d'une arrivée et hors d'un départ. C'est un plan de genre `MANUAL_OP`, sans
 `accessCaseId`, qui porte la personne visée dans `Plan.subjectId`, en relation `Restrict`.
@@ -590,6 +594,14 @@ modèle de l'incubateur, les modèles des startups de la personne, puis ce que l
 connecteurs proposent. Le type de plan choisit le sens de l'intent, `grant` pour une
 arrivée et `revoke` pour un départ, et chaque connecteur répond selon le tier que ses
 credentials lui donnent ce jour-là.
+
+**Une étape de modèle porte quatre consignes facultatives** (ADR-0005). Le délai compte des
+jours calendaires avant ou après la date d'effet du dossier. Il trie les étapes et signale
+les retards à l'affichage, et une étape se pointe avant comme après son jour. Le
+responsable nomme une fonction en texte libre, et `expectedActor` décide seul qui peut
+pointer. La nature distingue un geste, une notification et une vérification. Ces trois-là
+se figent dans les paramètres de l'étape, donc dans l'empreinte. « Remplacée par » marque
+une étape temporaire, reste sur le modèle et alimente la liste des étapes à automatiser.
 
 **Un départ lit trois sources et non une.** Les connecteurs y reçoivent les accès que la
 collecte a constatés, les engagements ouverts, que le socle retrouve sur les étapes de plan

@@ -125,7 +125,7 @@ describe("une liste déroulante après un refus", () => {
     }
   });
 
-  it("renvoie le profil choisi à l'ouverture d'une arrivée, et non l'arrivée sans profil", async () => {
+  it("renvoie le profil et la date choisis à l'ouverture d'une arrivée, et non l'arrivée sans profil", async () => {
     // Given une arrivée à ouvrir, et un profil choisi
     render(
       <FormulaireOuverture
@@ -140,6 +140,7 @@ describe("une liste déroulante après un refus", () => {
     );
     const utilisateur = userEvent.setup();
     await utilisateur.selectOptions(screen.getByLabelText(/Profil appliqué/u), "developpeur");
+    await utilisateur.type(screen.getByLabelText(/Date d'arrivée/u), "2027-01-04");
 
     // When le serveur refuse
     await utilisateur.click(screen.getByRole("button", { name: "Ouvrir le dossier" }));
@@ -153,6 +154,7 @@ describe("une liste déroulante après un refus", () => {
       await vi.waitFor(() => {
         expect(aEnvoyer(screen.getByLabelText(/Profil appliqué/u))).toMatchObject({
           profil: "developpeur",
+          date: "2027-01-04",
         });
       });
       if (envois === 1) {

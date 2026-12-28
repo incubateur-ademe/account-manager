@@ -1,9 +1,10 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 
-import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
+import { LIBELLE_ACTEUR, LIBELLE_NATURE } from "@/core/libelle-dossier";
 
 import type { EtapeAffichee } from "./lecture";
+import { delaiLisible } from "./redaction";
 
 /**
  * Ce qu'une étape déclarée demande, tel qu'il se lit. Le même rendu là où elle s'édite
@@ -33,10 +34,22 @@ export function EtapeDeclaree({ etape }: { etape: Omit<EtapeAffichee, "id"> }) {
         <Badge severity="new" small noIcon>
           relue par {LIBELLE_ACTEUR[etape.controleur]}
         </Badge>
-      ) : null}
+      ) : null}{" "}
+      {etape.nature === "ACTION" ? null : (
+        <Badge severity="info" small noIcon>
+          {LIBELLE_NATURE[etape.nature]}
+        </Badge>
+      )}
       <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
         <em>Terminé quand : {etape.critere}</em>
       </p>
+      {etape.delai === null && etape.responsable === null && etape.remplaceePar === null ? null : (
+        <ul className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-0")}>
+          {etape.delai === null ? null : <li>Délai : {delaiLisible(etape.delai)}</li>}
+          {etape.responsable === null ? null : <li>Responsable : {etape.responsable}</li>}
+          {etape.remplaceePar === null ? null : <li>Remplacée par : {etape.remplaceePar}</li>}
+        </ul>
+      )}
     </>
   );
 }

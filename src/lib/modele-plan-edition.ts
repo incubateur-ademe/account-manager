@@ -2,7 +2,10 @@ import { type Acteur, combinaisonValide } from "@/core/dossier";
 import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
 import {
   CLE_INCUBATEUR,
+  type ConsignesDEtape,
   cleDEtape,
+  DELAI_MAXIMAL,
+  delaiSchema,
   lienDEtapeSchema,
   type SaisieAttendue,
   saisieAttendueSchema,
@@ -156,7 +159,7 @@ export async function basculerAutorisation(
 }
 
 /** Ce qu'un opérateur saisit pour une étape, avant qu'elle ne prenne une clé. */
-export interface EtapeSaisie {
+export interface EtapeSaisie extends ConsignesDEtape {
   titre: string;
   critere: string;
   marcheASuivre: string | null;
@@ -165,6 +168,8 @@ export interface EtapeSaisie {
   acteur: Acteur;
   controleur: Acteur | null;
   saisie: SaisieAttendue | null;
+  /** Ce qui rendra l'étape inutile. Reste sur le modèle, n'entre dans aucun plan. */
+  remplaceePar: string | null;
 }
 
 interface EtapeValidee extends EtapeSaisie {
@@ -213,6 +218,12 @@ function valider(valeurs: EtapeSaisie, cleFigee: string | null): EtapeValidee | 
     );
   }
 
+  if (valeurs.delai !== null && !delaiSchema.safeParse(valeurs.delai).success) {
+    return refus(
+      `Donnez au délai un nombre entier de jours, entre -${DELAI_MAXIMAL} et ${DELAI_MAXIMAL}.`,
+    );
+  }
+
   return {
     ...valeurs,
     titre,
@@ -220,6 +231,8 @@ function valider(valeurs: EtapeSaisie, cleFigee: string | null): EtapeValidee | 
     cle,
     marcheASuivre: valeurs.marcheASuivre?.trim() || null,
     lien,
+    responsable: valeurs.responsable?.trim() || null,
+    remplaceePar: valeurs.remplaceePar?.trim() || null,
     // Dernier passage avant la colonne : une saisie que rien n'aurait relue s'y
     // figerait telle quelle et ferait lever la relecture d'un dossier, des mois plus
     // tard, loin de l'écran qui l'a écrite.
@@ -237,6 +250,10 @@ function colonnesDeLEtape(etape: EtapeValidee) {
     riskLevel: etape.risque,
     expectedActor: etape.acteur,
     validationBy: etape.controleur,
+    delayDays: etape.delai,
+    responsible: etape.responsable,
+    nature: etape.nature,
+    replacedBy: etape.remplaceePar,
     input: etape.saisie ?? Prisma.DbNull,
   };
 }
@@ -251,6 +268,10 @@ function traceDeLEtape(etape: EtapeValidee): Record<string, unknown> {
     risque: etape.risque,
     acteur: etape.acteur,
     controleur: etape.controleur,
+    delai: etape.delai,
+    responsable: etape.responsable,
+    nature: etape.nature,
+    remplaceePar: etape.remplaceePar,
     saisie: etape.saisie,
   };
 }
@@ -352,6 +373,10 @@ function avantDeLEtape(etape: LigneDEtape): Record<string, unknown> {
     risque: etape.riskLevel,
     acteur: etape.expectedActor,
     controleur: etape.validationBy,
+    delai: etape.delayDays,
+    responsable: etape.responsible,
+    nature: etape.nature,
+    remplaceePar: etape.replacedBy,
     saisie: etape.input,
   };
 }

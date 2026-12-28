@@ -2,7 +2,7 @@
 
 import type { Acteur } from "@/core/dossier";
 import { type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
-import type { RiskLevel, TemplateKind } from "@/generated/prisma/enums";
+import { type RiskLevel, StepNature, type TemplateKind } from "@/generated/prisma/enums";
 import {
   ajouterEtape,
   basculerAutorisation,
@@ -84,6 +84,26 @@ function lireControleur(formData: FormData): Acteur | null | Refus {
     : { erreur: "Contrôleur inconnu. Dites qui doit relire cette étape, ou personne." };
 }
 
+function lireNature(formData: FormData): StepNature | Refus {
+  const valeur = texte(formData, "nature");
+  return (
+    Object.values(StepNature).find((nature) => nature === valeur) ?? {
+      erreur: "Cette nature n'est pas dans la liste. Rechargez la page.",
+    }
+  );
+}
+
+/** Un champ vide vaut aucun délai. Les bornes se vérifient dans la bibliothèque. */
+function lireDelai(formData: FormData): number | null | Refus {
+  const valeur = texte(formData, "delai");
+  if (!valeur) {
+    return null;
+  }
+  return /^-?\d+$/.test(valeur)
+    ? Number(valeur)
+    : { erreur: "Donnez au délai un nombre entier de jours, ou laissez-le vide." };
+}
+
 /**
  * La saisie attendue, telle que le formulaire l'exprime : un libellé vide dit que
  * l'étape ne demande qu'une case cochée. Validée avant d'atteindre la colonne, sans
@@ -122,6 +142,16 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     return controleur;
   }
 
+  const nature = lireNature(formData);
+  if (typeof nature !== "string") {
+    return nature;
+  }
+
+  const delai = lireDelai(formData);
+  if (delai !== null && typeof delai !== "number") {
+    return delai;
+  }
+
   return {
     titre: texte(formData, "titre"),
     critere: texte(formData, "critere"),
@@ -131,6 +161,10 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     acteur,
     controleur,
     saisie,
+    delai,
+    responsable: texte(formData, "responsable") || null,
+    nature,
+    remplaceePar: texte(formData, "remplaceePar") || null,
   };
 }
 

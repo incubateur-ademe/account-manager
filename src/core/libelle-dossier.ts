@@ -5,6 +5,7 @@ import {
   type EtatPlan,
   type SensDossier,
 } from "@/core/dossier";
+import type { StepNature } from "@/generated/prisma/enums";
 
 /**
  * Ce qu'un dossier dit de lui-même selon son sens.
@@ -21,6 +22,8 @@ export interface LibelleDossier {
   /** Le geste qui ouvre le dossier depuis une fiche, et le titre de sa modale. */
   ouvrir: string;
   aideOuverture: string;
+  /** Ce qui introduit la date d'effet dans l'en-tête du dossier. */
+  dateDEffet: string;
   ouvertureExplication: string;
   /** Quand on retombe sur un dossier déjà ouvert plutôt que d'en créer un second. */
   dejaOuvert: string;
@@ -63,12 +66,16 @@ export interface LibelleDossier {
   motifAttendu: string;
 }
 
+export const REFUS_DATE_D_ARRIVEE =
+  "Cette date d'arrivée n'existe pas. Corrigez-la, ou laissez le champ vide.";
+
 export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
   ONBOARDING: {
     nom: "Arrivée",
     ouvrir: "Préparer l'arrivée",
     aideOuverture:
       "Ouvrir un dossier d'arrivée et calculer les accès à donner, système par système. Rien n'est exécuté.",
+    dateDEffet: "arrivée le",
     ouvertureExplication:
       "Un dossier s'ouvre avec la liste des accès à donner. Rien n'est exécuté tant que vous n'avez pas confirmé le plan.",
     dejaOuvert:
@@ -108,6 +115,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     ouvrir: "Préparer le départ",
     aideOuverture:
       "Ouvrir un dossier de départ et calculer les accès à retirer, système par système. Rien n'est exécuté.",
+    dateDEffet: "fin de mission au",
     ouvertureExplication:
       "Un dossier s'ouvre avec la liste des accès à retirer. Rien n'est exécuté. Il vous restera à confirmer le plan, puis à cocher les étapes.",
     dejaOuvert:
@@ -183,4 +191,10 @@ export const LIBELLE_ACTEUR: Record<Acteur, string> = {
   OPERATOR: "un opérateur",
   SUBJECT: "la personne concernée",
   DELEGATE: "un délégué",
+};
+
+export const LIBELLE_NATURE: Record<StepNature, string> = {
+  ACTION: "geste",
+  NOTIFICATION: "notification",
+  VERIFICATION: "vérification",
 };
