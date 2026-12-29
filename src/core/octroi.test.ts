@@ -103,12 +103,12 @@ describe("un profil ne s'applique que si tout ce qu'il désigne existe et se val
     expect(horsListe[0]?.motif).toContain("connectors.github.organisations");
 
     const cleEnTrop = verifierProfils(
-      [profil("developpeur", [{ system: "github", scope: { ...MEMBRE, equipe: "socle" } }])],
+      [profil("developpeur", [{ system: "github", scope: { ...MEMBRE, equipes: "socle" } }])],
       CATALOGUE,
     );
 
     expect(cleEnTrop).toHaveLength(1);
-    expect(cleEnTrop[0]?.motif).toContain("equipe");
+    expect(cleEnTrop[0]?.motif).toContain("equipes");
     // Le refus dit quoi corriger, et non ce que le schéma attendait : personne ne
     // relit un profil pour y chercher une clé qu'on ne nomme pas.
     expect(cleEnTrop[0]?.motif).toContain("faute de frappe");
@@ -162,7 +162,7 @@ describe("un profil ne s'applique que si tout ce qu'il désigne existe et se val
       [
         profil("developpeur", [{ system: "github", scope: MEMBRE }]),
         profil("visiteur", [{ system: "gitlab", scope: MEMBRE }]),
-        profil("stagiaire", [{ system: "github", scope: { ...MEMBRE, equipe: "socle" } }]),
+        profil("stagiaire", [{ system: "github", scope: { ...MEMBRE, equipes: "socle" } }]),
       ],
       CATALOGUE,
     );

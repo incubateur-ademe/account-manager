@@ -87,13 +87,20 @@ const RUNBOOK_ARCHIVAGE =
 const RUNBOOK_LECTURE =
   "Vérifier que le jeton de lecture n'a pas expiré, qu'il couvre les organisations déclarées et tous leurs dépôts avec Metadata en lecture, et que son compte en est toujours propriétaire. La collecte se relance par « pnpm sync ».";
 
+const RUNBOOK_OCTROI_EQUIPE =
+  "Ajouter la personne depuis l'onglet Members de l'équipe, avec le rôle Member. Quelqu'un qui n'est pas encore dans l'organisation reçoit une invitation, et rejoint l'équipe en l'acceptant.";
+
+/* GitHub compte parmi les membres d'une équipe ceux de ses équipes enfants. */
+const RUNBOOK_RETRAIT_EQUIPE =
+  "Retirer la personne depuis l'onglet Members de l'équipe, et de ses équipes enfants si elle y figure. Elle reste membre de l'organisation.";
+
 const RUNBOOK_OCTROI =
   "Inviter la personne dans Settings > People de l'organisation, avec le rôle demandé. Vérifier ensuite qu'elle figure parmi les membres avec ce rôle, ou parmi les invitations en attente, qui valent accès accordé.";
 
 /**
- * Strict, et sans clé facultative : dans un profil écrit à la main, une clé inconnue
- * est une faute de frappe, et une faute de frappe ignorée en silence donne un octroi
- * qui ne fait pas ce que son auteur croit avoir écrit.
+ * Strict : dans un profil écrit à la main, une clé inconnue est une faute de frappe, et
+ * une faute de frappe ignorée en silence donne un octroi qui ne fait pas ce que son
+ * auteur croit avoir écrit.
  *
  * L'organisation reste une chaîne libre plutôt qu'une énumération : les organisations
  * suivies sont déclarées dans la politique, donc inconnues à la compilation. Qu'une
@@ -111,9 +118,18 @@ const SCOPE = z.strictObject({
     }),
   role: z.enum(["member", "admin"]).meta({
     description:
-      "Rôle dans l'organisation. « admin » porte sur l'organisation entière, ses dépôts et ses membres compris.",
+      "Rôle dans l'organisation. « admin » porte sur l'organisation entière, ses dépôts et ses membres compris. Avec une équipe, seul « member » est accepté.",
     examples: ["member"],
   }),
+  equipe: z
+    .string()
+    .regex(/^[a-z0-9_-]+$/u)
+    .optional()
+    .meta({
+      description:
+        "Équipe à rejoindre, par l'identifiant court que porte son adresse sur GitHub. Sans équipe, l'octroi porte sur l'organisation.",
+      examples: ["developpeurs"],
+    }),
 });
 
 export type ScopeGithub = z.infer<typeof SCOPE>;
@@ -144,14 +160,30 @@ export function examinerScopeGithub(
   organisations: readonly string[],
 ): (scope: unknown) => ExamenDeScope {
   return (scope) => {
-    const { organisation, role } = scope as ScopeGithub;
+    const { organisation, role, equipe } = scope as ScopeGithub;
+    const refus = organisations.includes(organisation)
+      ? []
+      : [
+          `scope.organisation : « ${organisation} » ne figure pas parmi les organisations déclarées sous connectors.github.organisations (${organisations.join(", ")}).`,
+        ];
+
+    if (equipe !== undefined) {
+      return {
+        refus:
+          role === "member"
+            ? refus
+            : [
+                ...refus,
+                `scope.role : une équipe se rejoint avec le rôle « member ». Retirez l'équipe pour donner le rôle « ${role} » sur l'organisation.`,
+              ],
+        risque: risqueDuRole(role),
+        libelle: `une place dans l'équipe ${equipe} de l'organisation ${organisation}`,
+        cible: `equipe:${organisation}#${equipe}`,
+      };
+    }
 
     return {
-      refus: organisations.includes(organisation)
-        ? []
-        : [
-            `scope.organisation : « ${organisation} » ne figure pas parmi les organisations déclarées sous connectors.github.organisations (${organisations.join(", ")}).`,
-          ],
+      refus,
       risque: risqueDuRole(role),
       libelle: `le rôle ${role} sur l'organisation ${organisation}`,
       // L'organisation seule : une place d'un rôle et une place d'un autre sont la même
@@ -655,6 +687,15 @@ export async function collecter(
 // ---------------------------------------------------------------------------
 
 const ACTION_OCTROI = "inviter-dans-l-organisation";
+const ACTION_OCTROI_EQUIPE = "ajouter-a-l-equipe";
+
+function rolesReleves(role: string): string[] {
+  return [role, `invite:${role === "member" ? "direct_member" : role}`];
+}
+
+function adresseDeLEquipe(organisation: string, equipe: string): string {
+  return `https://github.com/orgs/${organisation}/teams/${equipe}`;
+}
 
 /**
  * La fenêtre pendant laquelle un octroi se défait sans dommage, déclarée une fois et
@@ -669,8 +710,8 @@ const REVERSIBLE_MS = REVERSIBLE_JOURS * 24 * 60 * 60_000;
 /**
  * Les étapes qu'un accès de profil ouvre sur GitHub, décidées sans rien lire.
  *
- * Une seule étape par accès : un scope nomme une organisation et un rôle, et un profil
- * qui vise deux organisations porte deux accès.
+ * Une seule étape par accès : un scope nomme une organisation ou une équipe, et un profil
+ * qui en vise deux porte deux accès.
  *
  * Deux choses la font dégrader en manuel, et elles ne se confondent pas. Sans jeton
  * d'écriture, aucune voie automatique n'existe, et l'étape doit dire exactement ce que
@@ -684,7 +725,7 @@ export function planifierOctroiGithub(
   sujet: SubjectRef,
   ecriturePossible: boolean,
 ): readonly PlannedStep[] {
-  const { organisation, role } = scope;
+  const { organisation, role, equipe } = scope;
   const qui = sujet.kind === "person" ? sujet.username : sujet.key;
   const compte = sujet.kind === "person" ? (sujet.handles?.["github"] ?? null) : null;
   const auto = ecriturePossible && compte !== null;
@@ -693,6 +734,32 @@ export function planifierOctroiGithub(
     compte === null
       ? ` Aucun identifiant GitHub sûr n'est connu pour ${qui}. C'est à l'opérateur de désigner le compte.`
       : ` Aucune voie automatique n'est praticable, il manque : ${CREDENTIAL_ADMIN}.`;
+
+  if (equipe !== undefined) {
+    return [
+      {
+        systemKey: "github",
+        capability: "grant",
+        tier: auto ? "auto" : "manual",
+        action: ACTION_OCTROI_EQUIPE,
+        label: `Ajouter ${qui}${compte === null ? "" : ` (compte ${compte})`} à l'équipe ${equipe} de l'organisation ${organisation}`,
+        params: { organisation, equipe, role, beneficiaire: qui, compte },
+        riskLevel: risqueDuRole(role),
+        expectedState: { membre: true, role },
+        idempotencyKey: `github:${organisation}#${equipe}:grant:${qui}`,
+        ...(auto
+          ? { reversibleForDays: REVERSIBLE_JOURS }
+          : {
+              manual: {
+                title: `Ajouter ${qui} à l'équipe ${equipe} de ${organisation}`,
+                runbook: `${RUNBOOK_OCTROI_EQUIPE}${pourquoi}`,
+                deeplink: adresseDeLEquipe(organisation, equipe),
+                doneWhen: `${qui} figure parmi les membres de l'équipe ${equipe}, ou une invitation en attente de l'organisation inclut cette équipe.`,
+              },
+            }),
+      },
+    ];
+  }
 
   return [
     {
@@ -727,6 +794,7 @@ export function planifierOctroiGithub(
 
 interface CibleDOctroi {
   organisation: string;
+  equipe?: string;
   compte: string;
   role: string;
 }
@@ -740,7 +808,7 @@ interface CibleDOctroi {
  * serait exactement la ressemblance sur laquelle ce produit refuse d'agir.
  */
 function cibleDOctroi(step: PlannedStep): CibleDOctroi | null {
-  if (step.action !== ACTION_OCTROI) {
+  if (step.action !== ACTION_OCTROI && step.action !== ACTION_OCTROI_EQUIPE) {
     return null;
   }
 
@@ -758,11 +826,24 @@ function cibleDOctroi(step: PlannedStep): CibleDOctroi | null {
     return null;
   }
 
-  return { organisation, compte, role };
+  if (step.action === ACTION_OCTROI) {
+    return { organisation, compte, role };
+  }
+
+  const equipe = step.params["equipe"];
+  // Sans l'équipe, le même chemin viserait l'organisation entière.
+  return typeof equipe === "string" && equipe.length > 0
+    ? { organisation, equipe, compte, role }
+    : null;
 }
 
-function cheminDAppartenance(cible: { organisation: string; compte: string }): string {
-  return `/orgs/${encodeURIComponent(cible.organisation)}/memberships/${encodeURIComponent(cible.compte)}`;
+function cheminDAppartenance(cible: {
+  organisation: string;
+  equipe?: string;
+  compte: string;
+}): string {
+  const equipe = cible.equipe === undefined ? "" : `/teams/${encodeURIComponent(cible.equipe)}`;
+  return `/orgs/${encodeURIComponent(cible.organisation)}${equipe}/memberships/${encodeURIComponent(cible.compte)}`;
 }
 
 export interface ReponseGithub {
@@ -827,7 +908,7 @@ const ETATS_PRESENTS: readonly string[] = ["active", "pending"];
 export function interpreterAppartenance(
   statut: number,
   corps: unknown,
-  attendu: { role: string },
+  attendu: { role: string | null },
 ): PrecheckResult {
   // Ni membre, ni invité : il reste quelque chose à faire, et c'est le seul cas où
   // l'écriture est sûre de n'écraser aucun rôle en place.
@@ -844,7 +925,11 @@ export function interpreterAppartenance(
 
   const lue = appartenanceLue(corps);
 
-  if (lue.etat !== null && ETATS_PRESENTS.includes(lue.etat) && lue.role === attendu.role) {
+  if (
+    lue.etat !== null &&
+    ETATS_PRESENTS.includes(lue.etat) &&
+    (attendu.role === null || lue.role === attendu.role)
+  ) {
     return { state: "ALREADY_PRESENT" };
   }
 
@@ -877,7 +962,11 @@ export async function constaterAppartenance(
 
   const { statut, corps } = await sonder(cheminDAppartenance(cible));
 
-  return interpreterAppartenance(statut, corps, { role: cible.role });
+  // GitHub rend un propriétaire de l'organisation « maintainer » de toutes ses équipes : le
+  // rôle lu ne dit rien de la place demandée, et le réécrire rétrograderait un responsable.
+  return interpreterAppartenance(statut, corps, {
+    role: cible.equipe === undefined ? cible.role : null,
+  });
 }
 
 function messageDuCorps(corps: unknown): string | null {
@@ -902,7 +991,12 @@ function reprenable(statut: number): boolean {
  * invitation, et l'évidence le dit en toutes lettres : sans quoi le dossier annoncerait
  * un accès ouvert que personne n'a encore accepté.
  */
-export function interpreterOctroi(statut: number, corps: unknown, maintenant: Date): StepOutcome {
+export function interpreterOctroi(
+  statut: number,
+  corps: unknown,
+  maintenant: Date,
+  equipe?: string,
+): StepOutcome {
   if (statut < 200 || statut >= 300) {
     const dit = messageDuCorps(corps);
 
@@ -917,11 +1011,15 @@ export function interpreterOctroi(statut: number, corps: unknown, maintenant: Da
   const role = lue.role ?? "inconnu";
 
   const evidence =
-    lue.etat === "pending"
-      ? `Invitation envoyée avec le rôle ${role}. Elle reste en attente tant que la personne ne l'a pas acceptée, et c'est déjà un accès accordé.`
-      : lue.etat === "active"
-        ? `Adhésion active avec le rôle ${role}.`
-        : `GitHub a répondu ${statut} sans état lisible. L'écriture a eu lieu, l'état constaté reste à vérifier.`;
+    equipe !== undefined && lue.etat === "pending"
+      ? `Invitation envoyée. La personne rejoint l'équipe ${equipe} en l'acceptant.`
+      : equipe !== undefined && lue.etat === "active"
+        ? `Membre de l'équipe ${equipe}.`
+        : lue.etat === "pending"
+          ? `Invitation envoyée avec le rôle ${role}. Elle reste en attente tant que la personne ne l'a pas acceptée, et c'est déjà un accès accordé.`
+          : lue.etat === "active"
+            ? `Adhésion active avec le rôle ${role}.`
+            : `GitHub a répondu ${statut} sans état lisible. L'écriture a eu lieu, l'état constaté reste à vérifier.`;
 
   return {
     state: "SUCCEEDED",
@@ -952,15 +1050,17 @@ export async function executerOctroi(
     throw new Error(REFUS_SIMULATION);
   }
 
+  const runbook = step.action === ACTION_OCTROI_EQUIPE ? RUNBOOK_OCTROI_EQUIPE : RUNBOOK_OCTROI;
+
   if (!ecriturePossible) {
     return {
       state: "FAILED",
-      error: `${CREDENTIAL_ADMIN} n'est pas configuré, aucune écriture n'est possible sur les membres de l'organisation. L'étape est à faire à la main. ${RUNBOOK_OCTROI}`,
+      error: `${CREDENTIAL_ADMIN} n'est pas configuré, aucune écriture n'est possible sur les membres de l'organisation. L'étape est à faire à la main. ${runbook}`,
       retryable: false,
     };
   }
 
-  if (step.action !== ACTION_OCTROI) {
+  if (step.action !== ACTION_OCTROI && step.action !== ACTION_OCTROI_EQUIPE) {
     return {
       state: "FAILED",
       error: `Le connecteur GitHub ne sait pas exécuter l'action « ${step.action} », qui ne vient pas de lui. La reprendre telle quelle échouerait de la même façon.`,
@@ -973,7 +1073,7 @@ export async function executerOctroi(
   if (!cible) {
     return {
       state: "FAILED",
-      error: `Cette étape ne désigne aucun compte GitHub sûr. C'est à l'opérateur de désigner qui inviter. ${RUNBOOK_OCTROI}`,
+      error: `Cette étape ne désigne aucun compte GitHub sûr. C'est à l'opérateur de désigner qui inviter. ${runbook}`,
       retryable: false,
     };
   }
@@ -987,7 +1087,7 @@ export async function executerOctroi(
     return { state: "FAILED", error: message(cause), retryable: true };
   }
 
-  return interpreterOctroi(reponse.statut, reponse.corps, ctx.now);
+  return interpreterOctroi(reponse.statut, reponse.corps, ctx.now, cible.equipe);
 }
 
 // ---------------------------------------------------------------------------
@@ -995,9 +1095,10 @@ export async function executerOctroi(
 // ---------------------------------------------------------------------------
 
 const ACTION_RETRAIT = "retirer-de-l-organisation";
+const ACTION_RETRAIT_EQUIPE = "retirer-de-l-equipe";
 
-/** L'identifiant d'un compte. Une invitation porte le sien, qui n'en désigne aucun. */
-const COMPTE = /^\d+$/u;
+/** L'identifiant d'un compte ou d'une équipe. Une invitation porte le sien, qui n'en désigne aucun. */
+const IDENTIFIANT = /^\d+$/u;
 
 type Personne = Extract<SubjectRef, { kind: "person" }>;
 
@@ -1047,7 +1148,7 @@ export function planifierRetraitGithub(
     const siege = plusieurs ? undefined : vus[0];
     const role = siege ? roleDuSiege(siege.role) : null;
     const parAdresse = siege?.identityExternalId.startsWith("email:") ?? false;
-    const invitation = siege !== undefined && !COMPTE.test(siege.identityExternalId);
+    const invitation = siege !== undefined && !IDENTIFIANT.test(siege.identityExternalId);
     const compte = siege && !parAdresse ? (siege.identityHandle ?? null) : null;
     const nom = ({ identityHandle, identityExternalId }: ObservedAccess) =>
       identityHandle ?? identityExternalId;
@@ -1138,7 +1239,7 @@ function cibleDeRetrait(step: PlannedStep): CibleDeRetrait | null {
     typeof identifiant !== "string" ||
     typeof role !== "string" ||
     [organisation, role].some((valeur) => valeur.length === 0) ||
-    !COMPTE.test(identifiant)
+    !IDENTIFIANT.test(identifiant)
   ) {
     return null;
   }
@@ -1153,7 +1254,7 @@ function cibleDeRetrait(step: PlannedStep): CibleDeRetrait | null {
  * pour absent de l'organisation, et l'étape se solderait sur quelqu'un qui en est toujours
  * membre. `null` dit que le compte n'existe plus.
  */
-async function loginActuel(sonder: Sonde, cible: CibleDeRetrait): Promise<string | null> {
+async function loginActuel(sonder: Sonde, cible: { identifiant: string }): Promise<string | null> {
   const { statut, corps } = await sonder(`/user/${cible.identifiant}`);
   if (statut === 404) {
     return null;
@@ -1317,6 +1418,219 @@ export async function executerRetrait(
 }
 
 /**
+ * L'étape qui retire une seule place : une équipe quand l'accès en est une, l'organisation
+ * sinon. Un dépôt n'a pas de voie ici, et le socle écrit alors l'étape à la main.
+ */
+export function planifierRetraitPrecisGithub(
+  organisations: readonly string[],
+  acces: ObservedAccess,
+  sujet: Personne,
+  ecriturePossible: boolean,
+): readonly PlannedStep[] {
+  const ressource = acces.resourceExternalId ?? "";
+  if (organisations.includes(ressource)) {
+    return planifierRetraitGithub([ressource], { ...sujet, acces: [acces] }, ecriturePossible);
+  }
+
+  const [organisation = "", equipe = "", ...reste] = ressource.split("#");
+  if (!organisations.includes(organisation) || !IDENTIFIANT.test(equipe) || reste.length > 0) {
+    return [];
+  }
+
+  const { username } = sujet;
+  const nom = acces.resourceLabel ?? `Équipe ${equipe}`;
+  const compte = acces.identityHandle ?? acces.identityExternalId;
+  const compteSur = IDENTIFIANT.test(acces.identityExternalId);
+  const auto = compteSur && ecriturePossible;
+  const raison = compteSur
+    ? ` Aucune voie automatique n'est praticable, il manque : ${CREDENTIAL_ADMIN}.`
+    : " Le compte n'a pas d'identifiant GitHub relevé.";
+
+  return [
+    {
+      systemKey: "github",
+      capability: "revoke",
+      tier: auto ? "auto" : "manual",
+      action: ACTION_RETRAIT_EQUIPE,
+      label: `Retirer ${username} (compte ${compte}) de « ${nom} », organisation ${organisation}`,
+      params: { organisation, equipe, username, identifiant: acces.identityExternalId },
+      riskLevel: "medium",
+      expectedState: { membre: false },
+      idempotencyKey: `github:${organisation}#${equipe}:revoke:${username}`,
+      ...(auto
+        ? {}
+        : {
+            manual: {
+              title: `Retirer ${username} de « ${nom} »`,
+              runbook: `${RUNBOOK_RETRAIT_EQUIPE}${raison}`,
+              deeplink: `https://github.com/orgs/${organisation}/teams`,
+              doneWhen: `${compte} n'apparaît plus dans les membres de « ${nom} ».`,
+            },
+          }),
+    },
+  ];
+}
+
+interface CibleDeRetraitDEquipe {
+  organisation: string;
+  equipe: string;
+  identifiant: string;
+}
+
+function cibleDeRetraitDEquipe(step: PlannedStep): CibleDeRetraitDEquipe | null {
+  const { organisation, equipe, identifiant } = step.params;
+
+  return step.action === ACTION_RETRAIT_EQUIPE &&
+    typeof organisation === "string" &&
+    organisation.length > 0 &&
+    typeof equipe === "string" &&
+    IDENTIFIANT.test(equipe) &&
+    typeof identifiant === "string" &&
+    IDENTIFIANT.test(identifiant)
+    ? { organisation, equipe, identifiant }
+    : null;
+}
+
+/**
+ * L'adresse de l'équipe par ses identifiants numériques, une équipe se renommant comme un
+ * compte. Elle est relue à chaque fois : GitHub rend le même 404 pour une personne absente
+ * et pour une équipe que le jeton ne voit pas, et une absence n'est sûre qu'une fois
+ * l'équipe vue.
+ */
+async function cheminDeLEquipe(sonder: Sonde, cible: CibleDeRetraitDEquipe): Promise<string> {
+  const deLOrganisation = `/orgs/${encodeURIComponent(cible.organisation)}`;
+  const lue = await sonder(deLOrganisation);
+  const id =
+    lue.statut === 200 && typeof lue.corps === "object" && lue.corps !== null
+      ? (lue.corps as Record<string, unknown>)["id"]
+      : null;
+  if (typeof id !== "number") {
+    throw new GithubError(
+      deLOrganisation,
+      `${lue.statut} : l'organisation n'a pas pu être relue, rien n'est décidé dessus`,
+    );
+  }
+
+  const chemin = `/organizations/${id}/team/${cible.equipe}`;
+  const { statut } = await sonder(chemin);
+  if (statut !== 200) {
+    throw new GithubError(
+      chemin,
+      `${statut} : l'équipe n'a pas pu être relue. Vérifiez qu'elle existe encore et que ${CREDENTIAL_ADMIN} couvre ${cible.organisation}.`,
+    );
+  }
+
+  return chemin;
+}
+
+type PlaceDansLEquipe = { presente: false } | { presente: true; chemin: string };
+
+async function placeDansLEquipe(
+  sonder: Sonde,
+  cible: CibleDeRetraitDEquipe,
+): Promise<PlaceDansLEquipe> {
+  const login = await loginActuel(sonder, cible);
+  if (login === null) {
+    return { presente: false };
+  }
+
+  const chemin = `${await cheminDeLEquipe(sonder, cible)}/memberships/${encodeURIComponent(login)}`;
+  const { statut, corps } = await sonder(chemin);
+  if (statut === 404) {
+    return { presente: false };
+  }
+
+  const { etat } = appartenanceLue(corps);
+  if (statut !== 200 || etat === null || !ETATS_PRESENTS.includes(etat)) {
+    throw new GithubError(
+      chemin,
+      `${statut} : l'appartenance à l'équipe n'a pas pu être constatée, rien n'est décidé dessus`,
+    );
+  }
+
+  return { presente: true, chemin };
+}
+
+export async function constaterRetraitDEquipe(
+  sonder: Sonde,
+  step: PlannedStep,
+): Promise<PrecheckResult> {
+  const cible = cibleDeRetraitDEquipe(step);
+  if (!cible) {
+    return { state: "READY" };
+  }
+
+  const place = await placeDansLEquipe(sonder, cible);
+  return { state: place.presente ? "READY" : "ALREADY_ABSENT" };
+}
+
+export async function executerRetraitDEquipe(
+  sonder: Sonde,
+  supprimer: Suppression,
+  ecriturePossible: boolean,
+  step: PlannedStep,
+  ctx: RunContext,
+): Promise<StepOutcome> {
+  if (ctx.dryRun) {
+    throw new Error(REFUS_SIMULATION);
+  }
+
+  if (!ecriturePossible) {
+    return {
+      state: "FAILED",
+      error: `${CREDENTIAL_ADMIN} n'est pas configuré, aucune écriture n'est possible sur les membres d'une équipe. L'étape est à faire à la main. ${RUNBOOK_RETRAIT_EQUIPE}`,
+      retryable: false,
+    };
+  }
+
+  const cible = cibleDeRetraitDEquipe(step);
+  if (!cible) {
+    return {
+      state: "FAILED",
+      error: `Cette étape ne désigne pas une équipe et un compte. Elle est à faire à la main. ${RUNBOOK_RETRAIT_EQUIPE}`,
+      retryable: false,
+    };
+  }
+
+  try {
+    const place = await placeDansLEquipe(sonder, cible);
+    if (!place.presente) {
+      return { state: "ALREADY_ABSENT" };
+    }
+
+    const { statut, corps } = await supprimer(place.chemin);
+    const accepte = statut >= 200 && statut < 300;
+    // GitHub répond aussi 404 quand le droit manque : seule la relecture dit si la place est
+    // libérée.
+    if (accepte || statut === 404) {
+      if ((await placeDansLEquipe(sonder, cible)).presente) {
+        return {
+          state: "FAILED",
+          error: `GitHub a ${accepte ? "accepté le retrait" : "répondu 404 au retrait"}, mais la personne figure encore dans l'équipe. L'étape est à finir à la main. ${RUNBOOK_RETRAIT_EQUIPE}`,
+          retryable: false,
+        };
+      }
+      return accepte
+        ? {
+            state: "SUCCEEDED",
+            evidence: "Retiré de l'équipe. La place dans l'organisation reste en l'état.",
+          }
+        : { state: "ALREADY_ABSENT" };
+    }
+
+    const dit = messageDuCorps(corps);
+    return {
+      state: "FAILED",
+      error: `GitHub a répondu ${statut}${dit === null ? "" : ` : ${dit}`}`,
+      retryable: reprenable(statut),
+    };
+  } catch (cause: unknown) {
+    // Une panne ne dit rien de l'écriture : la reprise repassera par le précheck.
+    return { state: "FAILED", error: message(cause), retryable: true };
+  }
+}
+
+/**
  * Un appel unitaire qui rend le statut au lieu de lever dessus : ce qu'une lecture
  * d'appartenance doit décider tient dans le code de retour, un 404 y disant « personne
  * n'est là » et non « la lecture a échoué ».
@@ -1426,7 +1740,7 @@ export const CONTRAT_GITHUB: ConnectorContract = {
       id: CREDENTIAL_ADMIN,
       source: "env",
       scopeNote:
-        "Jeton fine-grained restreint aux mêmes organisations, mais porteur de l'écriture sur leurs membres. Il sait inviter, changer un rôle et retirer. Distinct du jeton de lecture pour que la collecte nocturne n'en dispose jamais.",
+        "Jeton fine-grained restreint aux mêmes organisations, mais porteur de l'écriture sur leurs membres. Il sait inviter, changer un rôle et retirer, dans l'organisation comme dans ses équipes. Distinct du jeton de lecture pour que la collecte nocturne n'en dispose jamais.",
       nominative: false,
     },
   ],
@@ -1527,12 +1841,34 @@ export function creerGithub(lireConfig: () => ConfigGithub): Connector {
     planifierOctroi: (scope, sujet) =>
       planifierOctroiGithub(scope as ScopeGithub, sujet, Boolean(env.GITHUB_ADMIN_TOKEN)),
 
+    planifierRetrait: (acces, sujet) =>
+      sujet.kind === "person"
+        ? planifierRetraitPrecisGithub(
+            lireConfig().organisations,
+            acces,
+            sujet,
+            Boolean(env.GITHUB_ADMIN_TOKEN),
+          )
+        : [],
+
     // Une invitation en attente est un accès accordé, que la collecte range sous
     // `invite:` et sous le vocabulaire des invitations, où un membre s'écrit direct_member.
     // Un administrateur tient aussi l'accès d'un membre : une promotion se fait hors de
     // l'outil, le précheck refusant tout changement de rôle.
     accesDeLOctroi: ({ action, params }) => {
-      const { organisation, role } = params;
+      const { organisation, role, equipe } = params;
+      if (action === ACTION_OCTROI_EQUIPE) {
+        // Par son adresse : la collecte range une équipe sous son identifiant numérique, que
+        // le modèle ne connaît pas. Un responsable de l'équipe en est aussi membre.
+        return typeof organisation === "string" && typeof equipe === "string"
+          ? {
+              ressource: { url: adresseDeLEquipe(organisation, equipe) },
+              parent: { externalId: organisation, couverts: rolesReleves("member") },
+              roles: ["member", "maintainer"],
+              couverts: ["member"],
+            }
+          : undefined;
+      }
       if (
         action !== ACTION_OCTROI ||
         typeof organisation !== "string" ||
@@ -1543,21 +1879,28 @@ export function creerGithub(lireConfig: () => ConfigGithub): Connector {
       const tenants = role === "member" ? ["member", "admin"] : [role];
       return {
         ressource: { externalId: organisation },
-        roles: tenants.flatMap((tenant) => [
-          tenant,
-          `invite:${tenant === "member" ? "direct_member" : tenant}`,
-        ]),
+        roles: tenants.flatMap(rolesReleves),
+        couverts: (role === "admin" ? ["member", "admin"] : [role]).flatMap(rolesReleves),
       };
     },
 
-    precheck: (step) =>
-      step.action === ACTION_RETRAIT
-        ? constaterRetrait(sonder, sonderEnLecture, step)
-        : constaterAppartenance(sonder, step),
+    precheck: (step) => {
+      if (step.action === ACTION_RETRAIT) {
+        return constaterRetrait(sonder, sonderEnLecture, step);
+      }
+      return step.action === ACTION_RETRAIT_EQUIPE
+        ? constaterRetraitDEquipe(sonder, step)
+        : constaterAppartenance(sonder, step);
+    },
 
-    execute: (step, ctx) =>
-      step.action === ACTION_RETRAIT
-        ? executerRetrait(sonder, supprimer, Boolean(env.GITHUB_ADMIN_TOKEN), step, ctx)
-        : executerOctroi(ecrire, Boolean(env.GITHUB_ADMIN_TOKEN), step, ctx),
+    execute: (step, ctx) => {
+      const ecriturePossible = Boolean(env.GITHUB_ADMIN_TOKEN);
+      if (step.action === ACTION_RETRAIT) {
+        return executerRetrait(sonder, supprimer, ecriturePossible, step, ctx);
+      }
+      return step.action === ACTION_RETRAIT_EQUIPE
+        ? executerRetraitDEquipe(sonder, supprimer, ecriturePossible, step, ctx)
+        : executerOctroi(ecrire, ecriturePossible, step, ctx);
+    },
   };
 }

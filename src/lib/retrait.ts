@@ -52,6 +52,7 @@ interface AccesRetire {
   systeme: string;
   externalId: string;
   label: string;
+  url: string | null;
 }
 
 export interface RetraitsDuModele {
@@ -92,7 +93,7 @@ export async function retraitsDuModele(
       select: {
         id: true,
         role: true,
-        resource: { select: { externalId: true, label: true } },
+        resource: { select: { externalId: true, label: true, url: true } },
         externalIdentity: {
           select: {
             id: true,
@@ -179,6 +180,7 @@ export async function retraitsDuModele(
       systeme: externalIdentity.provider,
       externalId: resource.externalId,
       label: resource.label,
+      url: resource.url,
     })),
   };
 }
@@ -199,7 +201,11 @@ export function ouverturesRetirees(
     )?.accesDeLOctroi?.(etape);
     // Un connecteur qui ne nomme pas la ressource ouverte ne permet pas d'écarter la collision.
     const retire = vises.find(
-      (vise) => vise.systeme === etape.systemKey && (!ouvert || designe(ouvert.ressource, vise)),
+      (vise) =>
+        vise.systeme === etape.systemKey &&
+        (!ouvert ||
+          designe(ouvert.ressource, vise) ||
+          (ouvert.parent !== undefined && designe(ouvert.parent, vise))),
     );
 
     return retire

@@ -34,7 +34,7 @@ interface FicheEnBase {
   /** Les systèmes où un compte de la personne est encore observé. */
   comptes: string[];
   /** Les accès encore vivants, quand le scénario les distingue. */
-  acces?: { provider: string; ressource: string; role: string; compte?: string }[];
+  acces?: { provider: string; ressource: string; role: string; compte?: string; url?: string }[];
 }
 
 interface EtapeEnBase {
@@ -43,6 +43,7 @@ interface EtapeEnBase {
   state: string;
   validation: string;
   executedAt: Date | null;
+  confirmedAt?: Date;
   caseKind: string;
   caseState: string;
   username: string;
@@ -208,7 +209,8 @@ vi.mock("@/lib/db", async () => {
       }: {
         where: {
           state: string;
-          executedAt: { not: null };
+          executedAt?: { not: null };
+          plan?: { confirmedAt: { not: null }; accessCase: { kind: string } };
           validation: { notIn: string[] };
           // Honorée par ce double et non ignorée : la production l'envoie pour écarter ce
           // qu'aucun relevé ne rendra, et un double qui la laisserait passer rendrait
@@ -222,7 +224,11 @@ vi.mock("@/lib/db", async () => {
             .filter(
               (etape) =>
                 etape.state === where.state &&
-                etape.executedAt !== where.executedAt.not &&
+                (!where.executedAt || etape.executedAt !== null) &&
+                (!where.plan ||
+                  (etape.confirmedAt !== undefined &&
+                    etape.ancrage !== "geste" &&
+                    etape.caseKind === where.plan.accessCase.kind)) &&
                 !where.validation.notIn.includes(etape.validation) &&
                 (where.engagementKey !== null || etape.engagementKey === undefined) &&
                 where.capability.in.includes(capaciteDe(etape)),
@@ -248,10 +254,10 @@ vi.mock("@/lib/db", async () => {
                         acces.provider === provider &&
                         (acces.compte ?? COMPTE_PAR_DEFAUT) === compte,
                     )
-                    .map(({ ressource: externalId, role }) => ({
+                    .map(({ ressource: externalId, role, url = null }) => ({
                       vanishedAt: null,
                       role,
-                      resource: { externalId, label: `${externalId}, osc-fr1` },
+                      resource: { externalId, label: `${externalId}, osc-fr1`, url },
                     })),
                 })),
               };
@@ -264,9 +270,10 @@ vi.mock("@/lib/db", async () => {
                 executedAt: etape.executedAt,
                 plan:
                   etape.ancrage === "geste"
-                    ? { accessCaseId: null, accessCase: null, subject: personne }
+                    ? { accessCaseId: null, confirmedAt: null, accessCase: null, subject: personne }
                     : {
                         accessCaseId: etape.dossier ?? dossierDe(etape),
+                        confirmedAt: etape.confirmedAt ?? null,
                         accessCase: {
                           kind: etape.caseKind,
                           state: etape.caseState,
@@ -282,10 +289,11 @@ vi.mock("@/lib/db", async () => {
       findMany: () =>
         Promise.resolve(
           base.fiches.flatMap(({ acces = [] }) =>
-            acces.map(({ provider, ressource: externalId }) => ({
+            acces.map(({ provider, ressource: externalId, url = null }) => ({
               provider,
               externalId,
               label: `${externalId}, osc-fr1`,
+              url,
             })),
           ),
         ),
@@ -959,14 +967,115 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     await lancer(perimetre(), true);
     expect(dementis()).toHaveLength(1);
 
+    // When un modèle trouve l'accès déjà en place, then seul un plan confirmé après le retrait
+    // referme le démenti
+    const trouver = (application: string, quand: number): EtapeEnBase => ({
+      ...rouvrir(application, quand),
+      state: "ALREADY_PRESENT",
+      executedAt: null,
+      confirmedAt: new Date(RETRAIT_DAOUT.getTime() + quand),
+    });
+    base.etapes.push(trouver("annuaire", 3_600_000), trouver("friches", -3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    const dejaEnPlace = trouver("friches", 3_600_000);
+    base.etapes.push(dejaEnPlace);
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+    base.etapes.splice(base.etapes.indexOf(dejaEnPlace), 1);
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
     // When un autre modèle rouvre la même application après, then il se referme
     base.etapes.push(rouvrir("friches", 3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // Given le même enchaînement sur une équipe, relevée sous son numéro et rouverte par son nom
+    const equipe = "https://github.com/orgs/incubateur-ademe/teams/coeur";
+    base.fiches[0]?.comptes.push("github");
+    base.fiches[0]?.acces?.push({
+      provider: "github",
+      ressource: "incubateur-ademe#77",
+      role: "member",
+      url: equipe,
+    });
+    base.relectures.push({ provider: "github", startedAt: new Date("2026-08-28T01:00:00Z") });
+    base.etapes.push({
+      ...retrait,
+      systemKey: "github",
+      dossier: "sortie-equipe",
+      params: accesRetireEcrit({
+        ressource: "incubateur-ademe#77",
+        compte: COMPTE_PAR_DEFAUT,
+        role: "member",
+        gardes: [],
+      }),
+    });
+    const rejoindre = (slug: string): EtapeEnBase => ({
+      ...rouvrir(slug, 3_600_000),
+      systemKey: "github",
+      action: "ajouter-a-l-equipe",
+      params: { organisation: "incubateur-ademe", equipe: slug, role: "member" },
+    });
+
+    // Then rejoindre une autre équipe ne le referme pas, rejoindre celle-là si
+    base.etapes.push(rejoindre("design"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    base.etapes.push(rejoindre("coeur"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // Given l'organisation entière quittée avant ces équipes, et retrouvée en les rejoignant
+    base.fiches[0]?.acces?.push({
+      provider: "github",
+      ressource: "incubateur-ademe",
+      role: "member",
+    });
+    const quitter = (ressource: string): EtapeEnBase => ({
+      ...retrait,
+      systemKey: "github",
+      dossier: `sortie-${ressource}`,
+      params: accesRetireEcrit({
+        ressource,
+        compte: COMPTE_PAR_DEFAUT,
+        role: "member",
+        gardes: [],
+      }),
+    });
+
+    // Then rejoindre une équipe referme aussi le retrait de son organisation
+    base.etapes.push(quitter("incubateur-ademe"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // When c'est un administrateur qu'on y retrouve, then la place d'équipe ne l'explique pas,
+    // qu'elle ait été donnée ou trouvée déjà en place
+    const organisation = base.fiches[0]?.acces?.find(
+      ({ ressource }) => ressource === "incubateur-ademe",
+    );
+    if (!organisation) throw new Error("L'accès à l'organisation manque au scénario.");
+    organisation.role = "admin";
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    base.etapes.push({
+      ...rejoindre("coeur"),
+      state: "ALREADY_PRESENT",
+      executedAt: null,
+      confirmedAt: new Date(RETRAIT_DAOUT.getTime() + 7_200_000),
+    });
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When il redevient simple membre, then le démenti se referme
+    organisation.role = "member";
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
   });
   it("tient le démenti d'un départ pour l'application qu'il coupe, réouverture ailleurs comprise", async () => {
     // Given un départ qui coupe deux applications, dont une seule est encore observée
-    const restant = { provider: "scalingo", ressource: "friches", role: "limited-collaborator" };
+    const restant = { provider: "scalingo", ressource: "friches", role: "limited" };
     base.fiches.push({
       username: "camille.rivet",
       firstSeenAt: PREMIERE_COLLECTE,

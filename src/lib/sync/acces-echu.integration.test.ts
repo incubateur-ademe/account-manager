@@ -298,6 +298,66 @@ describe("un accès gardé au-delà de son terme", () => {
     expect((await echus())[0]?.closedAt).not.toBeNull();
   });
 
+  it("ne prend pas la place dans l'organisation pour une place dans l'équipe", async () => {
+    // Given Hugo, membre de l'organisation et d'une équipe, jusqu'à un terme passé pour
+    // l'équipe, que GitHub a renommée depuis
+    const personne = await prisma.person.create({
+      data: { username: USERNAME, fullname: "Hugo Exemple", source: "BETA" },
+    });
+    const adresse = "https://github.com/orgs/incubateur-ademe/teams";
+    const organisation = await prisma.resource.create({
+      data: { provider: "github", externalId: "incubateur-ademe", label: "Organisation" },
+    });
+    const equipe = await prisma.resource.create({
+      data: {
+        provider: "github",
+        externalId: "incubateur-ademe#77",
+        label: "Cœur",
+        url: `${adresse}/noyau`,
+      },
+    });
+    await prisma.externalIdentity.create({
+      data: {
+        provider: "github",
+        externalId: "4242",
+        handle: "hugo-exemple",
+        matchMethod: "GITHUB_LOGIN",
+        personId: personne.id,
+        grants: {
+          create: [organisation, equipe].map(({ id }) => ({ role: "member", resourceId: id })),
+        },
+      },
+    });
+    await relire("github", RELU);
+    await octroyer(personne.id, {
+      id: "pla-equipe",
+      accordeLe: new Date("2026-03-05"),
+      terme: TERME,
+      geste: {
+        systemKey: "github",
+        action: "ajouter-a-l-equipe",
+        label: "Ajouter hugo.exemple à l'équipe coeur",
+        params: { organisation: "incubateur-ademe", equipe: "coeur", role: "member" },
+      },
+    });
+
+    // When la collecte des constats passe
+    await collecter(MAINTENANT);
+
+    // Then le constat s'ouvre : la place dans l'équipe renommée est toujours tenue
+    expect(await echus()).toMatchObject([{ closedAt: null }]);
+
+    // When Hugo quitte l'équipe et reste dans l'organisation
+    await prisma.accessGrant.updateMany({
+      where: { resourceId: equipe.id },
+      data: { vanishedAt: RELU },
+    });
+    await collecter(new Date("2026-09-11T09:00:00Z"));
+
+    // Then le constat se referme : la place dans l'organisation n'est pas celle de l'équipe
+    expect((await echus())[0]?.closedAt).not.toBeNull();
+  });
+
   it("ne compte jamais un compte rattaché par ressemblance, et compte une invitation en attente", async () => {
     // Given Hugo, dont le seul compte GitHub admin de l'organisation lui ressemble sans plus,
     // et un octroi admin échu

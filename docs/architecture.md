@@ -872,7 +872,10 @@ entre le collecté et le périmètre.
 **Une parole n'est opposable que tant que ce qu'elle a produit est censé durer.** Un
 mouvement de sens opposé exécuté depuis l'éteint, quoi qu'il arrive par ailleurs : ce
 qu'elle avait produit a été défait à bon droit, et sans cette borne chaque arrivée soldée
-se ferait démentir par le premier départ correctement traité.
+se ferait démentir par le premier départ correctement traité. Une étape d'un modèle libre
+ne l'éteint que si l'accès qu'elle donne suffit à expliquer tous ceux que la collecte
+retrouve sur la ressource retirée : une place dans une équipe explique un membre de
+l'organisation, pas un administrateur.
 
 Le retour de la personne l'éteint aussi, mais seulement une fois retombé le dossier dont
 elle vient. Un dossier vivant est le dernier de son sens, l'index unique partiel le
@@ -1190,7 +1193,10 @@ l'offboarding complet au lieu de partiel.
 
 `github` vise `auto` : c'est le seul dont le fournisseur sait émettre un credential
 nativement restreint à une organisation, sans proxy. C'est aussi l'accès le plus critique
-du parc. Au retrait, restent à la main un administrateur de l'organisation, comme la
+du parc. L'octroi porte sur l'organisation ou sur une de ses équipes, que le modèle nomme
+par l'identifiant court de son adresse. Un modèle retire aussi une équipe seule, visée
+par son identifiant numérique, sans toucher à la place dans l'organisation. Au retrait de
+l'organisation, restent à la main un administrateur de l'organisation, comme la
 propriété d'une application chez Scalingo, plusieurs comptes de la personne dans une même
 organisation, une invitation en attente et une appartenance à une équipe seule. Il relève
 aussi, comme objets possédés, les dépôts où un compte de type `User` est admin en

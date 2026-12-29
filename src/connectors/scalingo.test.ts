@@ -1625,6 +1625,7 @@ describe("ce que le connecteur Scalingo écrit, et ce qu'il refuse d'écrire", (
     expect(scalingo.accesDeLOctroi?.(octroi)).toEqual({
       ressource: { label: "service-annuaire, osc-fr1" },
       roles: ["limited", "collaborator", "owner"],
+      couverts: ["limited"],
     });
     expect(
       scalingo.accesDeLOctroi?.({ ...octroi, params: { ...octroi.params, role: "collaborator" } })
