@@ -36,6 +36,7 @@ import { prisma } from "@/lib/db";
 import {
   calculerPlan,
   lecturesConfirmees,
+  messageDeRefus,
   modeleDuDossier,
   modeleSupprime,
   type PlanCalcule,
@@ -179,6 +180,7 @@ async function planEnBase(planId: string) {
           profileKeys: true,
           templateId: true,
           leftStartup: true,
+          choices: true,
           joinedStartup: true,
           person: { select: { id: true, username: true } },
         },
@@ -225,11 +227,13 @@ async function planEnBase(planId: string) {
 function planFige(plan: NonNullable<Awaited<ReturnType<typeof planEnBase>>>): {
   sens: PlanCalcule["sens"];
   empreinte: string;
+  refus: PlanCalcule["refus"];
   etapes: { etape: PlannedStep }[];
 } {
   return {
     sens: "CUSTOM",
     empreinte: plan.confirmedDigest ?? "",
+    refus: [],
     etapes: plan.steps.map((ligne) => ({
       etape: {
         systemKey: ligne.systemKey,
@@ -476,7 +480,7 @@ export async function executerPlan(
    * geste-là est protégé par le refus pendant un départ ouvert et par l'échéance
    * obligatoire, pas par l'empreinte.
    */
-  let actuel: Pick<PlanCalcule, "sens" | "empreinte"> & {
+  let actuel: Pick<PlanCalcule, "sens" | "empreinte" | "refus"> & {
     etapes: readonly { etape: PlannedStep }[];
   };
 
@@ -513,6 +517,11 @@ export async function executerPlan(
   }
 
   const sens = actuel.sens;
+
+  // Avant l'empreinte : une ouverture refusée n'est pas une étape, et peut la laisser intacte.
+  if (actuel.refus.length > 0) {
+    return refuser(messageDeRefus(actuel.refus));
+  }
 
   const ecart = refusDEcart(plan.confirmedDigest, actuel.empreinte, issue);
   if (ecart) {

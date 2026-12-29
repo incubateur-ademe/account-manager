@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { accesRetireEcrit } from "@/core/acces-retire";
 import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
 import { MISE_EN_SERVICE_DES_ARRIVEES } from "@/core/constat";
 import type { Derogation } from "@/core/derogation";
@@ -32,6 +33,8 @@ interface FicheEnBase {
   returnedAt: Date | null;
   /** Les systèmes où un compte de la personne est encore observé. */
   comptes: string[];
+  /** Les accès encore vivants, quand le scénario les distingue. */
+  acces?: { provider: string; ressource: string; role: string; compte?: string }[];
 }
 
 interface EtapeEnBase {
@@ -49,7 +52,25 @@ interface EtapeEnBase {
   engagementKey?: string;
   /** Par défaut, ce que le type du dossier ou du geste laisse attendre. */
   capability?: string;
+  action?: string;
+  params?: Record<string, unknown>;
+  /** Par défaut, un seul dossier par type et par personne. */
+  dossier?: string;
 }
+
+const COMPTE_PAR_DEFAUT = "compte-1";
+
+/** Une identité par compte nommé dans les accès, ou une seule quand aucun ne l'est. */
+const identitesDe = (fiche: FicheEnBase): { provider: string; externalId: string }[] =>
+  fiche.comptes.flatMap((provider) => {
+    const comptes = (fiche.acces ?? [])
+      .filter((acces) => acces.provider === provider)
+      .map(({ compte }) => compte ?? COMPTE_PAR_DEFAUT);
+    return [...new Set(comptes.length > 0 ? comptes : [COMPTE_PAR_DEFAUT])].map((externalId) => ({
+      provider,
+      externalId,
+    }));
+  });
 
 const capaciteDe = (etape: EtapeEnBase): string =>
   etape.capability ?? (etape.caseKind === "OFFBOARDING" ? "revoke" : "grant");
@@ -217,22 +238,35 @@ vi.mock("@/lib/db", async () => {
               const personne = {
                 username: fiche.username,
                 returnedAt: fiche.returnedAt,
-                identities: fiche.comptes.map((provider) => ({
+                identities: identitesDe(fiche).map(({ provider, externalId: compte }) => ({
                   provider,
+                  externalId: compte,
                   vanishedAt: null,
-                  grants: [],
+                  grants: (fiche.acces ?? [])
+                    .filter(
+                      (acces) =>
+                        acces.provider === provider &&
+                        (acces.compte ?? COMPTE_PAR_DEFAUT) === compte,
+                    )
+                    .map(({ ressource: externalId, role }) => ({
+                      vanishedAt: null,
+                      role,
+                      resource: { externalId, label: `${externalId}, osc-fr1` },
+                    })),
                 })),
               };
               return {
                 label: etape.label,
                 systemKey: etape.systemKey,
                 capability: capaciteDe(etape),
+                action: etape.action ?? "",
+                params: etape.params ?? {},
                 executedAt: etape.executedAt,
                 plan:
                   etape.ancrage === "geste"
                     ? { accessCaseId: null, accessCase: null, subject: personne }
                     : {
-                        accessCaseId: dossierDe(etape),
+                        accessCaseId: etape.dossier ?? dossierDe(etape),
                         accessCase: {
                           kind: etape.caseKind,
                           state: etape.caseState,
@@ -242,6 +276,18 @@ vi.mock("@/lib/db", async () => {
                       },
               };
             }),
+        ),
+    },
+    resource: {
+      findMany: () =>
+        Promise.resolve(
+          base.fiches.flatMap(({ acces = [] }) =>
+            acces.map(({ provider, ressource: externalId }) => ({
+              provider,
+              externalId,
+              label: `${externalId}, osc-fr1`,
+            })),
+          ),
         ),
     },
     syncRun: {
@@ -802,6 +848,184 @@ describe("une étape se confronte dans son sens, quel que soit le dossier qui la
     base.fiches[0]?.comptes.pop();
     await lancer(perimetre(), true);
     expect(cle(CLE_DEMENTI)).toMatchObject({ closedAt: AUJOURDHUI });
+  });
+});
+
+describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
+  it("dément par l'accès visé, et se tait sur ce que le compte garde ailleurs", async () => {
+    // Given deux applications, et le retrait d'une seule déclaré fait
+    const quittee = { provider: "scalingo", ressource: "app-1", role: "owner" };
+    const gardee = { provider: "scalingo", ressource: "app-2", role: "owner" };
+    const acces: NonNullable<FicheEnBase["acces"]> = [quittee, gardee];
+    base.fiches.push({
+      username: "camille.rivet",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces,
+    });
+    base.etapes.push({
+      label: "Retirer camille.rivet de friches",
+      systemKey: "scalingo",
+      state: "SUCCEEDED",
+      validation: "NONE",
+      executedAt: RETRAIT_DAOUT,
+      caseKind: "CUSTOM",
+      caseState: "CONFIRMED",
+      username: "camille.rivet",
+      capability: "revoke",
+      params: {
+        application: "friches",
+        ...accesRetireEcrit({
+          ressource: "app-1",
+          compte: COMPTE_PAR_DEFAUT,
+          role: "owner",
+          gardes: ["viewer"],
+        }),
+      },
+    });
+    base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
+    const dementis = () =>
+      base.constats.filter(({ kind, closedAt }) => kind === "OVERDUE_MANUAL_ACTION" && !closedAt);
+
+    // When la collecte revoit l'application quittée, then le retrait est démenti
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When l'application transférée le compte encore comme collaborateur, then le constat reste
+    acces[0] = { ...quittee, role: "collaborator" };
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When il ne lui reste sur elle qu'un rôle gardé au moment du retrait, et que son second
+    // compte y tient encore le rôle retiré au premier, then le constat se referme
+    acces[0] = { ...quittee, role: "viewer" };
+    acces.push({ ...quittee, compte: "compte-2" });
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // When le premier compte y retrouve le rôle retiré, then le constat se rouvre
+    acces[0] = quittee;
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+  });
+
+  it("cesse d'être démenti quand un modèle rouvre le même accès, et lui seul", async () => {
+    // Given un retrait d'une application déclaré fait, et l'accès de nouveau observé
+    base.fiches.push({
+      username: "camille.rivet",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces: [{ provider: "scalingo", ressource: "friches", role: "collaborator" }],
+    });
+    const retrait: EtapeEnBase = {
+      label: "Retirer camille.rivet de friches",
+      systemKey: "scalingo",
+      state: "SUCCEEDED",
+      validation: "NONE",
+      executedAt: RETRAIT_DAOUT,
+      caseKind: "CUSTOM",
+      caseState: "CONFIRMED",
+      username: "camille.rivet",
+      capability: "revoke",
+      params: {
+        application: "friches",
+        ...accesRetireEcrit({
+          ressource: "friches",
+          compte: COMPTE_PAR_DEFAUT,
+          role: "collaborator",
+          gardes: [],
+        }),
+      },
+    };
+    base.etapes.push(retrait);
+    base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
+    const dementis = () =>
+      base.constats.filter(({ kind, closedAt }) => kind === "OVERDUE_MANUAL_ACTION" && !closedAt);
+    const rouvrir = (application: string, quand: number): EtapeEnBase => ({
+      ...retrait,
+      label: `Inviter camille.rivet sur ${application}`,
+      dossier: `reprise-${application}-${quand}`,
+      executedAt: new Date(RETRAIT_DAOUT.getTime() + quand),
+      capability: "grant",
+      action: "inviter-comme-collaborateur",
+      params: { application, region: "osc-fr1", role: "collaborator" },
+    });
+
+    // When un autre modèle ouvre une autre application après, ou la même avant, then le
+    // démenti tient
+    base.etapes.push(rouvrir("annuaire", 3_600_000), rouvrir("friches", -3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When un autre modèle rouvre la même application après, then il se referme
+    base.etapes.push(rouvrir("friches", 3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+  });
+  it("tient le démenti d'un départ pour l'application qu'il coupe, réouverture ailleurs comprise", async () => {
+    // Given un départ qui coupe deux applications, dont une seule est encore observée
+    const restant = { provider: "scalingo", ressource: "friches", role: "limited-collaborator" };
+    base.fiches.push({
+      username: "camille.rivet",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces: [restant],
+    });
+    // L'autre application reste connue de la collecte par un collègue qui la tient encore
+    base.fiches.push({
+      username: "ines.carmin",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces: [{ ...restant, ressource: "annuaire" }],
+    });
+    const couper = (application: string): EtapeEnBase => ({
+      label: `Retirer camille.rivet de ${application}`,
+      systemKey: "scalingo",
+      state: "SUCCEEDED",
+      validation: "NONE",
+      executedAt: RETRAIT_DAOUT,
+      caseKind: "OFFBOARDING",
+      caseState: "CONFIRMED",
+      username: "camille.rivet",
+      action: "retirer-des-collaborateurs",
+      params: { application, region: "osc-fr1" },
+    });
+    const rouvrir = (application: string): EtapeEnBase => ({
+      ...couper(application),
+      label: `Inviter camille.rivet sur ${application}`,
+      caseKind: "CUSTOM",
+      dossier: `reprise-${application}`,
+      executedAt: new Date(RETRAIT_DAOUT.getTime() + 3_600_000),
+      capability: "grant",
+      action: "inviter-comme-collaborateur",
+      params: { application, region: "osc-fr1", role: "collaborator" },
+    });
+    base.etapes.push(couper("friches"), couper("annuaire"));
+    base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
+    const dementis = () =>
+      base.constats
+        .filter(({ kind, closedAt }) => kind === "OVERDUE_MANUAL_ACTION" && !closedAt)
+        .map(({ dedupKey }) => dedupKey);
+
+    // When la collecte relit, then seul le retrait de l'application encore tenue est démenti
+    await lancer(perimetre(), true);
+    const [dementi, ...autres] = dementis();
+    expect(dementi).toBeDefined();
+    expect(autres).toEqual([]);
+
+    // When un modèle rouvre l'autre application, then le démenti tient
+    base.etapes.push(rouvrir("annuaire"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([dementi]);
+
+    // When un modèle rouvre celle-ci, then il se referme
+    base.etapes.push(rouvrir("friches"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
   });
 });
 

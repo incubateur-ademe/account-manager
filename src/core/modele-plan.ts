@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AccesDEtape, EtapeAAcces } from "@/core/acces-modele";
 
 import type { PlannedStep, RiskLevel } from "@/core/connector";
 import type { Acteur } from "@/core/dossier";
@@ -293,6 +294,10 @@ export interface EtapeDeModele extends ConsignesDEtape {
    * naître qu'après l'autorisation, dans `etapesDepuisModeles`.
    */
   saisieIllisible: boolean;
+  /** L'accès qu'un connecteur ouvre ou retire à la place de cette étape, ou rien. */
+  acces: AccesDEtape | null;
+  /** Vrai quand l'accès stocké ne se comprend pas. Écarte l'étape, comme une saisie illisible. */
+  accesIllisible: boolean;
 }
 
 export interface ModeleDePlan {
@@ -318,6 +323,11 @@ export interface EtapesDeModeles {
    * quoi la neutralisation serait muette.
    */
   ecartees: readonly EtapeEcartee[];
+  /**
+   * Les étapes du modèle dont le geste revient à un connecteur. Elles n'apparaissent pas
+   * dans `origines` : les étapes que le connecteur propose prennent leur place.
+   */
+  acces: readonly EtapeAAcces[];
 }
 
 /**
@@ -392,7 +402,7 @@ function etapePlanifiee(proprietaire: string, etape: EtapeDeModele): PlannedStep
 
 interface EtapePreparee {
   etape: PlannedStep;
-  illisible: boolean;
+  defaut: "saisie-illisible" | "acces-illisible" | null;
 }
 
 function etapesPlanifiees(modele: ModeleDePlan): EtapePreparee[] {
@@ -400,7 +410,11 @@ function etapesPlanifiees(modele: ModeleDePlan): EtapePreparee[] {
     .sort((a, b) => a.position - b.position || a.cle.localeCompare(b.cle, "fr"))
     .map((etape) => ({
       etape: etapePlanifiee(modele.proprietaire, etape),
-      illisible: etape.saisieIllisible,
+      defaut: etape.saisieIllisible
+        ? "saisie-illisible"
+        : etape.accesIllisible
+          ? "acces-illisible"
+          : null,
     }));
 }
 
@@ -473,18 +487,35 @@ export function etapesDepuisModeles({
   const retenir = (origine: OrigineEtape, preparees: readonly EtapePreparee[]): void => {
     origines.push({
       origine,
-      etapes: preparees.filter(({ illisible }) => !illisible).map(({ etape }) => etape),
+      etapes: preparees.filter(({ defaut }) => defaut === null).map(({ etape }) => etape),
     });
 
-    for (const { etape, illisible } of preparees) {
-      if (illisible) {
-        ecartees.push({ etape, origine, raison: "saisie-illisible" });
+    for (const { etape, defaut } of preparees) {
+      if (defaut !== null) {
+        ecartees.push({ etape, origine, raison: defaut });
       }
     }
   };
 
+  const acces: EtapeAAcces[] = [];
+
   if (incubateur) {
-    retenir("modele:incubateur", etapesPlanifiees(incubateur));
+    const parConnecteur = ({ acces: porte, saisieIllisible }: EtapeDeModele) =>
+      porte !== null && !saisieIllisible;
+
+    for (const { cle, titre, acces: porte } of incubateur.etapes.filter(parConnecteur)) {
+      if (porte !== null) {
+        acces.push({ cle, titre, acces: porte });
+      }
+    }
+
+    retenir(
+      "modele:incubateur",
+      etapesPlanifiees({
+        ...incubateur,
+        etapes: incubateur.etapes.filter((etape) => !parConnecteur(etape)),
+      }),
+    );
   }
 
   const deType = (type: Proprietaire["type"]) =>
@@ -517,7 +548,7 @@ export function etapesDepuisModeles({
     }
   }
 
-  return { origines, ecartees };
+  return { origines, ecartees, acces };
 }
 
 /** Une étape déclarée, désignée par ce qui l'identifie et par ce qui la nomme. */

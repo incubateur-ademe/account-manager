@@ -1,3 +1,4 @@
+import { type ChoixDAcces, lireAccesDEtape } from "@/core/acces-modele";
 import {
   CLE_INCUBATEUR,
   type EtapeDeModele,
@@ -37,6 +38,7 @@ export const SELECTION_ETAPE = {
   deeplink: true,
   doneWhen: true,
   input: true,
+  access: true,
   riskLevel: true,
   expectedActor: true,
   validationBy: true,
@@ -55,6 +57,7 @@ export interface LigneDEtape {
   deeplink: string | null;
   doneWhen: string;
   input: unknown;
+  access: unknown;
   riskLevel: RiskLevel;
   expectedActor: StepActor;
   validationBy: StepActor | null;
@@ -89,12 +92,24 @@ function saisieDeLEtape(etape: LigneDEtape): Pick<EtapeDeModele, "saisie" | "sai
   }
 }
 
+function accesDeLEtape(etape: LigneDEtape): Pick<EtapeDeModele, "acces" | "accesIllisible"> {
+  try {
+    return { acces: lireAccesDEtape(etape.direction, etape.access), accesIllisible: false };
+  } catch {
+    return { acces: null, accesIllisible: true };
+  }
+}
+
 /**
  * Le passage des colonnes au vocabulaire du cœur. Explicite et non générique : les
  * noms anglais s'arrêtent à la ligne Prisma, et le reste du code ne connaît que
  * `titre`, `critere` et `marcheASuivre`.
  */
-function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
+function modeleDeLaLigne(ligne: LigneDeModele, libre: boolean): ModeleDePlan {
+  // Un accès ne vaut que sur le modèle libre de l'incubateur : porté par un complément,
+  // il laisserait une startup ouvrir ou couper un accès que l'incubateur n'a pas décidé.
+  const porteDesAcces = libre && ligne.ownerKey === CLE_INCUBATEUR;
+
   return {
     proprietaire: ligne.ownerKey,
     startupsPeuventCompleter: ligne.startupsMayExtend,
@@ -114,6 +129,7 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
         nature: etape.nature,
         sens: etape.direction,
         ...saisieDeLEtape(etape),
+        ...(porteDesAcces ? accesDeLEtape(etape) : { acces: null, accesIllisible: false }),
       }),
     ),
   };
@@ -142,7 +158,9 @@ export async function etapesDeclareesPourLaStartup(
 
   const pour = (moment: MomentSysteme): EtapesDeModeles =>
     etapesDepuisModeles({
-      modeles: lignes.filter((ligne) => ligne.kind === moment).map(modeleDeLaLigne),
+      modeles: lignes
+        .filter((ligne) => ligne.kind === moment)
+        .map((ligne) => modeleDeLaLigne(ligne, false)),
     });
 
   return { ONBOARDING: pour("ONBOARDING"), OFFBOARDING: pour("OFFBOARDING") };
@@ -151,9 +169,10 @@ export async function etapesDeclareesPourLaStartup(
 /** Le modèle libre qu'un dossier applique, et les startups qu'il concerne. */
 export interface ModeleApplique extends Mouvement {
   templateId: string;
+  choix: ChoixDAcces;
 }
 
-const AUCUNE_ETAPE: EtapesDeModeles = { origines: [], ecartees: [] };
+const AUCUNE_ETAPE: EtapesDeModeles = { origines: [], ecartees: [], acces: [] };
 
 /**
  * Ce que les modèles déclarés demandent pour cette personne et ce moment, prêt à
@@ -213,7 +232,7 @@ export async function etapesDeclarees(
   });
 
   return etapesDepuisModeles({
-    modeles: lignes.map(modeleDeLaLigne),
+    modeles: lignes.map((ligne) => modeleDeLaLigne(ligne, libre !== null)),
     ...(libre && { mouvement: libre }),
   });
 }

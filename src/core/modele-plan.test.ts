@@ -32,6 +32,8 @@ const declaree = (titre: string, over: Partial<EtapeDeModele> = {}): EtapeDeMode
   controleur: null,
   saisie: null,
   saisieIllisible: false,
+  acces: null,
+  accesIllisible: false,
   delai: null,
   responsable: null,
   nature: "ACTION",

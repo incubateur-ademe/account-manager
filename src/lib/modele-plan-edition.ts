@@ -1,3 +1,10 @@
+import { catalogueDOctroi } from "@/connectors";
+import {
+  type AccesDEtape,
+  AUCUN_CHOIX,
+  accesAStocker,
+  profilsDesEtapes,
+} from "@/core/acces-modele";
 import { type Acteur, combinaisonValide, ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
 import {
@@ -13,6 +20,7 @@ import {
   type SaisieAttendue,
   saisieAttendueSchema,
 } from "@/core/modele-plan";
+import { verifierProfils } from "@/core/octroi";
 import { Prisma } from "@/generated/prisma/client";
 import type { RiskLevel, StepDirection } from "@/generated/prisma/enums";
 import { actionTracee } from "@/lib/actions";
@@ -349,6 +357,8 @@ export interface EtapeSaisie extends ConsignesDEtape {
   controleur: Acteur | null;
   saisie: SaisieAttendue | null;
   sens: StepDirection;
+  /** L'accès que l'étape ouvre ou retire. Réservé aux étapes de l'incubateur d'un modèle libre. */
+  acces: AccesDEtape | null;
   /** Ce qui rendra l'étape inutile. Reste sur le modèle, n'entre dans aucun plan. */
   remplaceePar: string | null;
 }
@@ -437,6 +447,8 @@ function colonnesDeLEtape(etape: EtapeValidee) {
     direction: etape.sens,
     replacedBy: etape.remplaceePar,
     input: etape.saisie ?? Prisma.DbNull,
+    access:
+      etape.acces === null ? Prisma.DbNull : (accesAStocker(etape.acces) as Prisma.InputJsonObject),
   };
 }
 
@@ -456,6 +468,7 @@ function traceDeLEtape(etape: EtapeValidee): Record<string, unknown> {
     sens: etape.sens,
     remplaceePar: etape.remplaceePar,
     saisie: etape.saisie,
+    acces: etape.acces === null ? null : accesAStocker(etape.acces),
   };
 }
 
@@ -475,6 +488,86 @@ async function completionRefusee(
 
   const incubateur = await modeleExistant(CLE_INCUBATEUR, vise);
   return incubateur?.startupsMayExtend === true ? null : refus(refusDeCompletion(vise));
+}
+
+const ENUMERATION = new Intl.ListFormat("fr", { type: "conjunction" });
+
+/** Ce que le plan ne reprend pas quand l'étape vient d'un connecteur. */
+const REGLAGES_SANS_EFFET_SUR_UN_ACCES: readonly [string, (etape: EtapeValidee) => boolean][] = [
+  ["la marche à suivre", ({ marcheASuivre }) => marcheASuivre !== null],
+  ["le lien", ({ lien }) => lien !== null],
+  ["la valeur à saisir", ({ saisie }) => saisie !== null],
+  ["le délai", ({ delai }) => delai !== null],
+  ["le responsable", ({ responsable }) => responsable !== null],
+  ["la nature", ({ nature }) => nature !== "ACTION"],
+];
+
+/**
+ * Le refus opposé à l'accès d'une étape, ou rien. Le scope se vérifie ici pour que l'erreur
+ * se lise sur l'écran qui l'a écrite, et de nouveau à chaque calcul de plan.
+ */
+function accesRefuse(
+  proprietaire: string,
+  vise: Vise,
+  etape: EtapeValidee,
+): ResultatDEcriture | null {
+  const { acces, sens, titre, cle, acteur, controleur } = etape;
+
+  if (acces === null) {
+    return null;
+  }
+
+  if (!estLibre(vise) || proprietaire !== CLE_INCUBATEUR) {
+    return refus(
+      "Seule une étape de l'incubateur, dans un modèle libre, porte un accès. Retirez l'accès de cette étape.",
+    );
+  }
+
+  if (acces.sens !== sens) {
+    return refus("Le sens de l'étape et celui de son accès diffèrent. Rechargez la page.");
+  }
+
+  // Le plan reprend l'accès au connecteur, dont l'étape ne porte ni acteur ni contrôleur.
+  if (acteur !== "OPERATOR" || controleur !== null) {
+    return refus(
+      "Une étape qui porte un accès revient à un opérateur, sans contrôleur. Changez l'acteur et retirez le contrôleur, ou retirez l'accès.",
+    );
+  }
+
+  const perdus = REGLAGES_SANS_EFFET_SUR_UN_ACCES.filter(([, porte]) => porte(etape)).map(
+    ([nom]) => nom,
+  );
+  if (perdus.length > 0) {
+    return refus(
+      `Le plan ne reprend pas ces réglages d'une étape qui porte un accès : ${ENUMERATION.format(perdus)}. Laissez-les à leur valeur par défaut, ou retirez l'accès.`,
+    );
+  }
+
+  if (acces.systeme === null) {
+    return null;
+  }
+
+  const catalogue = catalogueDOctroi();
+  const systeme = catalogue.find(({ key }) => key === acces.systeme);
+
+  if (!systeme) {
+    return refus("Ce système n'est pas dans la liste. Rechargez la page.");
+  }
+
+  if (acces.sens === "EXIT") {
+    return null;
+  }
+
+  if (!systeme.octroiDeclare) {
+    return refus("Ce système n'ouvre aucun accès depuis l'outil. Choisissez-en un autre.");
+  }
+
+  const { profils } = profilsDesEtapes([{ cle, titre, acces }], AUCUN_CHOIX);
+  const motifs = verifierProfils(profils, catalogue).map(({ motif }) => motif);
+
+  return motifs.length === 0
+    ? null
+    : refus(`L'accès de cette étape ne peut pas être ouvert. ${motifs.join(" ")}`);
 }
 
 /**
@@ -498,7 +591,8 @@ export async function ajouterEtape(
     return refus(MODELE_DISPARU);
   }
 
-  const refuse = await completionRefusee(proprietaire, vise);
+  const refuse =
+    (await completionRefusee(proprietaire, vise)) ?? accesRefuse(proprietaire, vise, etape);
   if (refuse) {
     return refuse;
   }
@@ -582,6 +676,7 @@ function avantDeLEtape(etape: LigneDEtape): Record<string, unknown> {
     sens: etape.direction,
     remplaceePar: etape.replacedBy,
     saisie: etape.input,
+    acces: etape.access,
   };
 }
 
@@ -613,7 +708,9 @@ export async function modifierEtape(
     return nouvelle;
   }
 
-  const refuse = await completionRefusee(etape.proprietaire, etape.vise);
+  const refuse =
+    (await completionRefusee(etape.proprietaire, etape.vise)) ??
+    accesRefuse(etape.proprietaire, etape.vise, nouvelle);
   if (refuse) {
     return refuse;
   }

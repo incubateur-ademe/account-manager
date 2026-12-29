@@ -7,11 +7,25 @@
  * promesse qui existe en deux exemplaires finit par ne plus être tenue qu'à moitié.
  */
 
+import type { AccesDEtape } from "@/core/acces-modele";
 import type { Acteur } from "@/core/dossier";
 import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
 
 const CAUSE_ORPHELIN = (identifiant: "leur identifiant" | "cet identifiant"): string =>
   `Aucune collecte du référentiel des startups n'a rendu ${identifiant}.`;
+
+/** L'accès d'une étape, en une ligne. */
+export function accesLisible(acces: AccesDEtape, scopeSaisi: string): string {
+  if (acces.sens === "EXIT") {
+    return acces.systeme === null
+      ? "Accès à retirer sur tous les systèmes"
+      : `Accès à retirer sur ${acces.systeme}`;
+  }
+
+  const scope = acces.scope === null ? "scope à choisir" : scopeSaisi.trim().replace(/\n/g, ", ");
+  const echeance = acces.expiresInDays === undefined ? "" : `${acces.expiresInDays} jours`;
+  return `Accès à ouvrir : ${[acces.systeme, scope, echeance].filter((x) => x !== "").join(", ")}`;
+}
 
 export const MODELE = {
   /** Ce qu'une modification fait, et ce qu'elle ne fait pas, aux plans qui existent. */
@@ -84,6 +98,12 @@ export const MODELE = {
   },
 
   champs: {
+    accesAOuvrir:
+      "Facultatif. L'outil propose de l'ouvrir quand le modèle est appliqué. Réservé à une étape d'opérateur sans contrôleur, sans autre réglage que le titre, le critère et le risque.",
+    accesARetirer:
+      "Facultatif. Les accès de la personne à retirer se choisissent quand le modèle est appliqué. Réservé à une étape d'opérateur sans contrôleur, sans autre réglage que le titre, le critère et le risque.",
+    accesScope: "Une clé et sa valeur par ligne, sous la forme « clé: valeur ».",
+    accesEcheance: "Facultatif. Laissez vide pour un accès sans date de fin.",
     titre: "Deux étapes au titre identique ne comptent qu'une fois dans un plan.",
     critere: "Obligatoire. Critère à vérifier avant de cocher.",
     acteur: "Quel que soit ce choix, un opérateur pourra toujours cocher à sa place.",
@@ -124,6 +144,9 @@ export const MODELE = {
 
   saisieIllisible:
     "La valeur demandée est illisible en base. Aucun plan calculé aujourd'hui ne retiendrait cette étape. Réécrivez-la ci-dessous, ou videz son libellé.",
+
+  accesIllisible:
+    "L'accès de cette étape est illisible en base. Aucun plan calculé aujourd'hui ne retiendrait cette étape. Choisissez-en un autre ci-dessous, ou retirez-le.",
 
   /** La même, lue depuis la fiche d'une startup, où cette étape ne s'édite pas. */
   saisieIllisibleALIncubateur:

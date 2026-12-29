@@ -125,13 +125,13 @@ export function FormulaireModele({ username, modeles, startups, profils }: Propr
         <CasesDeProfils
           cases={casesDesEtapes(profils)}
           legende="Profils"
-          aide="Facultatif. Chaque profil coché ajoute ses étapes."
+          aide="Facultatif. Chaque profil coché ajoute ses étapes, et ses accès se choisissent ensuite."
           choisis={choisis}
           onChoix={setChoisis}
           pending={pending}
         />
         <Button type="submit" priority="primary" disabled={pending}>
-          {pending ? "Calcul du plan…" : "Ouvrir le dossier"}
+          {pending ? "Calcul du plan…" : "Continuer"}
         </Button>
         {etat?.erreur ? (
           <p className={fr.cx("fr-error-text", "fr-mt-1v")} role="alert">

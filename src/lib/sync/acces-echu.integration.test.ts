@@ -516,4 +516,74 @@ describe("un accès gardé au-delà de son terme", () => {
       await prisma.finding.count({ where: { kind: "OVERDUE_MANUAL_ACTION", closedAt: null } }),
     ).toBe(0);
   });
+
+  it("dément le retrait d'une application renommée depuis, tant que l'accès reste lu", async () => {
+    // Given Léa, collaboratrice d'une application que Scalingo rend sous un nouveau nom
+    const personne = await prisma.person.create({
+      data: { username: "lea.exemple", fullname: "Léa Exemple", source: "BETA" },
+    });
+    const application = await prisma.resource.create({
+      data: { provider: "scalingo", externalId: "app-1", label: "friches-v2, osc-fr1" },
+    });
+    await prisma.externalIdentity.create({
+      data: {
+        provider: "scalingo",
+        externalId: "us-lea",
+        handle: "lea",
+        matchMethod: "EMAIL_EXACT",
+        personId: personne.id,
+        grants: { create: { role: "collaborator", resourceId: application.id } },
+      },
+    });
+    await relire("scalingo", RELU);
+    // Et son retrait, déclaré fait sous l'ancien nom
+    await prisma.plan.create({
+      data: {
+        id: "pla-renommee",
+        kind: "OFFBOARDING",
+        state: "EXECUTED",
+        accessCase: {
+          create: {
+            personId: personne.id,
+            kind: "OFFBOARDING",
+            state: "DONE",
+            closedAt: new Date("2026-09-06"),
+          },
+        },
+        intent: {},
+        planDigest: "digest-renommee",
+        createdBy: "operatrice.exemple",
+        createdAt: new Date("2026-09-05"),
+        confirmedAt: new Date("2026-09-05"),
+        expiresAt: new Date("2026-09-12"),
+        steps: {
+          create: {
+            systemKey: "scalingo",
+            tier: "assisted",
+            capability: "revoke",
+            action: "retirer-des-collaborateurs",
+            label: "Retirer lea de friches",
+            params: { region: "osc-fr1", application: "friches", username: "lea" },
+            riskLevel: "HIGH",
+            expectedState: { membre: false },
+            idempotencyKey: "scalingo:revoke:friches:lea",
+            ordre: 1,
+            state: "SUCCEEDED",
+            executedAt: new Date("2026-09-05"),
+          },
+        },
+      },
+    });
+    const dementis = () =>
+      prisma.finding.count({ where: { kind: "OVERDUE_MANUAL_ACTION", closedAt: null } });
+
+    // When la collecte des constats passe, Then le retrait est démenti
+    await collecter(MAINTENANT);
+    expect(await dementis()).toBe(1);
+
+    // When l'accès disparaît de la collecte, Then le constat se referme
+    await prisma.accessGrant.updateMany({ data: { vanishedAt: RELU } });
+    await collecter(MAINTENANT);
+    expect(await dementis()).toBe(0);
+  });
 });

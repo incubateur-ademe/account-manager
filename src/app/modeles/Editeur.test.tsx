@@ -282,6 +282,9 @@ describe("L'éditeur d'un modèle de plan", () => {
             controleur: "OPERATOR",
             saisie: null,
             saisieIllisible: false,
+            acces: null,
+            scopeSaisi: "",
+            accesIllisible: false,
             delai: null,
             responsable: null,
             nature: "ACTION",
@@ -319,5 +322,34 @@ describe("L'éditeur d'un modèle de plan", () => {
         controleur: "OPERATOR",
       });
     });
+  });
+
+  it("ne demande un scope qu'à l'ouverture d'un accès, et le laisse remettre à l'application", async () => {
+    render(
+      <Editeur
+        proprietaire="incubateur"
+        modele={{ libre: "modele-1" }}
+        etapes={[]}
+        systemes={[
+          { cle: "github", libelle: "GitHub", octroi: true, formesDeScope: [] },
+          { cle: "sentry", libelle: "Sentry", octroi: false, formesDeScope: [] },
+        ]}
+      />,
+    );
+    const offerts = (libelle: string) =>
+      [...screen.getByLabelText<HTMLSelectElement>(new RegExp(`^${libelle}`)).options].map(
+        (option) => option.text,
+      );
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Sens/), "ENTRY");
+    expect(offerts("Accès à ouvrir")).toContain("GitHub");
+    expect(offerts("Accès à ouvrir")).not.toContain("Sentry");
+    expect(offerts("Accès à ouvrir")).not.toContain("Tous les systèmes");
+    expect(screen.queryByLabelText(/^Scope/)).toBeNull();
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Accès à ouvrir/), "github");
+    expect(screen.getByLabelText(/^Scope/)).toBeTruthy();
+    await userEvent.click(screen.getByLabelText(/Choisir le scope au moment/));
+    expect(screen.queryByLabelText(/^Scope/)).toBeNull();
   });
 });

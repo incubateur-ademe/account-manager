@@ -215,6 +215,29 @@ export function profilsOfferts(): ChoixDeProfils {
   }
 }
 
+/** La personne telle qu'un connecteur la vise : son adresse prouvée et ses identifiants sûrs. */
+export async function sujetDeLaPersonne(personId: string, username: string): Promise<SubjectRef> {
+  const [handles, fiche] = await Promise.all([
+    identifiantsSurs(personId),
+    // L'adresse dont le socle répond : un système qui invite sur une adresse plutôt que sur
+    // un compte n'a rien à viser tant que la personne n'est pas venue, et c'est justement
+    // le cas d'une arrivée.
+    prisma.person.findUnique({
+      where: { id: personId },
+      select: { primaryEmail: true, communicationEmail: true, source: true },
+    }),
+  ]);
+
+  const adresse = (fiche ? adresseProuvee(fiche) : null) ?? undefined;
+
+  return {
+    kind: "person",
+    username,
+    ...(adresse === undefined ? {} : { email: adresse }),
+    ...(Object.keys(handles).length > 0 ? { handles } : {}),
+  };
+}
+
 /**
  * Les étapes que des profils ouvrent ensemble pour une personne, et les refus qui empêchent d'en
  * enregistrer aucune.
@@ -229,26 +252,10 @@ export async function octroisDesProfils(
   username: string,
   maintenant: Date,
 ): Promise<OctroiCalcule> {
-  const [catalogue, handles, fiche] = await Promise.all([
+  const [catalogue, sujet] = await Promise.all([
     catalogueOctroyeur(),
-    identifiantsSurs(personId),
-    // L'adresse dont le socle répond : un système qui invite sur une adresse plutôt que sur
-    // un compte n'a rien à viser tant que la personne n'est pas venue, et c'est justement
-    // le cas d'une arrivée.
-    prisma.person.findUnique({
-      where: { id: personId },
-      select: { primaryEmail: true, communicationEmail: true, source: true },
-    }),
+    sujetDeLaPersonne(personId, username),
   ]);
-
-  const adresse = (fiche ? adresseProuvee(fiche) : null) ?? undefined;
-
-  const sujet: SubjectRef = {
-    kind: "person",
-    username,
-    ...(adresse === undefined ? {} : { email: adresse }),
-    ...(Object.keys(handles).length > 0 ? { handles } : {}),
-  };
 
   return assemblerOctrois(profils, catalogue, sujet, maintenant);
 }

@@ -55,6 +55,10 @@ const ECRANS = [
   { nom: "13-dossier-depart", chemin: `/dossiers/${DOSSIER_DEPART}` },
   { nom: "14-dossier-clos", chemin: `/dossiers/${DOSSIER_CLOS}` },
   { nom: "34-dossier-libre", chemin: `/dossiers/${DOSSIER_LIBRE}` },
+  {
+    nom: "35-acces-a-choisir",
+    chemin: `/personnes/noor.exemple/modele?modele=${MODELE_LIBRE}&quittee=${STARTUP_ACTIVE}`,
+  },
   { nom: "15-constats", chemin: "/constats" },
   { nom: "16-comptes-isoles", chemin: "/comptes-isoles" },
   { nom: "17-comptes-de-service", chemin: "/comptes-de-service" },
@@ -178,6 +182,10 @@ test("relever ce qui ne se lit pas dans le code", async ({ browser }) => {
    */
   async function relever(vue: Page, ecran: { nom: string; chemin: string }): Promise<void> {
     await vue.goto(ecran.chemin, { waitUntil: "networkidle" });
+    await expect(
+      vue.getByRole("heading", { name: "Cette page n'a pas pu s'afficher" }),
+      `${ecran.nom} rend l'écran d'erreur`,
+    ).toHaveCount(0);
     await vue.screenshot({ path: `${SORTIE}/${ecran.nom}.png`, fullPage: true });
     const anatomie = await anatomieDe(vue);
     rapport.push(...rendreAnatomie(ecran.nom, ecran.chemin, anatomie));

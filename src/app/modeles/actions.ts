@@ -2,8 +2,10 @@
 
 import { redirect } from "next/navigation";
 
+import type { AccesDEtape } from "@/core/acces-modele";
 import type { Acteur } from "@/core/dossier";
 import { cheminDuModeleLibre, type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
+import { lireScopeSaisi } from "@/core/scope-saisi";
 import { type RiskLevel, StepDirection, StepNature } from "@/generated/prisma/enums";
 import {
   ajouterEtape,
@@ -145,6 +147,34 @@ function lireSaisie(formData: FormData): SaisieAttendue | null | Refus {
     : { erreur: "La valeur demandée au moment de cocher a besoin d'un libellé lisible." };
 }
 
+/** La valeur du choix « Tous les systèmes », qu'aucune clé de connecteur ne porte. */
+const TOUS_LES_SYSTEMES = "*";
+
+/** Un système laissé vide dit que l'étape se fait à la main. */
+function lireAcces(formData: FormData, sens: StepDirection): AccesDEtape | null | Refus {
+  const systeme = texte(formData, "accesSysteme");
+  if (!systeme || sens === "NEUTRAL") {
+    return null;
+  }
+
+  if (sens === "EXIT") {
+    return { sens, systeme: systeme === TOUS_LES_SYSTEMES ? null : systeme };
+  }
+
+  const duree = texte(formData, "accesEcheance");
+  if (duree && !/^[1-9]\d{0,3}$/.test(duree)) {
+    return { erreur: "Donnez à l'échéance un nombre entier de jours, ou laissez-la vide." };
+  }
+
+  const scope =
+    formData.get("accesAChoisir") === "oui" ? null : lireScopeSaisi(texte(formData, "accesScope"));
+  if (scope === null && formData.get("accesAChoisir") !== "oui") {
+    return { erreur: "Écrivez le scope de l'accès à raison d'une clé et de sa valeur par ligne." };
+  }
+
+  return { sens, systeme, scope, ...(duree ? { expiresInDays: Number(duree) } : {}) };
+}
+
 function lireEtape(formData: FormData): EtapeSaisie | Refus {
   const saisie = lireSaisie(formData);
   if (saisie !== null && "erreur" in saisie) {
@@ -171,6 +201,11 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     return sens;
   }
 
+  const acces = lireAcces(formData, sens);
+  if (acces !== null && "erreur" in acces) {
+    return acces;
+  }
+
   const delai = lireDelai(formData);
   if (delai !== null && typeof delai !== "number") {
     return delai;
@@ -189,6 +224,7 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     responsable: texte(formData, "responsable") || null,
     nature,
     sens,
+    acces,
     remplaceePar: texte(formData, "remplaceePar") || null,
   };
 }

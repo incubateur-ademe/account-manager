@@ -12,6 +12,7 @@ import { BasculeAutorisation, Editeur } from "../../Editeur";
 import { modeleLibre, profilsDeclares, responsablesEmployes } from "../../lecture";
 import { SuppressionDeModeleLibre } from "../../ModeleLibre";
 import { MODELE } from "../../redaction";
+import { systemesOfferts } from "../../systemes";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +77,7 @@ export default async function ModeleLibrePage({ params }: Proprietes) {
           modele={{ libre: modele.id }}
           etapes={modele.etapes}
           responsables={responsables}
+          systemes={systemesOfferts()}
         />
       </section>
 

@@ -1,11 +1,12 @@
 import { CONNECTEURS } from "@/connectors";
+import { accesRetireLu } from "@/core/acces-retire";
 import {
   arriveeMassive,
   chuteExcessive,
   FOURNISSEUR_PERIMETRE,
   REFUS_DE_VAGUE,
 } from "@/core/collecte";
-import type { RessourceNommee } from "@/core/connector";
+import { designe, type RessourceNommee } from "@/core/connector";
 import {
   type AccesAccorde,
   type ActionDeclaree,
@@ -488,7 +489,18 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       username: true,
       returnedAt: true,
       identities: {
-        select: { provider: true, vanishedAt: true, grants: { select: { vanishedAt: true } } },
+        select: {
+          provider: true,
+          externalId: true,
+          vanishedAt: true,
+          grants: {
+            select: {
+              vanishedAt: true,
+              role: true,
+              resource: { select: { externalId: true, label: true } },
+            },
+          },
+        },
       },
     },
   } as const;
@@ -520,6 +532,8 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       label: true,
       systemKey: true,
       capability: true,
+      action: true,
+      params: true,
       executedAt: true,
       plan: {
         select: {
@@ -540,6 +554,50 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
   const relectures = await relecturesParSysteme();
   const relevants = await systemesQuiRelevent();
 
+  // Un modèle libre mêle les sens, son dossier n'en a donc aucun à opposer en bloc : seules
+  // ses étapes du système en défont une autre.
+  const inverseeParUnModele = (
+    { plan, systemKey }: (typeof etapes)[number],
+    sens: SensDossier,
+    { username, identities }: (typeof etapes)[number]["plan"]["subject"] & {},
+    cible: CibleDUnRetrait | null,
+  ): Date | null => {
+    const quittee =
+      cible &&
+      identities
+        .flatMap(({ provider, grants }) => (provider === systemKey ? grants : []))
+        .find(({ resource }) => designe(cible.ressource, resource))?.resource;
+
+    return etapes
+      .filter((autre) => {
+        const dossier = autre.plan.accessCase;
+        if (
+          dossier?.kind !== "CUSTOM" ||
+          dossier.person.username !== username ||
+          autre.systemKey !== systemKey ||
+          autre.plan.accessCaseId === plan.accessCaseId ||
+          sensDUneEtape(autre.capability) !== sensOppose(sens)
+        ) {
+          return false;
+        }
+        const ouvert = cible && accesOuvertPar(autre);
+        return !ouvert || (quittee != null && designe(ouvert.ressource, quittee));
+      })
+      .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
+  };
+
+  const cibles = new Map(
+    etapes.map((etape) => [
+      etape,
+      sensDUneEtape(etape.capability) === "OFFBOARDING" ? cibleDuRetrait(etape) : null,
+    ]),
+  );
+  const connues = await ressourcesConnues(
+    new Set(
+      [...cibles].flatMap(([{ systemKey }, cible]) => (cible?.acces === null ? [systemKey] : [])),
+    ),
+  );
+
   const declarees: ActionDeclaree[] = [];
 
   for (const etape of etapes) {
@@ -549,32 +607,52 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       continue;
     }
 
+    const declareeLe = etape.executedAt;
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
+    const cible = cibles.get(etape) ?? null;
+    // Une ressource que plus aucune collecte ne nomme ainsi, une application renommée par
+    // exemple : le retrait se juge sur tout le système plutôt que de se croire tenu.
+    const jugee =
+      cible &&
+      (cible.acces !== null ||
+        (connues.get(etape.systemKey) ?? []).some((lue) => designe(cible.ressource, lue)))
+        ? cible
+        : null;
 
     declarees.push({
       label: etape.label,
       systemKey: etape.systemKey,
       username: personne.username,
       sens,
-      declareeLe: etape.executedAt,
+      declareeLe,
       // Un geste n'a pas de dossier à tenir vivant, et le dire vivant le rendrait
       // opposable par-delà un retour de la personne : un séjour qui recommence ne doit pas
       // se faire démentir par ce qu'un séjour précédent avait ouvert.
       dossierEncoreVivant: ancrage.sorte === "dossier" && dossierVivant(ancrage.dossier.state),
       retourLe: personne.returnedAt,
-      inverseeLe: derniereExecution(
-        executions[sensOppose(sens)].get(personne.username),
-        etape.plan.accessCaseId,
+      inverseeLe: laPlusRecente(
+        derniereExecution(
+          executions[sensOppose(sens)].get(personne.username),
+          etape.plan.accessCaseId,
+        ),
+        inverseeParUnModele(etape, sens, personne, cible),
       ),
       compteToujoursLa: personne.identities.some(
         (identite) =>
           identite.provider === etape.systemKey &&
           identite.vanishedAt === null &&
-          tientUnAcces(
-            identite.provider,
-            identite.grants.some(({ vanishedAt }) => vanishedAt === null),
-            relevants,
-          ),
+          (jugee === null
+            ? tientUnAcces(
+                identite.provider,
+                identite.grants.some(({ vanishedAt }) => vanishedAt === null),
+                relevants,
+              )
+            : identite.grants.some(
+                ({ vanishedAt, role, resource }) =>
+                  vanishedAt === null &&
+                  designe(jugee.ressource, resource) &&
+                  (jugee.acces === null || dementLeRetrait(jugee.acces, identite.externalId, role)),
+              )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
     });
@@ -650,13 +728,8 @@ async function accesAccordes(): Promise<AccesAccorde[]> {
   const relectures = await relecturesParSysteme();
   const relevants = await systemesQuiRelevent();
   const octrois = etapes.map((etape) => {
-    const parametres =
-      typeof etape.params === "object" && etape.params !== null
-        ? (etape.params as Record<string, unknown>)
-        : {};
-    const octroi = CONNECTEURS.find(
-      ({ contract }) => contract.key === etape.systemKey,
-    )?.accesDeLOctroi?.({ action: etape.action, params: parametres });
+    const parametres = parametresLus(etape.params);
+    const octroi = accesOuvertPar(etape);
     return { etape, parametres, octroi };
   });
   const connues = await ressourcesConnues(
@@ -736,12 +809,6 @@ async function ressourcesConnues(
   return parSysteme;
 }
 
-function designe(ressource: RessourceNommee, lue: { externalId: string; label: string }): boolean {
-  return "externalId" in ressource
-    ? lue.externalId === ressource.externalId
-    : lue.label === ressource.label;
-}
-
 /**
  * Les systèmes qui relèvent des accès. Un compte vivant n'y tient quelque chose que par un
  * accès vivant : un compte que son système garde après l'avoir retiré, un membre Notion rendu
@@ -754,6 +821,57 @@ async function systemesQuiRelevent(): Promise<ReadonlySet<string>> {
     select: { provider: true },
   });
   return new Set(lus.map(({ provider }) => provider));
+}
+
+function parametresLus(params: unknown): Record<string, unknown> {
+  return typeof params === "object" && params !== null ? (params as Record<string, unknown>) : {};
+}
+
+function accesOuvertPar(etape: { systemKey: string; action: string; params: unknown }) {
+  return CONNECTEURS.find(({ contract }) => contract.key === etape.systemKey)?.accesDeLOctroi?.({
+    action: etape.action,
+    params: parametresLus(etape.params),
+  });
+}
+
+function laPlusRecente(une: Date | null, autre: Date | null): Date | null {
+  return une === null || (autre !== null && une < autre) ? autre : une;
+}
+
+interface CibleDUnRetrait {
+  ressource: RessourceNommee;
+  /** L'accès précis, quand le retrait n'en vise qu'un. Un départ coupe tous ceux de la ressource. */
+  acces: { compte: string; role: string; gardes: readonly string[] } | null;
+}
+
+/** La ressource qu'un retrait vise. Nulle, il porte sur tout le système. */
+function cibleDuRetrait(etape: {
+  systemKey: string;
+  action: string;
+  params: unknown;
+}): CibleDUnRetrait | null {
+  const params = parametresLus(etape.params);
+  const vise = accesRetireLu(params);
+  if (vise) {
+    const { ressource, ...acces } = vise;
+    return { ressource: { externalId: ressource }, acces };
+  }
+  const ressource = CONNECTEURS.find(
+    ({ contract }) => contract.key === etape.systemKey,
+  )?.ressourceDuRetrait?.({ action: etape.action, params });
+  return ressource ? { ressource, acces: null } : null;
+}
+
+/**
+ * Un rôle que le compte ne tenait pas au calcul du retrait est l'accès visé, seulement
+ * rétrogradé. Un rôle qu'il tenait déjà a été gardé par choix.
+ */
+function dementLeRetrait(
+  { compte, role: retire, gardes }: NonNullable<CibleDUnRetrait["acces"]>,
+  externalId: string,
+  role: string,
+): boolean {
+  return externalId === compte && (role === retire || !gardes.includes(role));
 }
 
 function tientUnAcces(

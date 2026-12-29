@@ -595,6 +595,15 @@ export interface Diagnosis {
 /** Une ressource désignée comme la collecte la rend, par son identifiant ou par son libellé. */
 export type RessourceNommee = { externalId: string } | { label: string };
 
+export function designe(
+  ressource: RessourceNommee,
+  lue: { externalId: string; label: string },
+): boolean {
+  return "externalId" in ressource
+    ? lue.externalId === ressource.externalId
+    : lue.label === ressource.label;
+}
+
 export interface AccesDUnOctroi {
   ressource: RessourceNommee;
   /** Les rôles relevés qui tiennent l'accès accordé. */
@@ -649,6 +658,16 @@ export interface Connector {
   planifierOctroi?: (scope: unknown, subject: SubjectRef) => readonly PlannedStep[];
 
   /**
+   * Les étapes qui retirent un seul accès constaté, d'une personne qui reste dans
+   * l'incubateur.
+   *
+   * `plan` appelé en `revoke` coupe tout un système : ses paramètres sont ceux d'un départ,
+   * et l'appeler pour un changement d'équipe fermerait davantage que ce qui est demandé.
+   * Absent, le socle émet une étape manuelle qui nomme la ressource et le compte.
+   */
+  planifierRetrait?: (acces: ObservedAccess, subject: SubjectRef) => readonly PlannedStep[];
+
+  /**
    * Ce que la collecte relève quand l'accès qu'une étape d'octroi a ouvert est tenu : la
    * ressource, et les rôles sous lesquels elle le range.
    *
@@ -660,6 +679,14 @@ export interface Connector {
    * juge sur le rôle de l'étape seul.
    */
   accesDeLOctroi?: (step: Pick<PlannedStep, "action" | "params">) => AccesDUnOctroi | undefined;
+
+  /**
+   * La ressource qu'une étape de départ coupe à elle seule, quand le départ en compte une par
+   * ressource. Absente, ou `undefined` pour une étape, le retrait se juge sur tout le système.
+   */
+  ressourceDuRetrait?: (
+    step: Pick<PlannedStep, "action" | "params">,
+  ) => RessourceNommee | undefined;
 
   /** Séparé de execute pour que le socle traite ALREADY_ABSENT, ALREADY_PRESENT et STALE de façon uniforme, sans que chaque connecteur ait à le savoir. */
   precheck?: (step: PlannedStep, ctx: RunContext) => Promise<PrecheckResult>;

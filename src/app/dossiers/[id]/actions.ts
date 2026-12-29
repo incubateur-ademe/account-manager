@@ -193,6 +193,7 @@ async function planDuDossier(planId: string) {
           profileKeys: true,
           templateId: true,
           leftStartup: true,
+          choices: true,
           joinedStartup: true,
           person: { select: { id: true, username: true } },
         },
@@ -287,6 +288,10 @@ export async function confirmerPlan(
     }
   } else if (await departOuvertSur(ancrage.sujet.id)) {
     return { erreur: REFUS_DEPART_OUVERT };
+  }
+
+  if (actuel.refus.length > 0) {
+    return { erreur: messageDeRefus(actuel.refus) };
   }
 
   const verdict = peutConfirmer(

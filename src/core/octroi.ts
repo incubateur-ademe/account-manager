@@ -44,6 +44,8 @@ export interface SystemeOffrantOctroi {
 
 export interface RefusDOctroi {
   profil: string;
+  /** Le titre de l'étape du modèle qui demandait l'accès, quand ce n'est pas un profil. */
+  etape?: string;
   /**
    * Rang de l'accès dans la liste du profil, seul identifiant qu'un accès possède :
    * rien ne l'y rend unique, et deux accès d'un même profil peuvent viser le même
@@ -214,7 +216,7 @@ function verdictDAcces(
 
   if (examen?.risque === "high" && acces.expiresInDays === undefined) {
     motifs.push(
-      `${examen.libelle} est un accès à risque élevé. Posez son échéance sous expiresInDays.`,
+      `${examen.libelle} est un accès à risque élevé. Donnez-lui une échéance, sous expiresInDays dans la configuration ou dans l'étape du modèle.`,
     );
   }
 

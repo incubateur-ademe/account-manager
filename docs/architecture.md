@@ -539,7 +539,9 @@ Les trois partagent la même table. Une seconde aurait imposé deux écrans, deu
 
 **Un dossier libre applique un modèle libre à une personne** (ADR-0006). Il fige la
 référence et le nom du modèle, la startup quittée, la startup rejointe et les profils
-choisis. La startup quittée y apporte ses étapes de sortie, la rejointe ses étapes d'entrée,
+choisis. Il fige aussi les accès de profil cochés, les périmètres saisis pour les étapes
+d'entrée qui les laissent ouverts, et les accès à retirer. Rien n'est coché d'avance, et un
+accès dont l'identité est rapprochée par heuristique ne se propose pas. La startup quittée y apporte ses étapes de sortie, la rejointe ses étapes d'entrée,
 et chacune ses étapes neutres. Sans choix, ce sont les startups actuelles de la personne qui
 complètent. Le modèle supprimé, le plan ne se recalcule plus ; celui qui court reste
 exécutable jusqu'à sa péremption. Un dossier repris, dont le nouveau plan attend sa
@@ -611,8 +613,13 @@ modèle de l'incubateur, les modèles des profils du dossier, rangés par clé, 
 startups de la personne, puis ce que les connecteurs proposent. Le réglage qui autorise les
 startups à compléter se pose modèle par modèle et ne porte pas sur les profils. Le type de
 plan choisit le sens de l'intent, `grant` pour une arrivée et `revoke` pour un départ, et
-chaque connecteur répond selon le tier que ses credentials lui donnent ce jour-là. Un dossier
-libre n'interroge aucun connecteur, son plan ne porte que des étapes déclarées.
+chaque connecteur répond selon le tier que ses credentials lui donnent ce jour-là.
+
+Un dossier libre n'appelle jamais `plan`, qui rendrait le retrait total d'un départ ou
+l'accès de base d'une arrivée. Aux étapes déclarées, il ajoute les accès de ses étapes
+d'entrée et ceux des profils cochés, par `planifierOctroi`, puis les retraits choisis, par
+`planifierRetrait`. Un connecteur qui n'expose pas `planifierRetrait`, ou qui ne propose
+rien pour l'accès, laisse une étape manuelle qui nomme le compte, la ressource et le rôle.
 
 **Une étape de modèle porte son sens** (ADR-0006) : elle ouvre un accès, en retire un, ou
 ne fait ni l'un ni l'autre. Elle prend par défaut le sens de son modèle, et devient dans le
@@ -855,7 +862,10 @@ propose pas une coupure sur une supposition.
 `OVERDUE_MANUAL_ACTION`, gravité haute : une étape a été pointée comme faite, et la
 collecte dit le contraire. Le sens de l'étape décide de ce qui la dément : pour une
 sortie, le compte est toujours là quand le système a été relu ; pour une entrée, il n'y
-est toujours pas. Une étape neutre n'est jamais démentie. Une case cochée vaut parole,
+est toujours pas. Un retrait qui vise un seul accès se compare à la
+ressource et au rôle visés, le compte pouvant rester présent ailleurs. Un autre rôle apparu sur
+cette ressource après le geste le dément aussi, l'accès n'ayant été que rétrogradé. Un départ dont
+chaque étape coupe une seule ressource se compare aussi à cette ressource. Une étape neutre n'est jamais démentie. Une case cochée vaut parole,
 pas preuve, et c'est la collecte qui tranche. C'est le seul constat qui naisse d'une déclaration humaine plutôt que d'un écart
 entre le collecté et le périmètre.
 
@@ -906,7 +916,7 @@ toute seule. Le recalculer dans le geste créerait une seconde vérité, et rest
 incomplet le jour où un rattachement expire sans que personne n'ait cliqué.
 
 Les gestes offerts sur un constat sont ceux qui existent déjà, atteignables là où la
-consigne est lue. Aucun ne coupe un accès hors d'un dossier de départ, et aucun ne ferme
+consigne est lue. Aucun ne coupe un accès hors d'un dossier, et aucun ne ferme
 le constat en passant : la clôture reste un geste séparé, avec sa raison et le nom de son
 auteur.
 
@@ -1026,6 +1036,8 @@ interface Connector {
   diagnose?: (ctx: RunContext) => Promise<Diagnosis>;
   list?: (ctx: RunContext) => Promise<CollectResult>;
   plan: (intent: Intent, ctx: RunContext) => Promise<readonly PlannedStep[]>;
+  /** Le retrait d'un seul accès constaté, sans les gestes propres à un départ. */
+  planifierRetrait?: (acces: ObservedAccess, subject: SubjectRef) => readonly PlannedStep[];
   precheck?: (step: PlannedStep, ctx: RunContext) => Promise<PrecheckResult>;
   execute?: (step: PlannedStep, ctx: RunContext) => Promise<StepOutcome>;
 }
@@ -1391,7 +1403,8 @@ Pour les accès, il révoque ce que la collecte a constaté sur la personne, com
 compte. Couper sur une déclaration supposerait que rien n'a bougé depuis, quand tout le
 reste de ce document part de l'inverse, et laisserait ouvert précisément ce qu'aucun
 profil n'avait prévu. La symétrie livrée est celle du dossier et du plan, un seul modèle
-et un sens, pas celle du profil.
+de données, pas celle du profil. Un dossier libre suit la même règle dans les deux sens. Il
+ouvre des accès déclarés, et ne retire que des accès constatés, choisis un par un.
 
 Un accès hors profil porte une justification et une échéance. Un accès élevé porte une
 échéance obligatoire et ne se reconduit jamais par prolongation de mission, sans quoi

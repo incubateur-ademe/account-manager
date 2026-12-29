@@ -549,6 +549,9 @@ model AccessCase {
   leftStartup   String?
   joinedStartup String?
 
+  /// Les acces et les retraits coches en appliquant un modele libre, figes a l'ouverture.
+  choices Json?
+
   firstSignalAt   DateTime  @default(now())
   effectiveDate   DateTime? @db.Date
   cancelledReason String?
@@ -943,6 +946,10 @@ model PlanTemplateStep {
   /// Saisie attendue au pointage, validee par saisieAttendueSchema. Nulle quand
   /// l'etape ne demande qu'une case.
   input Json?
+
+  /// L'acces ouvert ou retire par un connecteur, dans un modele libre de l'incubateur seulement.
+  /// Sa forme depend du sens de l'etape et se valide dans src/core/acces-modele.ts.
+  access Json?
 
   riskLevel RiskLevel @default(LOW)
 
