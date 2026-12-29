@@ -33,7 +33,7 @@ interface FicheEnBase {
   /** Les systèmes où un compte de la personne est encore observé. */
   comptes: string[];
   /** Les accès encore vivants, quand le scénario les distingue. */
-  acces?: { provider: string; ressource: string; role: string }[];
+  acces?: { provider: string; ressource: string; role: string; vuLe?: Date }[];
 }
 
 interface EtapeEnBase {
@@ -228,8 +228,9 @@ vi.mock("@/lib/db", async () => {
                   vanishedAt: null,
                   grants: (fiche.acces ?? [])
                     .filter((acces) => acces.provider === provider)
-                    .map(({ ressource: externalId, role }) => ({
+                    .map(({ ressource: externalId, role, vuLe }) => ({
                       vanishedAt: null,
+                      firstSeenAt: vuLe ?? fiche.firstSeenAt,
                       role,
                       resource: { externalId, label: `${externalId}, osc-fr1` },
                     })),
@@ -824,12 +825,13 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     // Given deux applications, et le retrait d'une seule déclaré fait
     const quittee = { provider: "scalingo", ressource: "app-1", role: "owner" };
     const gardee = { provider: "scalingo", ressource: "app-2", role: "owner" };
+    const acces: NonNullable<FicheEnBase["acces"]> = [quittee, gardee];
     base.fiches.push({
       username: "camille.rivet",
       firstSeenAt: PREMIERE_COLLECTE,
       returnedAt: null,
       comptes: ["scalingo"],
-      acces: [quittee, gardee],
+      acces,
     });
     base.etapes.push({
       label: "Retirer camille.rivet de friches",
@@ -851,9 +853,14 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     await lancer(perimetre(), true);
     expect(dementis()).toHaveLength(1);
 
-    // When l'application transférée ne le compte plus que comme collaborateur, then le constat
-    // se referme, l'autre application restant à lui
-    quittee.role = "collaborator";
+    // When l'application transférée le compte encore comme collaborateur, then le constat reste
+    acces[0] = { ...quittee, role: "collaborator", vuLe: new Date("2026-08-28T01:00:00Z") };
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When il ne lui reste sur elle qu'un rôle qu'il avait déjà avant le retrait, then le
+    // constat se referme, l'autre application restant à lui
+    acces[0] = { ...quittee, role: "collaborator" };
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
   });

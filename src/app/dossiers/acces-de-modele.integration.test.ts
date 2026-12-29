@@ -404,6 +404,8 @@ describe("Les accès d'un modèle libre", () => {
       ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), sens: "EXIT" }),
       ajouterEtape(CLE_INCUBATEUR, libre, ouvrir("systeme-inconnu")),
       ajouterEtape(CLE_INCUBATEUR, libre, ouvrir("github", { ...MEMBRE, role: "roi" })),
+      ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), acteur: "SUBJECT" }),
+      ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), controleur: "OPERATOR" }),
     ]);
     expect(refus.map((un) => (un.ok ? "accepté" : un.erreur))).toEqual([
       expect.stringContaining("Seule une étape de l'incubateur"),
@@ -411,6 +413,8 @@ describe("Les accès d'un modèle libre", () => {
       expect.stringContaining("diffèrent"),
       expect.stringContaining("n'est pas dans la liste"),
       expect.stringContaining("ne peut pas être ouvert"),
+      expect.stringContaining("sans contrôleur"),
+      expect.stringContaining("sans contrôleur"),
     ]);
     expect(await prisma.planTemplateStep.count()).toBe(0);
   });

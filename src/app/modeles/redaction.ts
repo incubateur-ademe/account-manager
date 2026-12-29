@@ -98,9 +98,10 @@ export const MODELE = {
   },
 
   champs: {
-    accesAOuvrir: "Facultatif. L'outil propose de l'ouvrir quand le modèle est appliqué.",
+    accesAOuvrir:
+      "Facultatif. L'outil propose de l'ouvrir quand le modèle est appliqué. Réservé à une étape d'opérateur sans contrôleur.",
     accesARetirer:
-      "Facultatif. Les accès de la personne à retirer se choisissent quand le modèle est appliqué.",
+      "Facultatif. Les accès de la personne à retirer se choisissent quand le modèle est appliqué. Réservé à une étape d'opérateur sans contrôleur.",
     accesScope: "Une clé et sa valeur par ligne, sous la forme « clé: valeur ».",
     accesEcheance: "Facultatif. Laissez vide pour un accès sans date de fin.",
     titre: "Deux étapes au titre identique ne comptent qu'une fois dans un plan.",

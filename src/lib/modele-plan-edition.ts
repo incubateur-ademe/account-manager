@@ -497,7 +497,7 @@ async function completionRefusee(
 function accesRefuse(
   proprietaire: string,
   vise: Vise,
-  { acces, sens, titre, cle }: EtapeValidee,
+  { acces, sens, titre, cle, acteur, controleur }: EtapeValidee,
 ): ResultatDEcriture | null {
   if (acces === null) {
     return null;
@@ -511,6 +511,13 @@ function accesRefuse(
 
   if (acces.sens !== sens) {
     return refus("Le sens de l'étape et celui de son accès diffèrent. Rechargez la page.");
+  }
+
+  // Le plan reprend l'accès au connecteur, dont l'étape ne porte ni acteur ni contrôleur.
+  if (acteur !== "OPERATOR" || controleur !== null) {
+    return refus(
+      "Une étape qui porte un accès revient à un opérateur, sans contrôleur. Changez l'acteur et retirez le contrôleur, ou retirez l'accès.",
+    );
   }
 
   if (acces.systeme === null) {

@@ -494,6 +494,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
           grants: {
             select: {
               vanishedAt: true,
+              firstSeenAt: true,
               role: true,
               resource: { select: { externalId: true, label: true } },
             },
@@ -593,6 +594,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       continue;
     }
 
+    const declareeLe = etape.executedAt;
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
     const visee = sens === "OFFBOARDING" ? accesVise(etape.params) : null;
 
@@ -601,7 +603,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       systemKey: etape.systemKey,
       username: personne.username,
       sens,
-      declareeLe: etape.executedAt,
+      declareeLe,
       // Un geste n'a pas de dossier à tenir vivant, et le dire vivant le rendrait
       // opposable par-delà un retour de la personne : un séjour qui recommence ne doit pas
       // se faire démentir par ce qu'un séjour précédent avait ouvert.
@@ -625,10 +627,12 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
                 relevants,
               )
             : identite.grants.some(
-                ({ vanishedAt, role, resource }) =>
+                ({ vanishedAt, firstSeenAt, role, resource }) =>
                   vanishedAt === null &&
-                  role === visee.role &&
-                  resource.externalId === visee.ressource,
+                  resource.externalId === visee.ressource &&
+                  // Un rôle apparu après le geste est l'accès visé, seulement rétrogradé. Un
+                  // autre rôle déjà là au moment du geste a été gardé par choix.
+                  (role === visee.role || firstSeenAt > declareeLe),
               )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
