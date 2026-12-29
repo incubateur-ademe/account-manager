@@ -278,6 +278,18 @@ vi.mock("@/lib/db", async () => {
             }),
         ),
     },
+    resource: {
+      findMany: () =>
+        Promise.resolve(
+          base.fiches.flatMap(({ acces = [] }) =>
+            acces.map(({ provider, ressource: externalId }) => ({
+              provider,
+              externalId,
+              label: `${externalId}, osc-fr1`,
+            })),
+          ),
+        ),
+    },
     syncRun: {
       findFirst: ({ where }: { where: { provider: string; itemsSeen: { gt: number } } }) => {
         const candidats = base.runs
@@ -961,6 +973,14 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
       returnedAt: null,
       comptes: ["scalingo"],
       acces: [restant],
+    });
+    // L'autre application reste connue de la collecte par un collègue qui la tient encore
+    base.fiches.push({
+      username: "ines.carmin",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces: [{ ...restant, ressource: "annuaire" }],
     });
     const couper = (application: string): EtapeEnBase => ({
       label: `Retirer camille.rivet de ${application}`,

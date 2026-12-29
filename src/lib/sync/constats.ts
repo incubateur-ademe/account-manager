@@ -586,6 +586,18 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
   };
 
+  const cibles = new Map(
+    etapes.map((etape) => [
+      etape,
+      sensDUneEtape(etape.capability) === "OFFBOARDING" ? cibleDuRetrait(etape) : null,
+    ]),
+  );
+  const connues = await ressourcesConnues(
+    new Set(
+      [...cibles].flatMap(([{ systemKey }, cible]) => (cible?.acces === null ? [systemKey] : [])),
+    ),
+  );
+
   const declarees: ActionDeclaree[] = [];
 
   for (const etape of etapes) {
@@ -597,7 +609,15 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
 
     const declareeLe = etape.executedAt;
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
-    const cible = sens === "OFFBOARDING" ? cibleDuRetrait(etape) : null;
+    const cible = cibles.get(etape) ?? null;
+    // Une ressource que plus aucune collecte ne nomme ainsi, une application renommée par
+    // exemple : le retrait se juge sur tout le système plutôt que de se croire tenu.
+    const jugee =
+      cible &&
+      (cible.acces !== null ||
+        (connues.get(etape.systemKey) ?? []).some((lue) => designe(cible.ressource, lue)))
+        ? cible
+        : null;
 
     declarees.push({
       label: etape.label,
@@ -621,7 +641,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
         (identite) =>
           identite.provider === etape.systemKey &&
           identite.vanishedAt === null &&
-          (cible === null
+          (jugee === null
             ? tientUnAcces(
                 identite.provider,
                 identite.grants.some(({ vanishedAt }) => vanishedAt === null),
@@ -630,8 +650,8 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
             : identite.grants.some(
                 ({ vanishedAt, role, resource }) =>
                   vanishedAt === null &&
-                  designe(cible.ressource, resource) &&
-                  (cible.acces === null || dementLeRetrait(cible.acces, identite.externalId, role)),
+                  designe(jugee.ressource, resource) &&
+                  (jugee.acces === null || dementLeRetrait(jugee.acces, identite.externalId, role)),
               )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
