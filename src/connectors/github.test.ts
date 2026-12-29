@@ -1509,7 +1509,14 @@ describe("une place dans une équipe GitHub", () => {
       error: expect.stringContaining("équipes enfants"),
     });
 
-    // Then une place partie entre la relecture et l'appel est soldée, un refus de droit non
+    // Then un 404 ne solde l'étape que si la place est vraiment libérée, un droit manquant
+    // se disant du même code
+    const introuvable = suppression({ statut: 404, corps: undefined });
+    const partieEntreTemps: Sonde = (chemin) =>
+      (chemin === place && introuvable.chemins.length > 0 ? absente : vue).sonder(chemin);
+    expect(
+      await executerRetraitDEquipe(partieEntreTemps, introuvable.supprimer, true, etape, EXECUTION),
+    ).toEqual({ state: "ALREADY_ABSENT" });
     expect(
       await executerRetraitDEquipe(
         vue.sonder,
@@ -1518,7 +1525,11 @@ describe("une place dans une équipe GitHub", () => {
         etape,
         EXECUTION,
       ),
-    ).toEqual({ state: "ALREADY_ABSENT" });
+    ).toMatchObject({
+      state: "FAILED",
+      retryable: false,
+      error: expect.stringContaining("404"),
+    });
     expect(
       await executerRetraitDEquipe(
         vue.sonder,

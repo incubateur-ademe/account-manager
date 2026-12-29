@@ -1595,21 +1595,23 @@ export async function executerRetraitDEquipe(
     }
 
     const { statut, corps } = await supprimer(place.chemin);
-    if (statut === 404) {
-      return { state: "ALREADY_ABSENT" };
-    }
-    if (statut >= 200 && statut < 300) {
+    const accepte = statut >= 200 && statut < 300;
+    // GitHub répond aussi 404 quand le droit manque : seule la relecture dit si la place est
+    // libérée.
+    if (accepte || statut === 404) {
       if ((await placeDansLEquipe(sonder, cible)).presente) {
         return {
           state: "FAILED",
-          error: `GitHub a accepté le retrait, mais la personne figure encore dans l'équipe. L'étape est à finir à la main. ${RUNBOOK_RETRAIT_EQUIPE}`,
+          error: `GitHub a ${accepte ? "accepté le retrait" : "répondu 404 au retrait"}, mais la personne figure encore dans l'équipe. L'étape est à finir à la main. ${RUNBOOK_RETRAIT_EQUIPE}`,
           retryable: false,
         };
       }
-      return {
-        state: "SUCCEEDED",
-        evidence: "Retiré de l'équipe. La place dans l'organisation reste en l'état.",
-      };
+      return accepte
+        ? {
+            state: "SUCCEEDED",
+            evidence: "Retiré de l'équipe. La place dans l'organisation reste en l'état.",
+          }
+        : { state: "ALREADY_ABSENT" };
     }
 
     const dit = messageDuCorps(corps);
