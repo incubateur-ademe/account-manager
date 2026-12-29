@@ -505,6 +505,29 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
     },
   } as const;
 
+  const etapeConstatable = {
+    label: true,
+    systemKey: true,
+    capability: true,
+    action: true,
+    params: true,
+    executedAt: true,
+    plan: {
+      select: {
+        accessCaseId: true,
+        confirmedAt: true,
+        accessCase: {
+          select: {
+            kind: true,
+            state: true,
+            person: personneConstatable,
+          },
+        },
+        subject: personneConstatable,
+      },
+    },
+  } as const;
+
   const etapes = await prisma.planStep.findMany({
     // Les deux dimensions, exactement la règle d'`estSoldee` : une étape déclarée
     // faite dont personne n'a encore contrôlé la preuve n'est qu'une parole en
@@ -528,28 +551,25 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       engagementKey: null,
       capability: { in: ["grant", "revoke"] },
     },
-    select: {
-      label: true,
-      systemKey: true,
-      capability: true,
-      action: true,
-      params: true,
-      executedAt: true,
-      plan: {
-        select: {
-          accessCaseId: true,
-          accessCase: {
-            select: {
-              kind: true,
-              state: true,
-              person: personneConstatable,
-            },
-          },
-          subject: personneConstatable,
-        },
-      },
-    },
+    select: etapeConstatable,
   });
+
+  // Un accès trouvé déjà en place n'a rien exécuté, donc rien à démentir : l'étape ne fait que
+  // rouvrir ce qu'une autre avait retiré, à la date où son plan l'a voulu.
+  const dejaEnPlace = await prisma.planStep.findMany({
+    where: {
+      state: "ALREADY_PRESENT",
+      validation: { notIn: ["AWAITING", "REFUSED"] },
+      engagementKey: null,
+      capability: { in: ["grant", "revoke"] },
+      plan: { confirmedAt: { not: null }, accessCase: { kind: "CUSTOM" } },
+    },
+    select: etapeConstatable,
+  });
+  const inversantes = [
+    ...etapes,
+    ...dejaEnPlace.map((etape) => ({ ...etape, executedAt: etape.plan.confirmedAt })),
+  ];
 
   const relectures = await relecturesParSysteme();
   const relevants = await systemesQuiRelevent();
@@ -568,7 +588,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
         .flatMap(({ provider, grants }) => (provider === systemKey ? grants : []))
         .find(({ resource }) => designe(cible.ressource, resource))?.resource;
 
-    return etapes
+    return inversantes
       .filter((autre) => {
         const dossier = autre.plan.accessCase;
         if (

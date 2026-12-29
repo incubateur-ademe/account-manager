@@ -1363,6 +1363,9 @@ describe("une place dans une équipe GitHub", () => {
     // Then sans compte connu, elle se fait à la main sur la page de l'équipe
     const manuelle = etapeUnique(planifierOctroiGithub(EQUIPE, SANS_COMPTE, true));
     expect(manuelle.tier).toBe("manual");
+    expect(manuelle.manual?.doneWhen).toContain(
+      "ou une invitation en attente de l'organisation inclut cette équipe",
+    );
     expect(manuelle.manual?.deeplink).toBe(
       "https://github.com/orgs/incubateur-ademe/teams/coeur-produit",
     );

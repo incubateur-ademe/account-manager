@@ -43,6 +43,7 @@ interface EtapeEnBase {
   state: string;
   validation: string;
   executedAt: Date | null;
+  confirmedAt?: Date;
   caseKind: string;
   caseState: string;
   username: string;
@@ -208,7 +209,8 @@ vi.mock("@/lib/db", async () => {
       }: {
         where: {
           state: string;
-          executedAt: { not: null };
+          executedAt?: { not: null };
+          plan?: { confirmedAt: { not: null }; accessCase: { kind: string } };
           validation: { notIn: string[] };
           // Honorée par ce double et non ignorée : la production l'envoie pour écarter ce
           // qu'aucun relevé ne rendra, et un double qui la laisserait passer rendrait
@@ -222,7 +224,11 @@ vi.mock("@/lib/db", async () => {
             .filter(
               (etape) =>
                 etape.state === where.state &&
-                etape.executedAt !== where.executedAt.not &&
+                (!where.executedAt || etape.executedAt !== null) &&
+                (!where.plan ||
+                  (etape.confirmedAt !== undefined &&
+                    etape.ancrage !== "geste" &&
+                    etape.caseKind === where.plan.accessCase.kind)) &&
                 !where.validation.notIn.includes(etape.validation) &&
                 (where.engagementKey !== null || etape.engagementKey === undefined) &&
                 where.capability.in.includes(capaciteDe(etape)),
@@ -264,9 +270,10 @@ vi.mock("@/lib/db", async () => {
                 executedAt: etape.executedAt,
                 plan:
                   etape.ancrage === "geste"
-                    ? { accessCaseId: null, accessCase: null, subject: personne }
+                    ? { accessCaseId: null, confirmedAt: null, accessCase: null, subject: personne }
                     : {
                         accessCaseId: etape.dossier ?? dossierDe(etape),
+                        confirmedAt: etape.confirmedAt ?? null,
                         accessCase: {
                           kind: etape.caseKind,
                           state: etape.caseState,
@@ -957,6 +964,25 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     // When un autre modèle ouvre une autre application après, ou la même avant, then le
     // démenti tient
     base.etapes.push(rouvrir("annuaire", 3_600_000), rouvrir("friches", -3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When un modèle trouve l'accès déjà en place, then seul un plan confirmé après le retrait
+    // referme le démenti
+    const trouver = (application: string, quand: number): EtapeEnBase => ({
+      ...rouvrir(application, quand),
+      state: "ALREADY_PRESENT",
+      executedAt: null,
+      confirmedAt: new Date(RETRAIT_DAOUT.getTime() + quand),
+    });
+    base.etapes.push(trouver("annuaire", 3_600_000), trouver("friches", -3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    const dejaEnPlace = trouver("friches", 3_600_000);
+    base.etapes.push(dejaEnPlace);
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+    base.etapes.splice(base.etapes.indexOf(dejaEnPlace), 1);
     await lancer(perimetre(), true);
     expect(dementis()).toHaveLength(1);
 

@@ -750,7 +750,7 @@ export function planifierOctroiGithub(
                 title: `Ajouter ${qui} à l'équipe ${equipe} de ${organisation}`,
                 runbook: `${RUNBOOK_OCTROI_EQUIPE}${pourquoi}`,
                 deeplink: adresseDeLEquipe(organisation, equipe),
-                doneWhen: `${qui} figure parmi les membres de l'équipe ${equipe}, ou parmi les invitations en attente de l'organisation.`,
+                doneWhen: `${qui} figure parmi les membres de l'équipe ${equipe}, ou une invitation en attente de l'organisation inclut cette équipe.`,
               },
             }),
       },
