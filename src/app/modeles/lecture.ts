@@ -5,7 +5,7 @@ import {
   type SaisieAttendue,
   saisieAttendueSchema,
 } from "@/core/modele-plan";
-import type { RiskLevel, StepNature, TemplateKind } from "@/generated/prisma/enums";
+import type { RiskLevel, StepDirection, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
 import { policy } from "@/lib/policy";
@@ -59,6 +59,7 @@ export interface EtapeAffichee {
   delai: number | null;
   responsable: string | null;
   nature: StepNature;
+  sens: StepDirection;
   remplaceePar: string | null;
   /**
    * Vrai quand la valeur stockée n'est pas une saisie attendue. L'étape s'affiche
@@ -92,6 +93,7 @@ function etapeAffichee(etape: LigneDEtape & { id: string }): EtapeAffichee {
     delai: etape.delayDays,
     responsable: etape.responsible,
     nature: etape.nature,
+    sens: etape.direction,
     remplaceePar: etape.replacedBy,
     saisieIllisible: saisie !== null && !saisie.success,
   };
@@ -195,7 +197,7 @@ export async function autorisationsDeLIncubateur(): Promise<Record<TemplateKind,
 }
 
 /**
- * Vrai quand aucune étape de départ de l'incubateur n'attend de second regard.
+ * Vrai quand aucune étape de sortie du départ de l'incubateur n'attend de second regard.
  *
  * La garantie « personne n'instruit son propre départ de bout en bout » est tenue par
  * une donnée et non par du code, si bien qu'elle se défait sans bruit. Retirer le
@@ -206,6 +208,7 @@ export async function departSansSecondRegard(): Promise<boolean> {
   const relues = await prisma.planTemplateStep.count({
     where: {
       template: { ownerKey: CLE_INCUBATEUR, kind: "OFFBOARDING" },
+      direction: "EXIT",
       validationBy: { not: null },
     },
   });

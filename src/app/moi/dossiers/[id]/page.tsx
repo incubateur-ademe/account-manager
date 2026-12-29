@@ -14,12 +14,12 @@ import {
   type EtatValidation,
   peutValider,
   planPointable,
-  type SensDossier,
   type Verdict,
 } from "@/core/dossier";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { origineFigeeSchema } from "@/core/modele-plan";
 import { etapesAControlerPar, etapesVisiblesPour } from "@/core/participation";
+import { sensDUneEtape } from "@/core/sens-etape";
 import { prisma } from "@/lib/db";
 import { droitDeParticiper } from "@/lib/participation";
 import { requireUtilisateur } from "@/lib/session";
@@ -40,15 +40,13 @@ export function EtapeDuParticipant({
   template,
   pointable,
   etatPlan,
-  sens,
   declarant,
   controle,
 }: {
-  etape: EtapeNommee;
+  etape: EtapeNommee & { capability: string };
   template: unknown;
   pointable: boolean;
   etatPlan: EtatPlan;
-  sens: SensDossier;
   declarant: Declarant;
   /** Ce que la garde de validation répond à ce lecteur, ou rien s'il ne contrôle pas. */
   controle: Verdict | null;
@@ -64,7 +62,7 @@ export function EtapeDuParticipant({
       saisie={origine.success ? (origine.data.saisie ?? null) : null}
       pointable={pointable}
       etatPlan={etatPlan}
-      sens={sens}
+      sens={sensDUneEtape(etape.capability)}
       declarant={declarant}
       journal={
         // Le refus se dit, son motif non : c'est une note libre que cette requête ne
@@ -158,6 +156,7 @@ export default async function DossierDuParticipantPage({
             select: {
               id: true,
               label: true,
+              capability: true,
               state: true,
               validation: true,
               expectedActor: true,
@@ -246,7 +245,6 @@ export default async function DossierDuParticipantPage({
                 template={etape.template}
                 pointable={pointable}
                 etatPlan={etatPlan}
-                sens={dossier.kind}
                 declarant={declarant}
                 controle={null}
               />
@@ -275,7 +273,6 @@ export default async function DossierDuParticipantPage({
                 // qui n'est pas l'acteur attendu, et l'offrir serait mentir.
                 pointable={false}
                 etatPlan={etatPlan}
-                sens={dossier.kind}
                 declarant={declarant}
                 // Le verdict de la garde, comme sur l'écran de l'équipe : la règle qui
                 // interdit de signer sa propre déclaration se dit ici aussi, plutôt que

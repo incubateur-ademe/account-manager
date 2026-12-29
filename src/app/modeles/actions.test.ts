@@ -23,6 +23,7 @@ function formulaire(champs: Record<string, string>): FormData {
   donnees.set("titre", "Signer la décharge");
   donnees.set("critere", "La décharge signée est au dossier.");
   donnees.set("nature", "ACTION");
+  donnees.set("sens", "EXIT");
   donnees.set("acteur", "OPERATOR");
   for (const [nom, valeur] of Object.entries(champs)) {
     donnees.set(nom, valeur);
@@ -115,6 +116,13 @@ describe("les deux rôles, tels que le formulaire des modèles les exprime", () 
 
     // Then chaque refus nomme son champ, et rien n'est parti vers la base
     expect(natureInconnue.erreur).toContain("nature");
+
+    // Then un sens illisible est refusé lui aussi : le déduire du modèle ferait passer une
+    // étape d'entrée pour un retrait
+    for (const sens of ["", "SORTIE"]) {
+      const sensInconnu = await ajouterEtapeAuModele(null, formulaire({ sens }));
+      expect(sensInconnu.erreur).toBe("Ce sens n'est pas dans la liste. Rechargez la page.");
+    }
     expect(recu.saisies).toHaveLength(0);
 
     // When les consignes sont lisibles, avec un délai qui précède la date d'effet
@@ -122,6 +130,7 @@ describe("les deux rôles, tels que le formulaire des modèles les exprime", () 
       null,
       formulaire({
         delai: "-7",
+        sens: "NEUTRAL",
         responsable: "Chargé de recrutement",
         nature: "NOTIFICATION",
         remplaceePar: "API de l'espace-membre",
@@ -132,6 +141,7 @@ describe("les deux rôles, tels que le formulaire des modèles les exprime", () 
     expect(posee.erreur).toBeUndefined();
     expect(recu.saisies.at(-1)).toMatchObject({
       delai: -7,
+      sens: "NEUTRAL",
       responsable: "Chargé de recrutement",
       nature: "NOTIFICATION",
       remplaceePar: "API de l'espace-membre",

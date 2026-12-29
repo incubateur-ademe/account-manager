@@ -47,9 +47,16 @@ interface EtapeEnBase {
   ancrage?: "geste";
   /** Ce que l'étape ouvre et qu'aucun relevé ne rendra jamais. */
   engagementKey?: string;
-  /** La nature de l'étape, quand elle n'est pas un accès. */
+  /** Par défaut, ce que le type du dossier ou du geste laisse attendre. */
   capability?: string;
 }
+
+const capaciteDe = (etape: EtapeEnBase): string =>
+  etape.capability ?? (etape.caseKind === "OFFBOARDING" ? "revoke" : "grant");
+
+/** Une personne n'a ici qu'un dossier par type : l'étape et le plan s'y retrouvent. */
+const dossierDe = (ligne: { caseKind: string; username: string }): string =>
+  `${ligne.caseKind}:${ligne.username}`;
 
 interface RunEnBase {
   provider: string;
@@ -167,6 +174,7 @@ vi.mock("@/lib/db", async () => {
             .map((plan) => ({
               confirmedAt: plan.confirmedAt,
               steps: plan.steps,
+              accessCaseId: dossierDe(plan),
               accessCase: { person: { username: plan.username } },
             })),
         ),
@@ -185,7 +193,7 @@ vi.mock("@/lib/db", async () => {
           // qu'aucun relevé ne rendra, et un double qui la laisserait passer rendrait
           // l'assertion vraie par construction.
           engagementKey: null;
-          capability: { not: string };
+          capability: { in: string[] };
         };
       }) =>
         Promise.resolve(
@@ -196,7 +204,7 @@ vi.mock("@/lib/db", async () => {
                 etape.executedAt !== where.executedAt.not &&
                 !where.validation.notIn.includes(etape.validation) &&
                 (where.engagementKey !== null || etape.engagementKey === undefined) &&
-                etape.capability !== where.capability.not,
+                where.capability.in.includes(capaciteDe(etape)),
             )
             .map((etape) => {
               const fiche = base.fiches.find((candidate) => candidate.username === etape.username);
@@ -218,11 +226,13 @@ vi.mock("@/lib/db", async () => {
               return {
                 label: etape.label,
                 systemKey: etape.systemKey,
+                capability: capaciteDe(etape),
                 executedAt: etape.executedAt,
                 plan:
                   etape.ancrage === "geste"
-                    ? { accessCase: null, subject: personne }
+                    ? { accessCaseId: null, accessCase: null, subject: personne }
                     : {
+                        accessCaseId: dossierDe(etape),
                         accessCase: {
                           kind: etape.caseKind,
                           state: etape.caseState,
@@ -740,10 +750,58 @@ describe("un geste sur un objet possédé n'est pas une coupure", () => {
     // Then rien ne se lève : le compte encore là ne dit rien d'un dépôt transféré
     expect(cle(CLE_DEMENTI)).toBeUndefined();
 
+    // Then une étape neutre ne se fait pas démentir non plus
+    transfert.capability = "neutral";
+    await lancer(perimetre(), true);
+    expect(cle(CLE_DEMENTI)).toBeUndefined();
+
     // Then la même étape, si elle était une coupure, se ferait démentir
     delete transfert.capability;
     await lancer(perimetre(), true);
     expect(cle(CLE_DEMENTI)).toMatchObject({ kind: "OVERDUE_MANUAL_ACTION" });
+  });
+});
+
+describe("une étape se confronte dans son sens, quel que soit le dossier qui la porte", () => {
+  it("dément une sortie déclarée dans une arrivée, même une fois cette arrivée exécutée", async () => {
+    // Given une arrivée exécutée dont une étape retirait un accès, et le compte toujours là
+    base.fiches.push({
+      username: "camille.rivet",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["github"],
+    });
+    base.etapes.push({
+      label: "Retirer camille.rivet de son ancienne équipe",
+      systemKey: "github",
+      state: "SUCCEEDED",
+      validation: "NONE",
+      executedAt: RETRAIT_DAOUT,
+      caseKind: "ONBOARDING",
+      caseState: "CONFIRMED",
+      username: "camille.rivet",
+      capability: "revoke",
+    });
+    base.plans.push({
+      kind: "ONBOARDING",
+      state: "EXECUTED",
+      caseKind: "ONBOARDING",
+      username: "camille.rivet",
+      confirmedAt: RETRAIT_DAOUT,
+      steps: [{ executedAt: new Date(RETRAIT_DAOUT.getTime() + 3_600_000) }],
+    });
+    relire(new Date("2026-08-28T01:00:00Z"));
+
+    // When la collecte tourne
+    await lancer(perimetre(), true);
+
+    // Then le compte encore là dément la sortie, que sa propre arrivée ne défait pas
+    expect(cle(CLE_DEMENTI)).toMatchObject({ kind: "OVERDUE_MANUAL_ACTION", closedAt: null });
+
+    // When le compte disparaît, then le constat se referme
+    base.fiches[0]?.comptes.pop();
+    await lancer(perimetre(), true);
+    expect(cle(CLE_DEMENTI)).toMatchObject({ closedAt: AUJOURDHUI });
   });
 });
 

@@ -126,7 +126,7 @@ export function BoutonConfirmer({ planId }: { planId: string }) {
  * Trois seulement pour qui n'est pas de l'équipe, et c'est `pointerEtape` qui dit
  * pourquoi.
  *
- * Ce constat se dit dans le sens du dossier, jamais dans les deux : proposer « déjà
+ * Ce constat se dit dans le sens de l'étape, jamais dans les deux : proposer « déjà
  * absent » sous une étape d'octroi ferait signer l'inverse de ce qui a été fait.
  *
  * Le verdict vient du serveur et ne se rejoue pas ici, comme pour la validation.
@@ -146,7 +146,7 @@ export function Pointage({
 }: {
   etapeId: string;
   faite: boolean;
-  sens: SensDossier;
+  sens: SensDossier | null;
   /** Ce que l'étape déclarée réclame en plus d'une case cochée, ou rien. */
   saisie: SaisieAttendue | null;
   reponse: string | null;
@@ -162,7 +162,7 @@ export function Pointage({
   const envoi = useListesApresEnvoi(pending);
   const [choix, setChoix] = useState("fait");
   const justification = choix === "ignoree" || choix === "echec";
-  const constat = LIBELLE_DOSSIER[sens].constat;
+  const constat = sens === null ? null : LIBELLE_DOSSIER[sens].constat;
   // La valeur se demande sous « c'est fait » comme sous le constat : les deux disent
   // que le geste a eu lieu. Sous un échec ou un écart, il n'y a rien à en dire.
   const valeur = saisie !== null && !justification;
@@ -183,7 +183,7 @@ export function Pointage({
             aria-label="État de l'étape"
           >
             <option value="fait">C'est fait</option>
-            <option value={constat.valeur}>{constat.libelle}</option>
+            {constat ? <option value={constat.valeur}>{constat.libelle}</option> : null}
             {ecartOffert ? <option value="ignoree">Écartée</option> : null}
             <option value="echec">Échec</option>
           </select>

@@ -39,9 +39,9 @@ export const MODELE = {
    * qui le pose. La cause n'a pas sa place ici, un texte d'écran disant quoi faire.
    */
   secondRegard: {
-    titre: "Aucune étape de départ n'est contrôlée",
+    titre: "Aucune étape de sortie n'est contrôlée au départ",
     quoiFaire:
-      "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de départ qui lui sont confiées.",
+      "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de sortie qui lui sont confiées.",
   },
 
   orphelins: {
@@ -93,6 +93,7 @@ export const MODELE = {
       "Facultatif. Nombre de jours après l'arrivée ou le départ. Un nombre négatif compte les jours avant.",
     responsable: "Facultatif. Une fonction, jamais un nom. Laissez vide pour l'opérateur.",
     nature: "Une notification se coche quand la demande est faite, pas quand le message part.",
+    sens: "Choisissez « entrée » si l'étape ouvre un accès, « sortie » si elle en retire un, « neutre » sinon.",
     remplaceePar:
       "Facultatif. Automatisation ou changement qui rendra cette étape inutile. N'apparaît pas dans les plans.",
 

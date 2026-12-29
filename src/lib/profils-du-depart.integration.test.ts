@@ -98,7 +98,15 @@ describe("les étapes des profils d'un dossier", () => {
         data: {
           ownerKey,
           kind,
-          steps: { create: { key, position: 0, title: key, doneWhen: "C'est constaté." } },
+          steps: {
+            create: {
+              key,
+              position: 0,
+              title: key,
+              doneWhen: "C'est constaté.",
+              direction: kind === "ONBOARDING" ? "ENTRY" : "EXIT",
+            },
+          },
         },
       });
     await semer("*incubateur", "OFFBOARDING", "passation");

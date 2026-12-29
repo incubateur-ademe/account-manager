@@ -24,10 +24,11 @@ export async function voiesDuJour(
   etapes: readonly { systemKey: string; capability: string }[],
 ): Promise<ReadonlyMap<string, ResolvedCapability>> {
   // Un geste sur un objet possédé est toujours à la main : sa capacité dit ce que le système
-  // sait lire, et la résoudre promettrait une voie automatique qui n'existe pas.
+  // sait lire, et la résoudre promettrait une voie automatique qui n'existe pas. Une étape
+  // neutre n'a pas de capacité du tout.
   const attendues = new Set(
     etapes
-      .filter(({ capability }) => capability !== "reference")
+      .filter(({ capability }) => capability !== "reference" && capability !== "neutral")
       .map(({ systemKey, capability }) => `${systemKey}:${capability}`),
   );
   const resolues = new Map<string, ResolvedCapability>();

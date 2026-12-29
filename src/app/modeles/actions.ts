@@ -2,7 +2,12 @@
 
 import type { Acteur } from "@/core/dossier";
 import { type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
-import { type RiskLevel, StepNature, type TemplateKind } from "@/generated/prisma/enums";
+import {
+  type RiskLevel,
+  StepDirection,
+  StepNature,
+  type TemplateKind,
+} from "@/generated/prisma/enums";
 import {
   ajouterEtape,
   basculerAutorisation,
@@ -93,6 +98,15 @@ function lireNature(formData: FormData): StepNature | Refus {
   );
 }
 
+function lireSens(formData: FormData): StepDirection | Refus {
+  const valeur = texte(formData, "sens");
+  return (
+    Object.values(StepDirection).find((sens) => sens === valeur) ?? {
+      erreur: "Ce sens n'est pas dans la liste. Rechargez la page.",
+    }
+  );
+}
+
 /** Un champ vide vaut aucun délai. Les bornes se vérifient dans la bibliothèque. */
 function lireDelai(formData: FormData): number | null | Refus {
   const valeur = texte(formData, "delai");
@@ -147,6 +161,11 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     return nature;
   }
 
+  const sens = lireSens(formData);
+  if (typeof sens !== "string") {
+    return sens;
+  }
+
   const delai = lireDelai(formData);
   if (delai !== null && typeof delai !== "number") {
     return delai;
@@ -164,6 +183,7 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
     delai,
     responsable: texte(formData, "responsable") || null,
     nature,
+    sens,
     remplaceePar: texte(formData, "remplaceePar") || null,
   };
 }

@@ -135,8 +135,7 @@ function EffetsDesProfils({
       ) : null}
       {base === null && offerts.length === 0 ? (
         <p className={fr.cx("fr-text--sm")}>
-          Aucun profil applicable n'est déclaré. Le plan ne contiendra que les étapes des modèles
-          d'arrivée.
+          Aucun profil applicable. Le plan ne contiendra que les étapes des modèles.
         </p>
       ) : null}
 
@@ -152,8 +151,7 @@ function EffetsDesProfils({
       ) : null}
 
       <p className={fr.cx("fr-text--sm")}>
-        Un profil ajouté ou corrigé dans le fichier de politique n'apparaît qu'après un redémarrage
-        du serveur.
+        Un profil modifié n'apparaît qu'après redémarrage du serveur.
       </p>
     </>
   );
@@ -235,8 +233,8 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
     <>
       <p className={fr.cx("fr-text--sm")}>{mots.ouvertureExplication}</p>
       <p className={fr.cx("fr-text--sm")}>
-        L'ouverture est journalisée à votre nom. Si un dossier du même type est déjà ouvert pour
-        cette personne, vous y serez redirigé.
+        L'ouverture est journalisée à votre nom. Un dossier du même type déjà ouvert s'affichera à
+        la place.
       </p>
 
       <form action={formAction}>
@@ -244,7 +242,7 @@ export function FormulaireOuverture(proprietes: ProprietesDOuverture) {
         {sens === "ONBOARDING" ? (
           <Input
             label="Date d'arrivée"
-            hintText="Facultatif. Les échéances des étapes se comptent à partir de ce jour."
+            hintText="Facultatif. Les échéances se comptent à partir de ce jour."
             nativeInputProps={{
               name: "date",
               type: "date",

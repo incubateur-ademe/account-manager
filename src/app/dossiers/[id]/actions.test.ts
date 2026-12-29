@@ -48,6 +48,7 @@ interface EtapeEnBase {
   id: string;
   planId: string;
   systemKey: string;
+  capability: string;
   label: string;
   ordre: number;
   state: EtatEtape;
@@ -114,6 +115,7 @@ interface EtapeDeModeleEnBase {
   deeplink: string | null;
   doneWhen: string;
   input: unknown;
+  direction: string;
   riskLevel: string;
   expectedActor: Acteur;
   validationBy: Acteur | null;
@@ -278,6 +280,7 @@ vi.mock("@/lib/db", () => ({
           steps: {
             create: readonly {
               systemKey: string;
+              capability: string;
               label: string;
               ordre: number;
               template?: unknown;
@@ -301,6 +304,7 @@ vi.mock("@/lib/db", () => ({
             id: `etape-${base.etapes.length + 1}-${rang}`,
             planId: data.id,
             systemKey: etape.systemKey,
+            capability: etape.capability,
             label: etape.label,
             ordre: etape.ordre,
             state: "PENDING",
@@ -880,11 +884,11 @@ describe("le geste qui engage : confirmer un plan", () => {
 
 /**
  * Pointer est une déclaration humaine, pas une exécution. Le constat « quelqu'un est
- * passé avant » existe donc dans les deux sens, et il n'en existe qu'un par sens :
+ * passé avant » existe donc dans les deux sens, et il n'en existe qu'un par sens d'étape :
  * consigner « déjà absent » sous une étape d'octroi ferait dire au journal l'inverse
  * de ce qui a été constaté, et l'écran le relirait ainsi dans deux ans.
  */
-describe("pointer une étape, dans le sens du dossier", () => {
+describe("pointer une étape, dans le sens qu'elle porte", () => {
   it("consigne « déjà présent » sur une arrivée, refuse « déjà absent », et solde le plan", async () => {
     // Given une arrivée confirmée, dont deux étapes attendent
     const { dossier, plan } = await dossierAvecPlan("ONBOARDING");
@@ -924,8 +928,10 @@ describe("pointer une étape, dans le sens du dossier", () => {
     );
 
     // Then il est refusé, l'étape n'a pas bougé, et le refus nomme le seul choix qui
-    // vaut ici plutôt que de renvoyer au « sens » du dossier, qui est un mot de modèle
-    expect(contresens.erreur).toBe("Sur une arrivée, seul « Déjà présent » se déclare.");
+    // vaut ici
+    expect(contresens.erreur).toBe(
+      "Cette étape ouvre un accès. Seul « Déjà présent » s'y déclare.",
+    );
     expect(seconde?.state).toBe("PENDING");
 
     // When la seconde étape est faite pour de bon
@@ -958,8 +964,10 @@ describe("pointer une étape, dans le sens du dossier", () => {
     );
 
     // Then il est refusé : « déjà présent » sous une étape de retrait dirait le
-    // contraire de ce que le dossier prépare, et le refus s'accorde avec le sens.
-    expect(contresens.erreur).toBe("Sur un départ, seul « Déjà absent » se déclare.");
+    // contraire de ce que l'étape prépare.
+    expect(contresens.erreur).toBe(
+      "Cette étape retire un accès. Seul « Déjà absent » s'y déclare.",
+    );
     expect(etape?.state).toBe("PENDING");
 
     // When on écarte l'étape sans dire pourquoi
@@ -987,6 +995,49 @@ describe("pointer une étape, dans le sens du dossier", () => {
       etat: "ALREADY_ABSENT",
     });
   });
+
+  it("suit le sens de l'étape et non celui de l'arrivée qui la porte", async () => {
+    // Given une arrivée dont le modèle mêle une étape de sortie et une étape neutre
+    const commune = {
+      runbook: null,
+      deeplink: null,
+      doneWhen: "C'est constaté.",
+      input: null,
+      riskLevel: "LOW",
+      expectedActor: "OPERATOR" as const,
+      validationBy: null,
+    };
+    base.modeles.push({
+      ownerKey: "*incubateur",
+      kind: "ONBOARDING",
+      startupsMayExtend: false,
+      steps: [
+        { ...commune, key: "ancienne-boite", position: 0, title: "Quitter", direction: "EXIT" },
+        { ...commune, key: "presenter", position: 1, title: "Présenter", direction: "NEUTRAL" },
+      ],
+    });
+    const { plan } = await dossierAvecPlan("ONBOARDING");
+    await confirmerPlan(null, formulaire({ planId: plan.id }));
+    const sortie = base.etapes.find((etape) => etape.label === "Quitter");
+    const neutre = base.etapes.find((etape) => etape.label === "Présenter");
+    const pointer = (etape: EtapeEnBase | undefined, pointage: string) =>
+      pointerEtape(null, formulaire({ etapeId: etape?.id ?? "", pointage }));
+
+    // When on déclare la sortie, then seul le constat d'un retrait y vaut
+    expect((await pointer(sortie, "deja-present")).erreur).toBe(
+      "Cette étape retire un accès. Seul « Déjà absent » s'y déclare.",
+    );
+    expect((await pointer(sortie, "deja-absent")).erreur).toBeUndefined();
+    expect(sortie?.state).toBe("ALREADY_ABSENT");
+
+    // When on déclare l'étape neutre, then aucun des deux constats n'y vaut, et « fait » passe
+    for (const constat of ["deja-present", "deja-absent"]) {
+      expect((await pointer(neutre, constat)).erreur).toContain("n'ouvre ni ne retire d'accès");
+      expect(neutre?.state).toBe("PENDING");
+    }
+    expect((await pointer(neutre, "fait")).erreur).toBeUndefined();
+    expect(neutre?.state).toBe("SUCCEEDED");
+  });
 });
 
 /**
@@ -1012,6 +1063,7 @@ describe("pointer une étape qui réclame une valeur", () => {
           deeplink: null,
           doneWhen: "La charte signée est au dossier.",
           input: { libelle: "Date de signature", obligatoire: true },
+          direction: "ENTRY",
           riskLevel: "LOW",
           expectedActor: "OPERATOR",
           validationBy: null,
@@ -1094,6 +1146,7 @@ describe("pointer une étape qui réclame une valeur", () => {
           deeplink: null,
           doneWhen: "La charte signée est au dossier.",
           input: { libelle: "Date de signature", obligatoire: true },
+          direction: "ENTRY",
           riskLevel: "LOW",
           expectedActor: "OPERATOR",
           validationBy: null,
@@ -2122,6 +2175,7 @@ describe("une étape de modèle qui nomme son contrôleur, jusqu'au dossier", ()
           deeplink: null,
           doneWhen: "La décharge signée est au dossier.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "SUBJECT",
           validationBy: "OPERATOR",
@@ -2134,6 +2188,7 @@ describe("une étape de modèle qui nomme son contrôleur, jusqu'au dossier", ()
           deeplink: null,
           doneWhen: "Le message est parti.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "OPERATOR",
           validationBy: null,
@@ -2258,6 +2313,7 @@ describe("un délégué entre, agit, et son droit s'éteint sous lui", () => {
           deeplink: null,
           doneWhen: "Les documents sont chez l'équipe.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "DELEGATE",
           validationBy: "OPERATOR",
@@ -2270,6 +2326,7 @@ describe("un délégué entre, agit, et son droit s'éteint sous lui", () => {
           deeplink: null,
           doneWhen: "Le message est parti.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "OPERATOR",
           validationBy: null,
@@ -2431,6 +2488,7 @@ describe("un délégué entre, agit, et son droit s'éteint sous lui", () => {
           deeplink: null,
           doneWhen: "Le matériel est revenu.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "SUBJECT",
           validationBy: "DELEGATE",
@@ -2443,6 +2501,7 @@ describe("un délégué entre, agit, et son droit s'éteint sous lui", () => {
           deeplink: null,
           doneWhen: "Le message est parti.",
           input: null,
+          direction: "EXIT",
           riskLevel: "LOW",
           expectedActor: "OPERATOR",
           validationBy: null,
@@ -2615,6 +2674,7 @@ describe("un délégué entre, agit, et son droit s'éteint sous lui", () => {
       id: "etape-orpheline",
       planId: "plan-orphelin",
       systemKey: "atelier",
+      capability: "revoke",
       label: "Retirer l'accès de l'atelier",
       ordre: 0,
       state: "PENDING",

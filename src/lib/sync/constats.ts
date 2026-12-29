@@ -24,8 +24,9 @@ import {
 } from "@/core/constat";
 import { couvertureDesConstats, type Derogation, RAISON_COUVERT } from "@/core/derogation";
 import { dossierVivant, type SensDossier, sensOppose } from "@/core/dossier";
-import { ancrageLu, SENS_D_UN_GESTE } from "@/core/geste";
+import { ancrageLu } from "@/core/geste";
 import { autoriseUneRevocation } from "@/core/rapprochement";
+import { sensDUneEtape } from "@/core/sens-etape";
 import type { FindingKind } from "@/generated/prisma/enums";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -148,13 +149,13 @@ export async function syncConstats(
     plansExecutes("ONBOARDING"),
     plansExecutes("OFFBOARDING"),
   ]);
-  const traitees: Record<SensDossier, ReadonlyMap<string, Date>> = {
+  const executions: ExecutionsParSens = {
     ONBOARDING: arrivees,
     OFFBOARDING: departs,
   };
   const observees: PersonneConstatable[] = personnes.map((personne) => ({
     ...personne,
-    arriveeTraiteeLe: traitees.ONBOARDING.get(personne.username) ?? null,
+    arriveeTraiteeLe: derniereExecution(executions.ONBOARDING.get(personne.username)),
   }));
 
   // Un périmètre tronqué ne conclut rien sur les arrivées : les fiches qui manquent à
@@ -201,7 +202,7 @@ export async function syncConstats(
       ? calcul
       : constatsDe(observees, phaseParStartup, phasesTerminales, now, regleRetenue)),
     ...constatsDIdentites(identites),
-    ...constatsDActionsDeclarees(await actionsDeclarees(traitees)),
+    ...constatsDActionsDeclarees(await actionsDeclarees(executions)),
     ...constatsDAccesEchus(await accesAccordes(), now),
   ];
   // Le partage vient après le second calcul sans règle d'arrivée, et avant tout le
@@ -392,9 +393,16 @@ export async function dateDAmorcage(): Promise<Date | null> {
   return amorcageDesArrivees(premiere?.startedAt ?? null, MISE_EN_SERVICE_DES_ARRIVEES);
 }
 
+interface Execution {
+  dossierId: string | null;
+  executeLe: Date;
+}
+
+type ExecutionsParSens = Readonly<Record<SensDossier, ReadonlyMap<string, readonly Execution[]>>>;
+
 /**
- * Quand le dernier mouvement de ce sens a été exécuté pour chacun, pour ceux dont il
- * l'a été.
+ * Quand les mouvements de ce sens ont été exécutés pour chacun, pour ceux dont ils
+ * l'ont été.
  *
  * Une seule requête pour tout le périmètre : interroger par personne ferait cent
  * allers-retours pour une règle qui tient en une comparaison de dates. `EXECUTED` et
@@ -402,21 +410,22 @@ export async function dateDAmorcage(): Promise<Date | null> {
  * accès ; le sens se lit sur le dossier comme ailleurs, et le plan doit porter le même
  * sens que lui, non une réparation de dérive posée sous le même dossier.
  *
- * La date retenue est celle du dernier pointage et non celle de la confirmation :
+ * La date de chaque exécution est celle du dernier pointage et non celle de la confirmation :
  * c'est le pointage qui a fait passer le plan en `EXECUTED`, la confirmation ne dit
  * que le moment où il a été approuvé. Un plan sans étape datée retombe sur elle.
  */
-async function plansExecutes(sens: SensDossier): Promise<Map<string, Date>> {
+async function plansExecutes(sens: SensDossier): Promise<Map<string, Execution[]>> {
   const plans = await prisma.plan.findMany({
     where: { kind: sens, state: "EXECUTED", accessCase: { kind: sens } },
     select: {
       confirmedAt: true,
       steps: { select: { executedAt: true } },
+      accessCaseId: true,
       accessCase: { select: { person: { select: { username: true } } } },
     },
   });
 
-  const traitees = new Map<string, Date>();
+  const executions = new Map<string, Execution[]>();
 
   for (const plan of plans) {
     const username = plan.accessCase?.person.username;
@@ -431,20 +440,34 @@ async function plansExecutes(sens: SensDossier): Promise<Map<string, Date>> {
       }
     }
 
-    retenirLaPlusRecente(traitees, username, executeLe);
+    if (executeLe !== null) {
+      const siennes = executions.get(username) ?? [];
+      siennes.push({ dossierId: plan.accessCaseId, executeLe });
+      executions.set(username, siennes);
+    }
   }
 
-  return traitees;
+  return executions;
 }
 
-function retenirLaPlusRecente(dates: Map<string, Date>, cle: string, date: Date | null): void {
-  if (date === null) {
-    return;
+/**
+ * `horsDossier` écarte celui d'où vient l'étape qu'on confronte. Un plan peut retirer un
+ * accès pendant une arrivée, et l'exécution de cette arrivée ne défait pas ce retrait.
+ */
+function derniereExecution(
+  executions: readonly Execution[] | undefined,
+  horsDossier: string | null = null,
+): Date | null {
+  let derniere: Date | null = null;
+  for (const { dossierId, executeLe } of executions ?? []) {
+    if (horsDossier !== null && dossierId === horsDossier) {
+      continue;
+    }
+    if (derniere === null || derniere < executeLe) {
+      derniere = executeLe;
+    }
   }
-  const connue = dates.get(cle);
-  if (connue === undefined || connue < date) {
-    dates.set(cle, date);
-  }
+  return derniere;
 }
 
 /**
@@ -459,9 +482,7 @@ function retenirLaPlusRecente(dates: Map<string, Date>, cle: string, date: Date 
  * un accès comme celui d'une arrivée, et le laisser dehors lui retirait le seul contrôle
  * qu'une lecture puisse porter, celui que le second regard ne remplace pas.
  */
-async function actionsDeclarees(
-  traitees: Readonly<Record<SensDossier, ReadonlyMap<string, Date>>>,
-): Promise<ActionDeclaree[]> {
+async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDeclaree[]> {
   const personneConstatable = {
     select: {
       username: true,
@@ -486,20 +507,23 @@ async function actionsDeclarees(
     // étant sa définition et non son échec.
     //
     // Ni un geste sur un objet possédé : transférer un dépôt ne retire pas le compte de qui
-    // part, et le revoir encore là ne dément rien.
+    // part, et le revoir encore là ne dément rien. Ni une étape neutre, dont aucun compte ne
+    // dit si elle a été faite.
     where: {
       state: "SUCCEEDED",
       executedAt: { not: null },
       validation: { notIn: ["AWAITING", "REFUSED"] },
       engagementKey: null,
-      capability: { not: "reference" },
+      capability: { in: ["grant", "revoke"] },
     },
     select: {
       label: true,
       systemKey: true,
+      capability: true,
       executedAt: true,
       plan: {
         select: {
+          accessCaseId: true,
           accessCase: {
             select: {
               kind: true,
@@ -520,14 +544,11 @@ async function actionsDeclarees(
 
   for (const etape of etapes) {
     const ancrage = ancrageLu(etape.plan.accessCase, etape.plan.subject);
-    if (!ancrage || !etape.executedAt) {
+    const sens = sensDUneEtape(etape.capability);
+    if (!ancrage || !etape.executedAt || sens === null) {
       continue;
     }
 
-    // Le sens se lit sur l'ancrage et non sur le plan : `PlanKind` porte aussi des
-    // valeurs qui ne sont ni une arrivée ni un départ, `MANUAL_OP` en tête, et un geste
-    // hors dossier est un octroi par construction.
-    const sens = ancrage.sorte === "dossier" ? ancrage.dossier.kind : SENS_D_UN_GESTE;
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
 
     declarees.push({
@@ -541,7 +562,10 @@ async function actionsDeclarees(
       // se faire démentir par ce qu'un séjour précédent avait ouvert.
       dossierEncoreVivant: ancrage.sorte === "dossier" && dossierVivant(ancrage.dossier.state),
       retourLe: personne.returnedAt,
-      inverseeLe: traitees[sensOppose(sens)].get(personne.username) ?? null,
+      inverseeLe: derniereExecution(
+        executions[sensOppose(sens)].get(personne.username),
+        etape.plan.accessCaseId,
+      ),
       compteToujoursLa: personne.identities.some(
         (identite) =>
           identite.provider === etape.systemKey &&

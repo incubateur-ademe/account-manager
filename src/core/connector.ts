@@ -15,6 +15,12 @@ import type { OrigineFigee, SaisieAttendue } from "@/core/modele-plan";
  */
 export type Capability = "list" | "grant" | "revoke" | "verify" | "reference";
 
+/**
+ * Ce qu'une étape de plan porte. `neutral` n'existe que là : une action déclarée qui
+ * n'ouvre ni ne retire aucun accès, et qu'aucun connecteur ne sait donc annoncer.
+ */
+export type CapaciteDEtape = Capability | "neutral";
+
 export type Tier = "auto" | "assisted" | "manual" | "none";
 
 export type RiskLevel = "low" | "medium" | "high";
@@ -453,7 +459,7 @@ export interface ManualTask {
 
 export interface PlannedStep {
   systemKey: string;
-  capability: Capability;
+  capability: CapaciteDEtape;
   tier: Tier;
   action: string;
   /** Figé à la création du plan et jamais recalculé : ce qui est confirmé doit rester lisible dans deux ans. */

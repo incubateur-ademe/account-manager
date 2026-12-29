@@ -46,7 +46,7 @@ describe("ce que les écrans des modèles promettent", () => {
 
     // Then le titre nomme l'absence sans la ponctuer, ce que le système de design refuse
     // sur un en-tête,
-    expect(titre).toMatch(/Aucune étape de départ/u);
+    expect(titre).toMatch(/Aucune étape de sortie/u);
     expect(titre).not.toMatch(/[.!?]$/u);
 
     // Then la phrase constate d'abord ce qui se passe aujourd'hui, et elle ne promet pas
@@ -58,7 +58,7 @@ describe("ce que les écrans des modèles promettent", () => {
     // formulaire l'écrit : une aide qui invente son propre mot fait chercher ce qui
     // n'existe pas.
     expect(quoiFaire).toMatch(/Ajoutez un contrôleur/u);
-    expect(quoiFaire).toMatch(/étapes de départ qui lui sont confiées/u);
+    expect(quoiFaire).toMatch(/étapes de sortie qui lui sont confiées/u);
 
     // Then elle ne dit pas pourquoi la règle existe. La garantie qu'elle tient a sa place
     // dans l'architecture, pas dans un écran, et l'y recopier ferait lire un exposé à qui

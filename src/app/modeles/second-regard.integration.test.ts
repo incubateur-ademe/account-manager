@@ -34,6 +34,7 @@ async function semerModele(
         create: {
           ...ETAPE,
           key: `${proprietaire}-${moment}`,
+          direction: moment === "ONBOARDING" ? "ENTRY" : "EXIT",
           expectedActor: "SUBJECT",
           validationBy: controleur,
         },
@@ -68,6 +69,22 @@ describe("l'écran des modèles signale un départ que personne ne relit", () =>
 
     // Then l'avertissement s'éteint.
     await expect(departSansSecondRegard()).resolves.toBe(false);
+
+    // When cette étape contrôlée cesse de retirer un accès,
+    for (const direction of ["NEUTRAL", "ENTRY"] as const) {
+      await prisma.planTemplateStep.updateMany({
+        where: { template: { ownerKey: CLE_INCUBATEUR, kind: "OFFBOARDING" } },
+        data: { direction },
+      });
+
+      // Then l'avertissement revient : plus aucun retrait n'est relu.
+      await expect(departSansSecondRegard()).resolves.toBe(true);
+    }
+
+    await prisma.planTemplateStep.updateMany({
+      where: { template: { ownerKey: CLE_INCUBATEUR, kind: "OFFBOARDING" } },
+      data: { direction: "EXIT" },
+    });
 
     // When ce contrôleur est retiré, ce qu'une modification de modèle fait sans rien
     // demander de plus,

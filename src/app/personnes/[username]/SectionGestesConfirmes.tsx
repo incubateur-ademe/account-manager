@@ -61,7 +61,6 @@ export function SectionGesteEnCours({
             voie={etape.voie}
             pointable={geste.pointable}
             etatPlan={geste.etat}
-            sens={SENS_D_UN_GESTE}
             declarant={declarant}
             valideur={valideur}
           />
