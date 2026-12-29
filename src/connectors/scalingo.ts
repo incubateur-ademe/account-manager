@@ -2236,7 +2236,11 @@ export const scalingo: Connector = {
         : role === ROLE_PLEIN
           ? [ROLE_PLEIN, ROLE_PROPRIETAIRE]
           : [role];
-    return { ressource: { label: `${application}, ${region}` }, roles: tenants };
+    return {
+      ressource: { label: `${application}, ${region}` },
+      roles: tenants,
+      couverts: role === ROLE_PLEIN ? [ROLE_LIMITE, ROLE_PLEIN] : [role],
+    };
   },
 
   ressourceDuRetrait: ({ action, params: { application, region } }) =>

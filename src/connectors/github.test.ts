@@ -1373,8 +1373,9 @@ describe("une place dans une équipe GitHub", () => {
     // Then l'accès se reconnaît par l'adresse de l'équipe, et tombe avec l'organisation
     expect(connecteur.accesDeLOctroi?.(etape)).toEqual({
       ressource: { url: "https://github.com/orgs/incubateur-ademe/teams/coeur-produit" },
-      parent: { externalId: "incubateur-ademe" },
+      parent: { externalId: "incubateur-ademe", couverts: ["member", "invite:direct_member"] },
       roles: ["member", "maintainer"],
+      couverts: ["member"],
     });
 
     // When la place est relue, une personne responsable de l'équipe en est déjà membre

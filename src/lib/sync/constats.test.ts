@@ -1049,10 +1049,33 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     base.etapes.push(quitter("incubateur-ademe"));
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
+
+    // When c'est un administrateur qu'on y retrouve, then la place d'équipe ne l'explique pas,
+    // qu'elle ait été donnée ou trouvée déjà en place
+    const organisation = base.fiches[0]?.acces?.find(
+      ({ ressource }) => ressource === "incubateur-ademe",
+    );
+    if (!organisation) throw new Error("L'accès à l'organisation manque au scénario.");
+    organisation.role = "admin";
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    base.etapes.push({
+      ...rejoindre("coeur"),
+      state: "ALREADY_PRESENT",
+      executedAt: null,
+      confirmedAt: new Date(RETRAIT_DAOUT.getTime() + 7_200_000),
+    });
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+
+    // When il redevient simple membre, then le démenti se referme
+    organisation.role = "member";
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
   });
   it("tient le démenti d'un départ pour l'application qu'il coupe, réouverture ailleurs comprise", async () => {
     // Given un départ qui coupe deux applications, dont une seule est encore observée
-    const restant = { provider: "scalingo", ressource: "friches", role: "limited-collaborator" };
+    const restant = { provider: "scalingo", ressource: "friches", role: "limited" };
     base.fiches.push({
       username: "camille.rivet",
       firstSeenAt: PREMIERE_COLLECTE,

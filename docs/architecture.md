@@ -872,7 +872,10 @@ entre le collecté et le périmètre.
 **Une parole n'est opposable que tant que ce qu'elle a produit est censé durer.** Un
 mouvement de sens opposé exécuté depuis l'éteint, quoi qu'il arrive par ailleurs : ce
 qu'elle avait produit a été défait à bon droit, et sans cette borne chaque arrivée soldée
-se ferait démentir par le premier départ correctement traité.
+se ferait démentir par le premier départ correctement traité. Une étape d'un modèle libre
+ne l'éteint que si l'accès qu'elle donne suffit à expliquer tous ceux que la collecte
+retrouve sur la ressource retirée : une place dans une équipe explique un membre de
+l'organisation, pas un administrateur.
 
 Le retour de la personne l'éteint aussi, mais seulement une fois retombé le dossier dont
 elle vient. Un dossier vivant est le dernier de son sens, l'index unique partiel le

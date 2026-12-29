@@ -606,9 +606,11 @@ export function designe(
 export interface AccesDUnOctroi {
   ressource: RessourceNommee;
   /** La ressource dont le retrait emporte celle-ci : les deux ne vont pas dans un même plan. */
-  parent?: RessourceNommee;
+  parent?: RessourceNommee & Pick<AccesDUnOctroi, "couverts">;
   /** Les rôles relevés qui tiennent l'accès accordé. */
   roles: readonly string[];
+  /** Les rôles relevés que l'octroi suffit à expliquer : le sien et les plus faibles. */
+  couverts: readonly string[];
 }
 
 export interface Connector {

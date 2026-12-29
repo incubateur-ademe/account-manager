@@ -582,11 +582,13 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
     { username, identities }: (typeof etapes)[number]["plan"]["subject"] & {},
     cible: CibleDUnRetrait | null,
   ): Date | null => {
-    const quittee =
-      cible &&
-      identities
-        .flatMap(({ provider, grants }) => (provider === systemKey ? grants : []))
-        .find(({ resource }) => designe(cible.ressource, resource))?.resource;
+    const encoreTenus = cible
+      ? identities
+          .filter(({ provider, vanishedAt }) => provider === systemKey && vanishedAt === null)
+          .flatMap(({ externalId, grants }) =>
+            grants.filter((grant) => grant.vanishedAt === null && dement(cible, externalId, grant)),
+          )
+      : [];
 
     return inversantes
       .filter((autre) => {
@@ -601,11 +603,17 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
           return false;
         }
         const ouvert = cible && accesOuvertPar(autre);
+        // Au rôle observé, et non au rôle retiré : une place dans une équipe explique qu'on
+        // retrouve un membre de l'organisation, jamais qu'on y retrouve un administrateur.
         return (
           !ouvert ||
-          (quittee != null &&
-            (designe(ouvert.ressource, quittee) ||
-              (ouvert.parent !== undefined && designe(ouvert.parent, quittee))))
+          (encoreTenus.length > 0 &&
+            encoreTenus.every(({ role, resource }) =>
+              [{ ...ouvert.ressource, couverts: ouvert.couverts }, ouvert.parent].some(
+                (donne) =>
+                  donne !== undefined && designe(donne, resource) && donne.couverts.includes(role),
+              ),
+            ))
         );
       })
       .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
@@ -673,10 +681,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
                 relevants,
               )
             : identite.grants.some(
-                ({ vanishedAt, role, resource }) =>
-                  vanishedAt === null &&
-                  designe(jugee.ressource, resource) &&
-                  (jugee.acces === null || dementLeRetrait(jugee.acces, identite.externalId, role)),
+                (grant) => grant.vanishedAt === null && dement(jugee, identite.externalId, grant),
               )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
@@ -907,6 +912,19 @@ function dementLeRetrait(
   role: string,
 ): boolean {
   return externalId === compte && (role === retire || !gardes.includes(role));
+}
+
+function dement(
+  { ressource, acces }: CibleDUnRetrait,
+  externalId: string,
+  {
+    role,
+    resource,
+  }: { role: string; resource: { externalId: string; label: string; url: string | null } },
+): boolean {
+  return (
+    designe(ressource, resource) && (acces === null || dementLeRetrait(acces, externalId, role))
+  );
 }
 
 function tientUnAcces(

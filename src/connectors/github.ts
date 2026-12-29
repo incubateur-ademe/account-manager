@@ -689,6 +689,10 @@ export async function collecter(
 const ACTION_OCTROI = "inviter-dans-l-organisation";
 const ACTION_OCTROI_EQUIPE = "ajouter-a-l-equipe";
 
+function rolesReleves(role: string): string[] {
+  return [role, `invite:${role === "member" ? "direct_member" : role}`];
+}
+
 function adresseDeLEquipe(organisation: string, equipe: string): string {
   return `https://github.com/orgs/${organisation}/teams/${equipe}`;
 }
@@ -1859,8 +1863,9 @@ export function creerGithub(lireConfig: () => ConfigGithub): Connector {
         return typeof organisation === "string" && typeof equipe === "string"
           ? {
               ressource: { url: adresseDeLEquipe(organisation, equipe) },
-              parent: { externalId: organisation },
+              parent: { externalId: organisation, couverts: rolesReleves("member") },
               roles: ["member", "maintainer"],
+              couverts: ["member"],
             }
           : undefined;
       }
@@ -1874,10 +1879,8 @@ export function creerGithub(lireConfig: () => ConfigGithub): Connector {
       const tenants = role === "member" ? ["member", "admin"] : [role];
       return {
         ressource: { externalId: organisation },
-        roles: tenants.flatMap((tenant) => [
-          tenant,
-          `invite:${tenant === "member" ? "direct_member" : tenant}`,
-        ]),
+        roles: tenants.flatMap(rolesReleves),
+        couverts: (role === "admin" ? ["member", "admin"] : [role]).flatMap(rolesReleves),
       };
     },
 
