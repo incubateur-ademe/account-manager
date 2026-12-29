@@ -83,16 +83,10 @@ function collision(): never {
 vi.mock("@/lib/db", () => ({
   prisma: {
     planTemplate: {
-      findUnique: ({
-        where,
-      }: {
-        where: { ownerKey_kind: { ownerKey: string; kind: TemplateKind } };
-      }) =>
+      findFirst: ({ where }: { where: { ownerKey: string; kind: TemplateKind } }) =>
         Promise.resolve(
           base.modeles.find(
-            (modele) =>
-              modele.ownerKey === where.ownerKey_kind.ownerKey &&
-              modele.kind === where.ownerKey_kind.kind,
+            (modele) => modele.ownerKey === where.ownerKey && modele.kind === where.kind,
           ) ?? null,
         ),
       create: ({ data }: { data: { ownerKey: string; kind: TemplateKind } }) => {
@@ -133,7 +127,15 @@ vi.mock("@/lib/db", () => ({
         const modele = base.modeles.find((ligne) => ligne.id === etape.templateId);
         return Promise.resolve({
           ...etape,
-          template: { ownerKey: modele?.ownerKey ?? "", kind: modele?.kind ?? "OFFBOARDING" },
+          template: {
+            id: etape.templateId,
+            ownerKey: modele?.ownerKey ?? "",
+            kind: modele?.kind ?? "OFFBOARDING",
+            extendsId: null,
+            _count: {
+              steps: base.etapes.filter((ligne) => ligne.templateId === etape.templateId).length,
+            },
+          },
         });
       },
       create: ({ data }: { data: Omit<EtapeEnBase, "id"> }) => {

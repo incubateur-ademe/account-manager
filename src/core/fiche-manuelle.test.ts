@@ -137,7 +137,7 @@ describe("l'identifiant fautif rejoint la vraie personne", () => {
       { id: "f3", kind: "SCOPE_ENTRY", dedupKey: "SCOPE_ENTRY:camille.exempl" },
       { id: "f4", kind: "EXPIRED_GRANT", dedupKey: "EXPIRED_GRANT:github:etape-1" },
     ],
-    dossiers: [{ id: "d1", vivant: true }],
+    dossiers: [{ id: "d1", sens: "OFFBOARDING", templateId: null, vivant: true }],
     gestes: ["plan-geste-1"],
   });
 
@@ -165,7 +165,9 @@ describe("l'identifiant fautif rejoint la vraie personne", () => {
     ]);
     expect(plan.constatsFermes).toHaveLength(0);
 
-    expect(plan.dossiers).toEqual([{ id: "d1", vivant: true }]);
+    expect(plan.dossiers).toEqual([
+      { id: "d1", sens: "OFFBOARDING", templateId: null, vivant: true },
+    ]);
 
     // L'ordre est ce qui neutralise les cascades du schéma : un `delete` posé avant
     // les déplacements emporterait sans un mot les constats et les dossiers, et
@@ -200,23 +202,38 @@ describe("la fusion refuse ce qu'elle ne sait pas fusionner sans perte", () => {
         },
       ],
       constats: [{ id: "f2", kind: "SCOPE_EXIT", dedupKey: "SCOPE_EXIT:camille.exempl" }],
-      dossiers: [{ id: "d1", vivant: true }],
+      dossiers: [{ id: "d1", sens: "OFFBOARDING", templateId: null, vivant: true }],
     });
 
     // Un seul dossier vivant par personne est une règle du socle : en faire migrer un
     // second produirait deux plans concurrents pour un même départ.
     const bloquee = planifierFusion(
       source,
-      aFusionner({ username: "camille.exemple", dossiers: [{ id: "d2", vivant: true }] }),
+      aFusionner({
+        username: "camille.exemple",
+        dossiers: [{ id: "d2", sens: "OFFBOARDING", templateId: null, vivant: true }],
+      }),
       AUJOURDHUI,
     );
     expect(bloquee.blocage).toContain("dossier de départ en cours");
     expect(bloquee.etapes).toHaveLength(0);
 
+    // Deux modèles libres se cumulent sur une personne, le même modèle non.
+    const libre = (id: string, templateId: string) =>
+      ({ id, sens: "CUSTOM", templateId, vivant: true }) as const;
+    const avec = (dossier: ReturnType<typeof libre>) =>
+      planifierFusion(
+        { ...source, dossiers: [libre("d1", "m1")] },
+        aFusionner({ username: "camille.exemple", dossiers: [dossier] }),
+        AUJOURDHUI,
+      );
+    expect(avec(libre("d2", "m2")).blocage).toBeNull();
+    expect(avec(libre("d2", "m1")).blocage).toContain("un dossier du même modèle en cours");
+
     // Un dossier clos d'un côté ne bloque rien.
     const cible = aFusionner({
       username: "camille.exemple",
-      dossiers: [{ id: "d2", vivant: false }],
+      dossiers: [{ id: "d2", sens: "OFFBOARDING", templateId: null, vivant: false }],
       comptes: [
         {
           id: "i9",

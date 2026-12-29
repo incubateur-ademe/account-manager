@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EtapeAffichee } from "@/app/modeles/lecture";
 import { MODELE } from "@/app/modeles/redaction";
 import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
-import type { TemplateKind } from "@/generated/prisma/enums";
+import type { ModeleVise } from "@/lib/modele-plan-edition";
 
 /**
  * L'écran importe ses actions serveur, qui tirent la session puis NextAuth, que rien ne
@@ -52,7 +52,7 @@ function lignes() {
   return screen.getAllByRole("listitem");
 }
 
-function monterLaBascule(etat: { moment: TemplateKind; autorise: boolean; neutralisees: number }) {
+function monterLaBascule(etat: { modele: ModeleVise; autorise: boolean; neutralisees: number }) {
   cleanup();
   render(<BasculeAutorisation {...etat} />);
 
@@ -72,7 +72,7 @@ describe("La liste des étapes d'un modèle", () => {
     render(
       <Editeur
         proprietaire="incubateur"
-        moment="OFFBOARDING"
+        modele="OFFBOARDING"
         etapes={[
           etape({
             id: "etp-badge",
@@ -152,12 +152,12 @@ describe("La liste des étapes d'un modèle", () => {
 
     // When le modèle ne déclare plus rien.
     cleanup();
-    render(<Editeur proprietaire="incubateur" moment="OFFBOARDING" etapes={[]} />);
+    render(<Editeur proprietaire="incubateur" modele="OFFBOARDING" etapes={[]} />);
 
     // Then la liste disparaît au profit d'une phrase qui dit la conséquence. Une liste
     // vide sans un mot laisserait croire à un écran qui n'a pas fini de charger.
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.getByText(/Aucune étape déclarée pour ce moment/u)).not.toBeNull();
+    expect(screen.getByText(/Aucune étape déclarée/u)).not.toBeNull();
   });
 
   it("donne à chaque dépliant l'étape dont il porte le nom, et pas celle d'à côté", () => {
@@ -167,7 +167,7 @@ describe("La liste des étapes d'un modèle", () => {
     render(
       <Editeur
         proprietaire="incubateur"
-        moment="OFFBOARDING"
+        modele="OFFBOARDING"
         etapes={[
           etape({ id: "etp-un", titre: "Restituer le badge" }),
           etape({ id: "etp-deux", titre: "Rendre le poste" }),
@@ -194,7 +194,7 @@ describe("La liste des étapes d'un modèle", () => {
 describe("La bascule de l'autorisation des startups", () => {
   it("dit l'état de l'autorisation, compte ce que refermer neutralise, et porte l'état inverse", () => {
     // Given l'autorisation ouverte sur le départ, avec des étapes de startup déclarées.
-    const ouverte = monterLaBascule({ moment: "OFFBOARDING", autorise: true, neutralisees: 3 });
+    const ouverte = monterLaBascule({ modele: "OFFBOARDING", autorise: true, neutralisees: 3 });
 
     // Then le badge dit que les startups complètent, et la phrase dit ce que leurs
     // étapes deviennent plutôt que d'en compter : rien n'est neutralisé tant que
@@ -213,7 +213,7 @@ describe("La bascule de l'autorisation des startups", () => {
     expect(ouverte.porte).toEqual({ moment: "OFFBOARDING", autorise: "non" });
 
     // When l'autorisation est refermée, et qu'une seule étape de startup existe.
-    const uneSeule = monterLaBascule({ moment: "ONBOARDING", autorise: false, neutralisees: 1 });
+    const uneSeule = monterLaBascule({ modele: "ONBOARDING", autorise: false, neutralisees: 1 });
 
     // Then le badge et le bouton s'inversent, et l'écran sert l'entrée de la table qui
     // parle des startups. L'entrée voisine, « ici », dirait que l'incubateur neutralise
@@ -225,7 +225,7 @@ describe("La bascule de l'autorisation des startups", () => {
     expect(uneSeule.porte).toEqual({ moment: "ONBOARDING", autorise: "oui" });
 
     // When plusieurs étapes sont neutralisées.
-    monterLaBascule({ moment: "ONBOARDING", autorise: false, neutralisees: 4 });
+    monterLaBascule({ modele: "ONBOARDING", autorise: false, neutralisees: 4 });
 
     // Then le compte suit, accord compris, et la phrase du cas zéro ne paraît pas : la
     // servir ici affirmerait que la fermeture est sans effet alors qu'elle en a quatre.
@@ -233,7 +233,7 @@ describe("La bascule de l'autorisation des startups", () => {
     expect(screen.queryByText(/ne neutralise rien aujourd'hui/u)).toBeNull();
 
     // When l'autorisation est refermée alors qu'aucune startup n'a rien déclaré.
-    monterLaBascule({ moment: "ONBOARDING", autorise: false, neutralisees: 0 });
+    monterLaBascule({ modele: "ONBOARDING", autorise: false, neutralisees: 0 });
 
     // Then la phrase du cas zéro prend la place du compte. « 0 étape déclarée par des
     // startups est neutralisée » se lirait comme un décompte et ferait chercher ce qui

@@ -1,5 +1,6 @@
 import type { PersonSource } from "@/generated/prisma/enums";
 
+import type { GenreDossier } from "./dossier";
 import { estOperateur } from "./identite";
 import { normaliserLogin } from "./rapprochement";
 import { echeanceEffective } from "./rattachement-startup";
@@ -183,8 +184,17 @@ export interface ConstatDeFiche {
   dedupKey: string;
 }
 
+const EN_DOUBLE: Record<GenreDossier, string> = {
+  ONBOARDING: "un dossier d'arrivée",
+  OFFBOARDING: "un dossier de départ",
+  CUSTOM: "un dossier du même modèle",
+};
+
 export interface DossierDeFiche {
   id: string;
+  sens: GenreDossier;
+  /** Le modèle libre appliqué, nul une fois ce modèle supprimé. */
+  templateId: string | null;
   vivant: boolean;
 }
 
@@ -468,14 +478,20 @@ export function planifierFusion(
     gestes: source.gestes,
   };
 
-  // Un seul dossier vivant par personne est une règle du socle : en faire migrer un
-  // second produirait deux plans concurrents et deux façons de croire l'affaire
-  // réglée. Le message dit lequel fermer d'abord plutôt que de choisir à la place
-  // de l'opérateur.
-  if (vivantsSource.length > 0 && vivantsCible.length > 0) {
+  // Les deux unicités que la base tient sur les dossiers vivants : un par sens pour
+  // l'arrivée et le départ, un par modèle pour les dossiers libres. Le message dit
+  // lequel fermer d'abord plutôt que de choisir à la place de l'opérateur.
+  const collision = vivantsSource.find((dossier) =>
+    vivantsCible.some((autre) =>
+      dossier.sens === "CUSTOM"
+        ? dossier.templateId !== null && dossier.templateId === autre.templateId
+        : dossier.sens === autre.sens,
+    ),
+  );
+  if (collision) {
     return {
       ...inventaire,
-      blocage: `« ${source.username} » et « ${cible.username} » ont chacune un dossier de départ en cours. Clôturez ou annulez l'un des deux avant de fusionner.`,
+      blocage: `« ${source.username} » et « ${cible.username} » ont chacune ${EN_DOUBLE[collision.sens]} en cours. Clôturez ou annulez l'un des deux avant de fusionner.`,
       etapes: [],
     };
   }

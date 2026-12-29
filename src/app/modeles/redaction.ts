@@ -44,6 +44,26 @@ export const MODELE = {
       "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de sortie qui lui sont confiées.",
   },
 
+  libres: {
+    nom: "Par exemple « Changement d'équipe ». Vous ajouterez ses étapes à l'écran suivant.",
+    aucun: "Aucun modèle libre n'est déclaré.",
+    suppression: (complements: number): string =>
+      "Ce modèle et ses étapes disparaîtront sans retour" +
+      (complements === 0
+        ? ". "
+        : `, avec ${complements} complément${complements > 1 ? "s" : ""} de startup ou de profil. `) +
+      "Les dossiers qui l'appliquent gardent leur plan, qui ne pourra plus être recalculé.",
+  },
+
+  systemeVide: {
+    titre: (moments: readonly string[]): string =>
+      `Modèle ${moments.join(" et ")} de l'incubateur sans étape`,
+    quoiFaire: (arriveeVide: boolean): string =>
+      arriveeVide
+        ? "Déclarez au moins une étape. Une arrivée ne peut pas être préparée tant que son modèle est vide."
+        : "Déclarez au moins une étape. Un départ préparé maintenant ne contiendra aucune étape de l'incubateur.",
+  },
+
   orphelins: {
     plusieurs: `Les plans déjà calculés gardent leurs étapes. ${CAUSE_ORPHELIN("leur identifiant")} Ils ne sont accessibles que depuis cette liste.`,
     seul: `${CAUSE_ORPHELIN("cet identifiant")} Redéclarez ces étapes sous le bon identifiant, puis retirez celles-ci.`,

@@ -18,6 +18,9 @@ export const STARTUP_SORTIE = "bilan-carbone-express";
 export const DOSSIER_ARRIVEE = "dos-arrivee-de-noor";
 export const DOSSIER_DEPART = "dos-depart-de-tao";
 export const DOSSIER_CLOS = "dos-depart-de-remi";
+export const DOSSIER_LIBRE = "dos-mobilite-de-lou";
+
+export const MODELE_LIBRE = "tpl-mobilite";
 
 const JOUR = "86400000";
 
@@ -198,12 +201,28 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
   `);
 
   await client.query(`
+    INSERT INTO "PlanTemplate" (id, "ownerKey", kind, label, "extendsId", "startupsMayExtend", "createdAt", "updatedAt")
+    VALUES
+      ('${MODELE_LIBRE}', '*incubateur', 'CUSTOM', 'Changement de startup', NULL, true, now() - interval '20 days', now()),
+      ('tpl-mobilite-friche', '${STARTUP_ACTIVE}', 'CUSTOM', NULL, '${MODELE_LIBRE}', false, now() - interval '10 days', now())
+  `);
+
+  await client.query(`
+    INSERT INTO "AccessCase" (id, "personId", state, "firstSignalAt", kind, "templateId", "templateLabel", "leftStartup", "joinedStartup")
+    VALUES ('${DOSSIER_LIBRE}', 'per-lou', 'CONFIRMED', now() - interval '1 day', 'CUSTOM', '${MODELE_LIBRE}', 'Changement de startup', '${STARTUP_TERMINALE}', '${STARTUP_ACTIVE}')
+  `);
+
+  await client.query(`
     INSERT INTO "PlanTemplateStep" (id, "templateId", key, position, direction, title, runbook, "doneWhen", "riskLevel", "createdAt", "updatedAt", "expectedActor", "validationBy")
     VALUES
       ('tps-1', 'tpl-inc-on', 'ouvrir-github', 1, 'ENTRY', 'Inviter dans l''organisation GitHub', 'Depuis la page des membres, inviter le compte', 'L''invitation apparaît en attente', 'LOW', now(), now(), 'OPERATOR', NULL),
       ('tps-2', 'tpl-inc-on', 'ouvrir-notion', 2, 'ENTRY', 'Ouvrir l''espace Notion', NULL, 'La personne apparaît dans les membres', 'LOW', now(), now(), 'OPERATOR', NULL),
       ('tps-3', 'tpl-inc-off', 'retirer-github', 1, 'EXIT', 'Retirer de l''organisation GitHub', NULL, 'Le compte ne figure plus dans les membres', 'HIGH', now(), now(), 'OPERATOR', 'OPERATOR'),
       ('tps-5', 'tpl-profil-off', 'changer-secrets', 1, 'EXIT', 'Changer les secrets connus de la personne', NULL, 'Chaque secret a une nouvelle valeur', 'HIGH', now(), now(), 'OPERATOR', NULL),
+      ('tps-7', '${MODELE_LIBRE}', 'retirer-de-la-liste', 1, 'EXIT', 'Retirer la personne de la liste de diffusion quittée', NULL, 'L''adresse ne figure plus dans la liste', 'MEDIUM', now(), now(), 'OPERATOR', NULL),
+      ('tps-8', '${MODELE_LIBRE}', 'point-d-equipe', 2, 'NEUTRAL', 'Prévenir les deux équipes du changement', 'Un message dans chaque canal suffit', 'Les deux équipes ont répondu', 'LOW', now(), now(), 'OPERATOR', NULL),
+      ('tps-9', '${MODELE_LIBRE}', 'ajouter-a-la-liste', 3, 'ENTRY', 'Ajouter la personne à la liste de diffusion rejointe', NULL, 'L''adresse figure dans la liste', 'LOW', now(), now(), 'OPERATOR', NULL),
+      ('tps-10', 'tpl-mobilite-friche', 'visite-du-service', 1, 'ENTRY', 'Présenter le service et son tableau de suivi', NULL, 'La personne ouvre le tableau de suivi', 'LOW', now(), now(), 'DELEGATE', NULL),
       ('tps-4', 'tpl-friche-on', 'acces-prod', 1, 'ENTRY', 'Donner l''accès à la production', 'Passer par la console', 'La personne figure dans les collaborateurs', 'HIGH', now(), now(), 'DELEGATE', 'OPERATOR')
   `);
 
@@ -215,6 +234,7 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
     INSERT INTO "Plan" (id, "accessCaseId", kind, state, "planDigest", "confirmedDigest", "createdBy", "confirmedBy", "confirmedAt", "createdAt", "expiresAt")
     VALUES
       ('pla-arrivee', '${DOSSIER_ARRIVEE}', 'ONBOARDING', 'DRAFT', 'digest-a', NULL, 'operatrice.exemple', NULL, NULL, now() - interval '2 days', now() + interval '5 days'),
+      ('pla-libre', '${DOSSIER_LIBRE}', 'CUSTOM', 'DRAFT', 'digest-l', NULL, 'operatrice.exemple', NULL, NULL, now() - interval '1 day', now() + interval '6 days'),
       ('pla-depart', '${DOSSIER_DEPART}', 'OFFBOARDING', 'PARTIALLY_EXECUTED', 'digest-b', 'digest-b', 'operatrice.exemple', 'operatrice.exemple', now() - interval '4 days', now() - interval '6 days', now() + interval '3 days'),
       ('pla-clos', '${DOSSIER_CLOS}', 'OFFBOARDING', 'EXECUTED', 'digest-c', 'digest-c', 'operatrice.exemple', 'operatrice.exemple', now() - interval '25 days', now() - interval '30 days', now() - interval '10 days')
   `);
@@ -248,6 +268,9 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
     VALUES
       ('stp-a1', 'pla-arrivee', 'github', 'auto', 'grant', 'invite', 'Inviter noor-gh dans incubateur-ademe', '{}'::jsonb, 'LOW', '"ALREADY_PRESENT"'::jsonb, 'PENDING', 0, NULL, NULL, 'idem-a1', NULL, 1, 'OPERATOR', 'NONE', NULL, NULL),
       ('stp-a2', 'pla-arrivee', 'notion', 'assisted', 'grant', 'invite', 'Ouvrir l''espace Notion à Noor Exemple', '{}'::jsonb, 'LOW', '"ALREADY_PRESENT"'::jsonb, 'PENDING', 0, NULL, NULL, 'idem-a2', '{"runbook":"Depuis la console, inviter l''adresse"}'::jsonb, 2, 'OPERATOR', 'NONE', NULL, NULL),
+      ('stp-l1', 'pla-libre', 'modele', 'manual', 'revoke', 'retirer-de-la-liste', 'Retirer la personne de la liste de diffusion quittée', '{}'::jsonb, 'MEDIUM', '"ALREADY_ABSENT"'::jsonb, 'PENDING', 0, NULL, NULL, 'idem-l1', NULL, 1, 'OPERATOR', 'NONE', NULL, NULL),
+      ('stp-l2', 'pla-libre', 'modele', 'manual', 'neutral', 'point-d-equipe', 'Prévenir les deux équipes du changement', '{}'::jsonb, 'LOW', '"SUCCEEDED"'::jsonb, 'PENDING', 0, NULL, NULL, 'idem-l2', '{"runbook":"Un message dans chaque canal suffit"}'::jsonb, 2, 'OPERATOR', 'NONE', NULL, NULL),
+      ('stp-l3', 'pla-libre', 'modele', 'manual', 'grant', 'ajouter-a-la-liste', 'Ajouter la personne à la liste de diffusion rejointe', '{}'::jsonb, 'LOW', '"ALREADY_PRESENT"'::jsonb, 'PENDING', 0, NULL, NULL, 'idem-l3', NULL, 3, 'OPERATOR', 'NONE', NULL, NULL),
       ('stp-b1', 'pla-depart', 'github', 'auto', 'revoke', 'remove', 'Retirer tao-gh de incubateur-ademe', '{}'::jsonb, 'HIGH', '"ALREADY_ABSENT"'::jsonb, 'SUCCEEDED', 1, NULL, now() - interval '3 days', 'idem-b1', NULL, 1, 'OPERATOR', 'ACCEPTED', NULL, NULL),
       ('stp-b2', 'pla-depart', 'notion', 'auto', 'revoke', 'remove', 'Retirer tao@exemple.fr de l''espace Notion', '{}'::jsonb, 'HIGH', '"ALREADY_ABSENT"'::jsonb, 'FAILED', 3, 'La requête a expiré sans réponse du système', now() - interval '2 days', 'idem-b2', NULL, 2, 'OPERATOR', 'NONE', NULL, NULL),
       ('stp-b3', 'pla-depart', 'scalingo', 'manual', 'revoke', 'remove', 'Retirer l''accès Scalingo à la main', '{}'::jsonb, 'MEDIUM', '"ALREADY_ABSENT"'::jsonb, 'SUCCEEDED', 1, NULL, now() - interval '1 day', 'idem-b3', '{"runbook":"Console Scalingo, onglet collaborateurs"}'::jsonb, 3, 'DELEGATE', 'AWAITING', 'OPERATOR', 'lou.exemple'),

@@ -21,6 +21,7 @@ import {
   type EtatValidation,
   etatApresPointage,
   etatDeNaissance,
+  type GenreDossier,
   type SensDossier,
   type SystemesDuDepart,
   systemesDuDepart,
@@ -44,7 +45,7 @@ import { prisma } from "@/lib/db";
 import { derogationsApplicables } from "@/lib/derogation";
 import { env } from "@/lib/env";
 import { engagementsOuverts } from "@/lib/geste";
-import { etapesDeclarees } from "@/lib/modele-plan";
+import { etapesDeclarees, type ModeleApplique } from "@/lib/modele-plan";
 
 /**
  * Durée de validité d'un plan. Passé ce délai, ce qui a été constaté est trop vieux
@@ -294,7 +295,7 @@ function interroge(
 }
 
 export interface PlanCalcule {
-  sens: SensDossier;
+  sens: GenreDossier;
   /** Les étapes retenues, chacune avec son origine et son rang de lecture. */
   etapes: readonly EtapeAssemblee[];
   /**
@@ -348,7 +349,7 @@ export interface PlanCalcule {
  * dossier.
  */
 export async function calculerPlan(
-  sens: SensDossier,
+  sens: GenreDossier,
   personId: string,
   username: string,
   maintenant: Date,
@@ -364,6 +365,8 @@ export async function calculerPlan(
   tolerancesAu?: Date | undefined,
   /** Ce que le calcul confirmé a lu, pour un plan confirmé recalculé. */
   lus?: LecturesDuPlan | undefined,
+  /** Le modèle libre appliqué, pour un dossier `CUSTOM` et pour lui seul. */
+  libre: ModeleApplique | null = null,
 ): Promise<PlanCalcule> {
   // Les comptes observés ne disent rien de ce qu'il faut donner : les lire pour une
   // arrivée serait une requête pour rien, et les afficher ferait passer un accès
@@ -416,7 +419,9 @@ export async function calculerPlan(
   const systemes: string[] = [];
 
   for (const connecteur of CONNECTEURS) {
-    if (!interroge(sens, connecteur, presente, engages, possede)) {
+    // Un modèle libre ne porte que des étapes déclarées : interroger un connecteur
+    // proposerait le retrait total d'un départ, ou l'octroi de base d'une arrivée.
+    if (sens === "CUSTOM" || !interroge(sens, connecteur, presente, engages, possede)) {
       continue;
     }
 
@@ -457,7 +462,7 @@ export async function calculerPlan(
 
   // L'ordre dans lequel les origines sont fournies n'a aucun effet : `assembler`
   // retrie par rang d'origine, sans quoi l'empreinte suivrait l'appelant.
-  const declarees = await etapesDeclarees(personId, sens, maintenant, profils.cles);
+  const declarees = await etapesDeclarees(personId, sens, maintenant, profils.cles, libre);
   const assemblage = assembler({
     origines: [...declarees.origines, { origine: "connecteur", etapes: proposees }],
   });
@@ -518,6 +523,8 @@ export interface DossierOuvert {
    * ouvert : son plan se calcule sur les siens, faute de quoi il naîtrait périmé.
    */
   profileKeys: string[];
+  /** Celui que le dossier porte, pour la même raison que ses profils. */
+  modele: ModeleApplique | null;
 }
 
 /**
@@ -563,44 +570,116 @@ export async function ouvrirDossier(
    */
   profileKeys: readonly string[] = [],
 ): Promise<DossierOuvert> {
-  const ouvert = await prisma.accessCase.findFirst({
-    where: { personId, kind: sens, state: { in: [...ETATS_VIVANTS] } },
-    select: { id: true, profileKeys: true },
+  return ouvrirOuRendre(
+    { personId, kind: sens },
+    {
+      personId,
+      kind: sens,
+      state: etatDeNaissance(sens),
+      ...(effectiveDate ? { effectiveDate } : {}),
+      profileKeys: clesDeProfils(profileKeys),
+    },
+  );
+}
+
+const SELECTION_OUVERTURE = {
+  id: true,
+  profileKeys: true,
+  kind: true,
+  templateId: true,
+  leftStartup: true,
+  joinedStartup: true,
+} satisfies Prisma.AccessCaseSelect;
+
+async function ouvrirOuRendre(
+  unicite: Prisma.AccessCaseWhereInput,
+  data: Prisma.AccessCaseUncheckedCreateInput,
+): Promise<DossierOuvert> {
+  const vivant = () =>
+    prisma.accessCase.findFirst({
+      where: { ...unicite, state: { in: [...ETATS_VIVANTS] } },
+      select: SELECTION_OUVERTURE,
+    });
+  const rendre = (
+    ligne: Prisma.AccessCaseGetPayload<{ select: typeof SELECTION_OUVERTURE }>,
+    deja: boolean,
+  ): DossierOuvert => ({
+    id: ligne.id,
+    profileKeys: ligne.profileKeys,
+    modele: modeleDuDossier(ligne),
+    deja,
   });
 
+  const ouvert = await vivant();
+
   if (ouvert) {
-    return { ...ouvert, deja: true };
+    return rendre(ouvert, true);
   }
 
   try {
-    const cree = await prisma.accessCase.create({
-      data: {
-        personId,
-        kind: sens,
-        state: etatDeNaissance(sens),
-        ...(effectiveDate ? { effectiveDate } : {}),
-        profileKeys: clesDeProfils(profileKeys),
-      },
-      select: { id: true, profileKeys: true },
-    });
-
-    return { ...cree, deja: false };
+    return rendre(await prisma.accessCase.create({ data, select: SELECTION_OUVERTURE }), false);
   } catch (erreur) {
     if (!(erreur instanceof Prisma.PrismaClientKnownRequestError) || erreur.code !== "P2002") {
       throw erreur;
     }
 
-    const gagnant = await prisma.accessCase.findFirst({
-      where: { personId, kind: sens, state: { in: [...ETATS_VIVANTS] } },
-      select: { id: true, profileKeys: true },
-    });
+    const gagnant = await vivant();
 
     if (!gagnant) {
       throw erreur;
     }
 
-    return { ...gagnant, deja: true };
+    return rendre(gagnant, true);
   }
+}
+
+/**
+ * Applique un modèle libre à une personne, ou rend le dossier qui l'applique déjà.
+ *
+ * Le dossier garde le nom du modèle à côté de sa référence : la suppression du modèle
+ * vide la seconde, et un dossier clos doit encore dire ce qu'il a appliqué.
+ */
+export async function ouvrirDossierLibre(
+  personId: string,
+  modele: ModeleApplique & { nom: string },
+  profileKeys: readonly string[],
+): Promise<DossierOuvert> {
+  return ouvrirOuRendre(
+    { personId, kind: "CUSTOM", templateId: modele.templateId },
+    {
+      personId,
+      kind: "CUSTOM",
+      state: etatDeNaissance("CUSTOM"),
+      templateId: modele.templateId,
+      templateLabel: modele.nom,
+      leftStartup: modele.quittee,
+      joinedStartup: modele.rejointe,
+      profileKeys: clesDeProfils(profileKeys),
+    },
+  );
+}
+
+/** Ce qu'un dossier garde du modèle libre qu'il applique. */
+export interface ChoixDuDossier {
+  kind: GenreDossier;
+  templateId: string | null;
+  leftStartup: string | null;
+  joinedStartup: string | null;
+}
+
+export function modeleDuDossier(dossier: ChoixDuDossier): ModeleApplique | null {
+  return dossier.kind === "CUSTOM" && dossier.templateId !== null
+    ? {
+        templateId: dossier.templateId,
+        quittee: dossier.leftStartup,
+        rejointe: dossier.joinedStartup,
+      }
+    : null;
+}
+
+/** Un dossier dont le modèle a été supprimé garde son plan, et ne se recalcule plus. */
+export function modeleSupprime(dossier: Pick<ChoixDuDossier, "kind" | "templateId">): boolean {
+  return dossier.kind === "CUSTOM" && dossier.templateId === null;
 }
 
 /**
@@ -680,7 +759,7 @@ export function messageDeRefus(refus: readonly RefusDOctroi[]): string {
  * n'aurait rien à dire.
  */
 export type AncrageDeDossier = {
-  kind: "ONBOARDING" | "OFFBOARDING";
+  kind: GenreDossier;
   accessCaseId: string;
 };
 

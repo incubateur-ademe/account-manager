@@ -3,12 +3,13 @@ import {
   dossierVivant,
   type EtatDossier,
   type EtatPlan,
+  type GenreDossier,
   type SensDossier,
 } from "@/core/dossier";
 import type { StepDirection, StepNature } from "@/generated/prisma/enums";
 
 /**
- * Ce qu'un dossier dit de lui-même selon son sens.
+ * Ce qu'un dossier dit de lui-même selon son genre.
  *
  * Un seul mécanisme porte l'arrivée et le départ, mais les mots ne se réutilisent
  * pas : « déjà absent » proposé sous une étape d'octroi, ou « aucun accès n'a été
@@ -46,15 +47,10 @@ export interface LibelleDossier {
   sansPlanIssue: string;
   /** La dérive d'un brouillon que le calcul du jour dément. */
   derive: string;
+  /** Pourquoi un plan confirmé ne porte pas toutes les étapes déclarées aujourd'hui. */
+  ecart: string;
   /** Ce qu'une étape en échec a laissé derrière elle. */
   echecTitre: string;
-  /**
-   * Le pointage qui constate que quelqu'un est passé avant. Il n'a de sens que dans
-   * un sens : proposer « déjà absent » sur une arrivée reviendrait à faire signer
-   * l'inverse de ce qui a été fait. Son refus nomme le seul choix qui vaut ici,
-   * l'écran d'en face ayant proposé l'autre.
-   */
-  constat: { valeur: string; libelle: string; refus: string };
   annule: string;
   annuler: string;
   annulationTitre: string;
@@ -66,13 +62,39 @@ export interface LibelleDossier {
   motifAttendu: string;
 }
 
+/** Le nom d'un dossier. Un modèle libre porte le sien, figé à l'ouverture du dossier. */
+export function nomDuDossier(genre: GenreDossier, nomDuModele: string | null): string {
+  return genre === "CUSTOM" && nomDuModele !== null ? nomDuModele : LIBELLE_DOSSIER[genre].nom;
+}
+
 export const REFUS_DATE_D_ARRIVEE =
   "Cette date d'arrivée n'existe pas. Corrigez-la, ou laissez le champ vide.";
 
 export const REFUS_CONSTAT_SUR_UN_NEUTRE =
   "Cette étape n'ouvre ni ne retire d'accès. Déclarez-la faite ou en échec.";
 
-export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
+/**
+ * Le pointage qui constate que quelqu'un est passé avant. Il suit le sens de l'étape et
+ * non celui du dossier : proposer « déjà absent » sous un octroi reviendrait à faire
+ * signer l'inverse de ce qui a été fait. Son refus nomme le seul choix qui vaut.
+ */
+export const CONSTAT_DU_SENS: Record<
+  SensDossier,
+  { valeur: string; libelle: string; refus: string }
+> = {
+  ONBOARDING: {
+    valeur: "deja-present",
+    libelle: "Déjà présent",
+    refus: "Cette étape ouvre un accès. Seul « Déjà présent » s'y déclare.",
+  },
+  OFFBOARDING: {
+    valeur: "deja-absent",
+    libelle: "Déjà absent",
+    refus: "Cette étape retire un accès. Seul « Déjà absent » s'y déclare.",
+  },
+};
+
+export const LIBELLE_DOSSIER: Record<GenreDossier, LibelleDossier> = {
   ONBOARDING: {
     nom: "Arrivée",
     ouvrir: "Préparer l'arrivée",
@@ -94,12 +116,8 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     sansPlanIssue: " Annulez-la, puis ouvrez une nouvelle arrivée.",
     derive:
       "Les accès disponibles sur les systèmes ont changé depuis son calcul. Il ne peut plus être confirmé en l'état.",
+    ecart: "Le rattachement de cette personne a changé depuis ce plan :",
     echecTitre: "Des accès n'ont pas été donnés",
-    constat: {
-      valeur: "deja-present",
-      libelle: "Déjà présent",
-      refus: "Cette étape ouvre un accès. Seul « Déjà présent » s'y déclare.",
-    },
     annule: "arrivée annulée",
     annuler: "Annuler cette arrivée",
     annulationTitre: "Cette arrivée a été annulée",
@@ -137,12 +155,8 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     // enverrait chercher du côté de la collecte une différence que personne n'y trouvera.
     derive:
       "Le calcul du jour donne une autre liste. Ce plan ne peut plus être confirmé en l'état.",
+    ecart: "Le rattachement de cette personne a changé depuis ce plan :",
     echecTitre: "Des accès sont restés ouverts",
-    constat: {
-      valeur: "deja-absent",
-      libelle: "Déjà absent",
-      refus: "Cette étape retire un accès. Seul « Déjà absent » s'y déclare.",
-    },
     annule: "départ annulé",
     annuler: "Annuler ce départ",
     annulationTitre: "Ce départ a été annulé",
@@ -154,6 +168,39 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     motif: "Raison de l'annulation de ce départ",
     motifExemple: "Mission prolongée jusqu'en…",
     motifAttendu: "Indiquez la raison de l'annulation de ce départ.",
+  },
+  CUSTOM: {
+    nom: "Modèle appliqué",
+    ouvrir: "Appliquer un modèle",
+    aideOuverture: "Ouvrir un dossier avec les étapes d'un modèle libre. Rien n'est exécuté.",
+    dateDEffet: "prévu le",
+    ouvertureExplication: "Rien n'est exécuté tant que vous n'avez pas confirmé le plan.",
+    dejaOuvert:
+      "Ce modèle était déjà en cours pour cette personne. Voici son dossier, aucun autre n'a été créé.",
+    enCours: "Ouvrir le dossier en cours",
+    cocher: "Cocher une étape n'exécute rien, votre déclaration est seulement enregistrée.",
+    droitPossibleSur: "un dossier décidé et pas encore clos",
+    aFaire: "Étapes à faire",
+    restant: "Étapes restantes",
+    propose: "Étapes proposées par ce plan",
+    planVide:
+      "Aucune étape. Le modèle ne prévoit rien pour cette personne. Complétez-le pour remplir la liste.",
+    sansPlanIssue: " Annulez-le, puis appliquez de nouveau le modèle.",
+    derive:
+      "Le calcul du jour donne une autre liste. Ce plan ne peut plus être confirmé en l'état.",
+    ecart: "Le modèle appliqué donne une autre liste depuis ce plan :",
+    echecTitre: "Des étapes ont échoué",
+    annule: "dossier annulé",
+    annuler: "Annuler ce dossier",
+    annulationTitre: "Ce dossier a été annulé",
+    annulationConsequence:
+      "Ce dossier n'a ouvert ni retiré aucun accès. Vous pouvez appliquer de nouveau le modèle.",
+    annulationEffet: "Annuler n'ouvre et ne retire aucun accès.",
+    annulationSuite:
+      "La fiche de la personne n'annoncera plus ce dossier. Vous pourrez appliquer de nouveau le modèle.",
+    motif: "Raison de l'annulation de ce dossier",
+    motifExemple: "Changement d'équipe reporté",
+    motifAttendu: "Indiquez la raison de l'annulation de ce dossier.",
   },
 };
 
@@ -206,3 +253,6 @@ export const LIBELLE_SENS: Record<StepDirection, string> = {
   EXIT: "sortie",
   NEUTRAL: "neutre",
 };
+
+export const REFUS_MODELE_SUPPRIME =
+  "Le modèle de ce dossier a été supprimé, son plan ne se calcule plus. Annulez le dossier, puis appliquez un autre modèle.";

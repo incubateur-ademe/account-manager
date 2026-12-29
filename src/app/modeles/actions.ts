@@ -1,20 +1,20 @@
 "use server";
 
+import { redirect } from "next/navigation";
+
 import type { Acteur } from "@/core/dossier";
-import { type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
-import {
-  type RiskLevel,
-  StepDirection,
-  StepNature,
-  type TemplateKind,
-} from "@/generated/prisma/enums";
+import { cheminDuModeleLibre, type SaisieAttendue, saisieAttendueSchema } from "@/core/modele-plan";
+import { type RiskLevel, StepDirection, StepNature } from "@/generated/prisma/enums";
 import {
   ajouterEtape,
   basculerAutorisation,
+  creerModeleLibre,
   type EtapeSaisie,
+  type ModeleVise,
   modifierEtape,
   type ResultatDEcriture,
   retirerEtape,
+  supprimerModeleLibre,
 } from "@/lib/modele-plan-edition";
 import { requireOperateur } from "@/lib/session";
 
@@ -50,7 +50,12 @@ function texte(formData: FormData, champ: string): string {
   return String(formData.get(champ) ?? "").trim();
 }
 
-function lireMoment(formData: FormData): TemplateKind | null {
+function lireModele(formData: FormData): ModeleVise | null {
+  const libre = texte(formData, "modeleLibre");
+  if (libre) {
+    return { libre };
+  }
+
   const valeur = texte(formData, "moment");
   return valeur === "ONBOARDING" || valeur === "OFFBOARDING" ? valeur : null;
 }
@@ -189,7 +194,7 @@ function lireEtape(formData: FormData): EtapeSaisie | Refus {
 }
 
 /**
- * Ouvre ou referme le droit des startups de compléter un moment. Refermer ne supprime
+ * Ouvre ou referme le droit des startups de compléter un modèle. Refermer ne supprime
  * rien : les étapes restent en base, l'assemblage les écarte avec leur raison, et
  * rouvrir les rend à l'identique.
  */
@@ -199,12 +204,12 @@ export async function basculerAutorisationDesStartups(
 ): Promise<EtatModele> {
   await requireOperateur();
 
-  const moment = lireMoment(formData);
-  if (moment === null) {
-    return { erreur: "Aucun moment n'a été choisi. Rechargez la page." };
+  const modele = lireModele(formData);
+  if (modele === null) {
+    return { erreur: "Aucun modèle n'a été choisi. Rechargez la page." };
   }
 
-  return rendu(await basculerAutorisation(moment, formData.get("autorise") === "oui"));
+  return rendu(await basculerAutorisation(modele, formData.get("autorise") === "oui"));
 }
 
 export async function ajouterEtapeAuModele(
@@ -213,11 +218,11 @@ export async function ajouterEtapeAuModele(
 ): Promise<EtatModele> {
   await requireOperateur();
 
-  const moment = lireMoment(formData);
+  const modele = lireModele(formData);
   // Sans nettoyage : une clé de profil est une chaîne libre, et la raccourcir rangerait
   // l'étape sous un modèle qu'aucun profil ne lit.
   const proprietaire = String(formData.get("proprietaire") ?? "");
-  if (moment === null || !proprietaire) {
+  if (modele === null || !proprietaire) {
     return { erreur: "Aucun modèle n'a été choisi. Rechargez la page." };
   }
 
@@ -226,7 +231,7 @@ export async function ajouterEtapeAuModele(
     return etape;
   }
 
-  return rendu(await ajouterEtape(proprietaire, moment, etape));
+  return rendu(await ajouterEtape(proprietaire, modele, etape));
 }
 
 export async function modifierEtapeDuModele(
@@ -260,4 +265,37 @@ export async function retirerEtapeDuModele(
   }
 
   return rendu(await retirerEtape(etapeId));
+}
+
+export async function creerUnModeleLibre(
+  _etat: EtatModele | null,
+  formData: FormData,
+): Promise<EtatModele> {
+  await requireOperateur();
+
+  const resultat = await creerModeleLibre(texte(formData, "nom"));
+  if (!resultat.ok) {
+    return { erreur: resultat.erreur };
+  }
+
+  redirect(cheminDuModeleLibre(resultat.id));
+}
+
+export async function supprimerUnModeleLibre(
+  _etat: EtatModele | null,
+  formData: FormData,
+): Promise<EtatModele> {
+  await requireOperateur();
+
+  const modeleId = texte(formData, "modeleLibre");
+  if (!modeleId) {
+    return { erreur: "Aucun modèle n'a été choisi. Rechargez la page." };
+  }
+
+  const resultat = await supprimerModeleLibre(modeleId);
+  if (!resultat.ok) {
+    return { erreur: resultat.erreur };
+  }
+
+  redirect("/modeles");
 }

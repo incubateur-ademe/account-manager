@@ -14,7 +14,7 @@ import type {
 } from "@/core/dossier";
 import { peutClore } from "@/core/dossier";
 import type { IntentionDUnGeste } from "@/core/geste";
-import { LIBELLE_DOSSIER, REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
+import { CONSTAT_DU_SENS, REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
 import { empreinteDuPlan } from "@/core/plan";
 import { calculerPlan, enregistrerPlan } from "@/lib/dossier";
 import type { ResultatDExecution } from "@/lib/execution";
@@ -3015,7 +3015,7 @@ describe("une étape de geste, que nul dossier ne porte", () => {
     // Then le refus tombe comme sous un dossier d'arrivée : un geste est un octroi par
     // construction, et consigner « déjà absent » sous lui déclarerait ouvert, clé
     // d'engagement à l'appui, l'accès que celui qui pointe vient de dire absent
-    expect(inverse.erreur).toBe(LIBELLE_DOSSIER.ONBOARDING.constat.refus);
+    expect(inverse.erreur).toBe(CONSTAT_DU_SENS.ONBOARDING.refus);
     expect(etape.state).toBe("PENDING");
     expect(base.journal).toEqual([]);
 

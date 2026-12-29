@@ -142,6 +142,8 @@ export interface EtatDeLaFiche {
   departVivant: string | null;
   /** Celui d'arrivée, qui vit à côté du départ et non à sa place. */
   arriveeVivante: string | null;
+  /** Les dossiers ouverts sur un modèle libre, un par modèle au plus. */
+  dossiersLibres: readonly { id: string; nom: string }[];
 }
 
 /**
@@ -177,6 +179,16 @@ export function motifsDAction(etat: EtatDeLaFiche): MotifDAction[] {
       titre: "Une arrivée est en cours",
       description: "Les accès à donner et leur état sont dans le dossier.",
       lien: { href: `/dossiers/${etat.arriveeVivante}`, libelle: "Ouvrir le dossier" },
+    });
+  }
+
+  for (const { id, nom } of etat.dossiersLibres) {
+    motifs.push({
+      cle: `dossier-libre-${id}`,
+      severite: "info",
+      titre: `${nom} en cours`,
+      description: "Les étapes et leur état sont dans le dossier.",
+      lien: { href: `/dossiers/${id}`, libelle: "Ouvrir le dossier" },
     });
   }
 

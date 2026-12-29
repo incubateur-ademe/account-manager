@@ -502,6 +502,9 @@ model ScopeOverride {
 enum CaseKind {
   ONBOARDING
   OFFBOARDING
+  /// L'application d'un modele libre : ni arrivee ni depart, et ses etapes peuvent
+  /// meler les deux sens.
+  CUSTOM
 }
 
 enum CaseState {
@@ -535,6 +538,17 @@ model AccessCase {
   /// que ce qui existe aujourd'hui.
   profileKeys String[] @default([])
 
+  /// Le modele libre applique, et le nom qu'il portait a l'ouverture. Les deux sont nuls
+  /// sur une arrivee et sur un depart. Une reference nulle sur un dossier CUSTOM dit que
+  /// le modele a ete supprime : le plan courant reste executable, il ne se recalcule plus.
+  templateId    String?
+  templateLabel String?
+
+  /// ghid des startups quittee et rejointe, choisis a l'application d'un modele libre.
+  /// Figes ici pour la meme raison que les profils : ils decident des complements retenus.
+  leftStartup   String?
+  joinedStartup String?
+
   firstSignalAt   DateTime  @default(now())
   effectiveDate   DateTime? @db.Date
   cancelledReason String?
@@ -552,16 +566,18 @@ model AccessCase {
   /// departs clos ne se reconstitue pas apres coup.
   closedAt DateTime?
 
-  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
-  plans  Plan[]
+  person   Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  template PlanTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  plans    Plan[]
 
   participations CaseParticipation[]
 
-  /// Un index unique partiel sur (personId, kind), limite aux etats vivants, vit en
-  /// base sans figurer ici : Prisma ne sait pas exprimer la clause WHERE, et il ne
-  /// voit pas non plus l'index comme une derive. Il est ecrit a la main dans la
-  /// migration 20260824153852_un_seul_dossier_vivant. Sans cette ligne, la garde
-  /// serait invisible a qui lit ce fichier.
+  /// Deux index uniques partiels, limites aux etats vivants, vivent en base sans
+  /// figurer ici : Prisma ne sait pas exprimer la clause WHERE, et il ne les voit pas
+  /// non plus comme une derive. Le premier porte sur (personId, kind) pour les arrivees
+  /// et les departs, le second sur (personId, templateId) pour les modeles libres. Ils
+  /// sont ecrits a la main dans la migration 20261229150000_les_modeles_libres. Sans
+  /// cette ligne, la garde serait invisible a qui lit ce fichier.
 
   @@index([personId])
   @@index([state])
@@ -620,6 +636,7 @@ model CaseParticipation {
 enum PlanKind {
   ONBOARDING
   OFFBOARDING
+  CUSTOM
   DRIFT_FIX
   MANUAL_OP
 }
@@ -848,6 +865,8 @@ model PlanStep {
 enum TemplateKind {
   ONBOARDING
   OFFBOARDING
+  /// Modele libre de l'incubateur, ou complement d'un modele libre.
+  CUSTOM
 }
 
 /// Ce qu'une etape declaree fait de l'acces : l'ouvrir, le retirer, ou ni l'un ni
@@ -873,17 +892,31 @@ model PlanTemplate {
   ownerKey String
   kind     TemplateKind
 
-  /// N'a de sens que sur le modele de l'incubateur. Ferme par defaut : un plan
+  /// Nom d'un modele libre, nul partout ailleurs. Un complement n'en porte pas : il se
+  /// nomme par le modele qu'il complete.
+  label String? @unique
+
+  /// Le modele libre que ce modele complete, nul pour tous les autres. Un complement
+  /// disparait avec lui.
+  extendsId   String?
+  extends     PlanTemplate?  @relation("Complement", fields: [extendsId], references: [id], onDelete: Cascade)
+  complements PlanTemplate[] @relation("Complement")
+
+  /// N'a de sens que sur un modele de l'incubateur. Ferme par defaut : un plan
   /// assemble ne gagne pas une etape que personne n'a admise. Refermer neutralise les
   /// etapes de startup sans rien supprimer, rouvrir rend tout a l'identique.
   startupsMayExtend Boolean @default(false)
 
   steps PlanTemplateStep[]
+  cases AccessCase[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([ownerKey, kind])
+  /// L'unicite de (ownerKey, kind) ne vaut que pour l'arrivee et le depart : c'est un
+  /// index partiel ecrit a la main dans la migration 20261229150000_les_modeles_libres.
+
+  @@unique([extendsId, ownerKey])
 }
 
 model PlanTemplateStep {

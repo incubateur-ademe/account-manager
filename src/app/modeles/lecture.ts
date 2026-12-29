@@ -7,7 +7,7 @@ import {
 } from "@/core/modele-plan";
 import type { RiskLevel, StepDirection, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
-import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
+import { type LigneDEtape, type MomentSysteme, SELECTION_ETAPE } from "@/lib/modele-plan";
 import { policy } from "@/lib/policy";
 
 /**
@@ -21,7 +21,7 @@ import { policy } from "@/lib/policy";
 export const MOMENTS = [
   { moment: "ONBOARDING", titre: "Arrivée", quoi: "Étapes d'une arrivée." },
   { moment: "OFFBOARDING", titre: "Départ", quoi: "Étapes d'un départ." },
-] as const satisfies readonly { moment: TemplateKind; titre: string; quoi: string }[];
+] as const satisfies readonly { moment: MomentSysteme; titre: string; quoi: string }[];
 
 export interface ProfilDeclare {
   cle: string;
@@ -70,7 +70,7 @@ export interface EtapeAffichee {
 }
 
 export interface ModeleAffiche {
-  moment: TemplateKind;
+  moment: MomentSysteme;
   /** Faux tant que personne n'a rien déclaré pour ce moment. */
   existe: boolean;
   startupsPeuventCompleter: boolean;
@@ -106,7 +106,7 @@ function etapeAffichee(etape: LigneDEtape & { id: string }): EtapeAffichee {
  */
 export async function modelesDuProprietaire(proprietaire: string): Promise<ModeleAffiche[]> {
   const lignes = await prisma.planTemplate.findMany({
-    where: { ownerKey: proprietaire },
+    where: { ownerKey: proprietaire, kind: { not: "CUSTOM" } },
     select: {
       kind: true,
       startupsMayExtend: true,
@@ -147,8 +147,24 @@ export interface EtapeAAutomatiser {
   id: string;
   proprietaire: string;
   moment: TemplateKind;
+  /** Le modèle libre que l'étape sert, directement ou par un complément. */
+  modeleLibre: { id: string; nom: string } | null;
   titre: string;
   remplaceePar: string;
+}
+
+function modeleLibreDe(template: {
+  id: string;
+  kind: TemplateKind;
+  label: string | null;
+  extends: { id: string; label: string | null } | null;
+}) {
+  if (template.kind !== "CUSTOM") {
+    return null;
+  }
+
+  const racine = template.extends ?? template;
+  return { id: racine.id, nom: racine.label ?? racine.id };
 }
 
 /** Les étapes que quelque chose doit remplacer un jour, tous modèles confondus. */
@@ -160,7 +176,15 @@ export async function etapesAAutomatiser(): Promise<EtapeAAutomatiser[]> {
       id: true,
       title: true,
       replacedBy: true,
-      template: { select: { ownerKey: true, kind: true } },
+      template: {
+        select: {
+          ownerKey: true,
+          kind: true,
+          id: true,
+          label: true,
+          extends: { select: { id: true, label: true } },
+        },
+      },
     },
   });
 
@@ -172,6 +196,7 @@ export async function etapesAAutomatiser(): Promise<EtapeAAutomatiser[]> {
             id,
             proprietaire: template.ownerKey,
             moment: template.kind,
+            modeleLibre: modeleLibreDe(template),
             titre: title,
             remplaceePar: replacedBy,
           },
@@ -184,13 +209,13 @@ export async function etapesAAutomatiser(): Promise<EtapeAAutomatiser[]> {
  * l'incubateur le porte. L'absence de modèle vaut absence d'autorisation, faute de
  * quoi un moment que personne n'a encore ouvert serait le plus permissif de tous.
  */
-export async function autorisationsDeLIncubateur(): Promise<Record<TemplateKind, boolean>> {
+export async function autorisationsDeLIncubateur(): Promise<Record<MomentSysteme, boolean>> {
   const lignes = await prisma.planTemplate.findMany({
     where: { ownerKey: CLE_INCUBATEUR },
     select: { kind: true, startupsMayExtend: true },
   });
 
-  const ouvert = (moment: TemplateKind) =>
+  const ouvert = (moment: MomentSysteme) =>
     lignes.find((ligne) => ligne.kind === moment)?.startupsMayExtend ?? false;
 
   return { ONBOARDING: ouvert("ONBOARDING"), OFFBOARDING: ouvert("OFFBOARDING") };
@@ -216,6 +241,11 @@ export async function departSansSecondRegard(): Promise<boolean> {
   return relues === 0;
 }
 
+/** Un profil appartient à l'incubateur : rien ne ferme ses étapes. */
+const APPARTIENT_A_UNE_STARTUP = {
+  NOT: [{ ownerKey: CLE_INCUBATEUR }, { ownerKey: { startsWith: PREFIXE_PROFIL } }],
+};
+
 /**
  * Le nombre d'étapes de startup qu'un moment fermé neutralise.
  *
@@ -224,10 +254,10 @@ export async function departSansSecondRegard(): Promise<boolean> {
  * l'apprenne.
  */
 export async function etapesNeutralisees(
-  autorise: Record<TemplateKind, boolean>,
+  autorise: Record<MomentSysteme, boolean>,
   proprietaire?: string,
-): Promise<Record<TemplateKind, number>> {
-  const compter = async (moment: TemplateKind) =>
+): Promise<Record<MomentSysteme, number>> {
+  const compter = async (moment: MomentSysteme) =>
     autorise[moment]
       ? 0
       : prisma.planTemplateStep.count({
@@ -235,13 +265,7 @@ export async function etapesNeutralisees(
             template: {
               kind: moment,
               ...(proprietaire === undefined
-                ? // Un profil appartient à l'incubateur : rien ne ferme ses étapes.
-                  {
-                    NOT: [
-                      { ownerKey: CLE_INCUBATEUR },
-                      { ownerKey: { startsWith: PREFIXE_PROFIL } },
-                    ],
-                  }
+                ? APPARTIENT_A_UNE_STARTUP
                 : { ownerKey: proprietaire }),
             },
           },
@@ -249,4 +273,131 @@ export async function etapesNeutralisees(
 
   const [arrivee, depart] = await Promise.all([compter("ONBOARDING"), compter("OFFBOARDING")]);
   return { ONBOARDING: arrivee, OFFBOARDING: depart };
+}
+
+export interface ModeleLibreListe {
+  id: string;
+  nom: string;
+  startupsPeuventCompleter: boolean;
+  etapes: number;
+  complements: number;
+}
+
+export async function modelesLibres(): Promise<ModeleLibreListe[]> {
+  const lignes = await prisma.planTemplate.findMany({
+    where: { kind: "CUSTOM", extendsId: null },
+    orderBy: { label: "asc" },
+    select: {
+      id: true,
+      label: true,
+      startupsMayExtend: true,
+      _count: { select: { steps: true, complements: { where: { steps: { some: {} } } } } },
+    },
+  });
+
+  return lignes.map(({ id, label, startupsMayExtend, _count }) => ({
+    id,
+    nom: label ?? id,
+    startupsPeuventCompleter: startupsMayExtend,
+    etapes: _count.steps,
+    complements: _count.complements,
+  }));
+}
+
+export interface ComplementAffiche {
+  proprietaire: string;
+  etapes: number;
+}
+
+export interface ModeleLibreAffiche {
+  id: string;
+  nom: string;
+  startupsPeuventCompleter: boolean;
+  etapes: readonly EtapeAffichee[];
+  complements: readonly ComplementAffiche[];
+  /** Les étapes de startup que l'autorisation fermée laisse hors des plans. */
+  neutralisees: number;
+}
+
+export async function modeleLibre(id: string): Promise<ModeleLibreAffiche | null> {
+  const ligne = await prisma.planTemplate.findFirst({
+    where: { id, kind: "CUSTOM", extendsId: null },
+    select: {
+      id: true,
+      label: true,
+      startupsMayExtend: true,
+      steps: {
+        orderBy: [{ position: "asc" }, { key: "asc" }],
+        select: { id: true, ...SELECTION_ETAPE },
+      },
+      complements: {
+        where: { steps: { some: {} } },
+        orderBy: { ownerKey: "asc" },
+        select: { ownerKey: true, _count: { select: { steps: true } } },
+      },
+    },
+  });
+
+  if (ligne === null) {
+    return null;
+  }
+
+  const complements = ligne.complements.map(({ ownerKey, _count }) => ({
+    proprietaire: ownerKey,
+    etapes: _count.steps,
+  }));
+
+  return {
+    id: ligne.id,
+    nom: ligne.label ?? ligne.id,
+    startupsPeuventCompleter: ligne.startupsMayExtend,
+    etapes: ligne.steps.map(etapeAffichee),
+    complements,
+    neutralisees: ligne.startupsMayExtend
+      ? 0
+      : complements
+          .filter(({ proprietaire }) => !proprietaire.startsWith(PREFIXE_PROFIL))
+          .reduce((total, { etapes }) => total + etapes, 0),
+  };
+}
+
+export interface ComplementDUnModele {
+  id: string;
+  nom: string;
+  /** Vrai dès qu'une étape y a été déclarée un jour, même retirée depuis. */
+  existe: boolean;
+  startupsPeuventCompleter: boolean;
+  etapes: readonly EtapeAffichee[];
+}
+
+/** Ce qu'un propriétaire ajoute à chaque modèle libre, ceux qu'il ne complète pas compris. */
+export async function complementsDuProprietaire(
+  proprietaire: string,
+): Promise<ComplementDUnModele[]> {
+  const lignes = await prisma.planTemplate.findMany({
+    where: { kind: "CUSTOM", extendsId: null },
+    orderBy: { label: "asc" },
+    select: {
+      id: true,
+      label: true,
+      startupsMayExtend: true,
+      complements: {
+        where: { ownerKey: proprietaire },
+        select: {
+          steps: {
+            orderBy: [{ position: "asc" }, { key: "asc" }],
+            select: { id: true, ...SELECTION_ETAPE },
+          },
+        },
+      },
+    },
+  });
+
+  return lignes.map(({ id, label, startupsMayExtend, complements }) => ({
+    id,
+    nom: label ?? id,
+    existe: complements.length > 0,
+    startupsPeuventCompleter: startupsMayExtend,
+    etapes: complements.flatMap(({ steps }) => steps.map(etapeAffichee)),
+  }));
 }

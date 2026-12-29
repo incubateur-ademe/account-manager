@@ -8,7 +8,7 @@ import { Input } from "@codegouvfr/react-dsfr/Input";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useActionState } from "react";
 
-import type { SensDossier } from "@/core/dossier";
+import type { GenreDossier } from "@/core/dossier";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { DUREE_DEFAUT_JOURS, DUREE_MAX_JOURS } from "@/core/participation";
 import { useCleDOuverture, useFermetureApresSucces } from "@/ui/modale";
@@ -273,7 +273,7 @@ export function Participations({
   droits: readonly DroitAffiche[];
   domainesMenaces: readonly string[];
   /** Le refus d'un dossier fermé nomme ce qu'il refuse, et les deux sens ne s'accordent pas. */
-  sens: SensDossier;
+  sens: GenreDossier;
   /** Un dossier clos, annulé ou seulement veillé ne s'ouvre plus à personne. */
   ouvert: boolean;
 }) {

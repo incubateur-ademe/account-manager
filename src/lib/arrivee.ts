@@ -1,7 +1,7 @@
 import { CONNECTEURS, catalogueDOctroi } from "@/connectors";
 import type { CredentialProbe, PlannedStep, SubjectRef } from "@/core/connector";
 import { resolveCapability } from "@/core/connector";
-import type { SensDossier } from "@/core/dossier";
+import type { GenreDossier } from "@/core/dossier";
 import {
   assemblerOctrois,
   handlesSurs,
@@ -149,7 +149,7 @@ export const REFUS_POLITIQUE_ILLISIBLE =
  * de son profil de base, que rien ne compléterait ensuite.
  */
 export function profilsAAppliquer(
-  sens: SensDossier,
+  sens: GenreDossier,
   choisis: readonly string[],
 ): ProfilsResolus | null {
   try {

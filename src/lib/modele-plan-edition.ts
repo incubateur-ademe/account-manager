@@ -4,6 +4,7 @@ import {
   CLE_INCUBATEUR,
   type ConsignesDEtape,
   cheminDuModele,
+  cheminDuModeleLibre,
   cleDEtape,
   DELAI_MAXIMAL,
   delaiSchema,
@@ -13,10 +14,10 @@ import {
   saisieAttendueSchema,
 } from "@/core/modele-plan";
 import { Prisma } from "@/generated/prisma/client";
-import type { RiskLevel, StepDirection, TemplateKind } from "@/generated/prisma/enums";
+import type { RiskLevel, StepDirection } from "@/generated/prisma/enums";
 import { actionTracee } from "@/lib/actions";
 import { prisma } from "@/lib/db";
-import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
+import { type LigneDEtape, type MomentSysteme, SELECTION_ETAPE } from "@/lib/modele-plan";
 
 /**
  * Les écritures d'édition d'un modèle, séparées de sa lecture : chacune passe par
@@ -30,17 +31,38 @@ import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
  */
 
 /** Le moment, tel qu'une phrase adressée à un opérateur le nomme. */
-const DU_MOMENT: Record<TemplateKind, string> = {
+const DU_MOMENT: Record<MomentSysteme, string> = {
   ONBOARDING: "d'arrivée",
   OFFBOARDING: "de départ",
 };
+
+/** Un modèle libre se désigne par son identifiant, un modèle système par son moment. */
+export type ModeleVise = MomentSysteme | { libre: string };
+
+interface ModeleLibre {
+  id: string;
+  nom: string;
+  startupsPeuventCompleter: boolean;
+}
+
+/** Un modèle visé une fois lu : le libre porte son nom, dont le journal a besoin. */
+type Vise = MomentSysteme | ModeleLibre;
+
+const MODELE_DISPARU = "Ce modèle a été supprimé. Revenez à la liste des modèles.";
+
+function estLibre(vise: Vise): vise is ModeleLibre {
+  return typeof vise !== "string";
+}
 
 /**
  * Le refus d'une étape de startup que l'incubateur n'a pas admise. Une phrase et non
  * un code : elle nomme le modèle qui décide et dit les deux façons d'en sortir.
  */
-function refusDeCompletion(moment: TemplateKind): string {
-  return `Le modèle ${DU_MOMENT[moment]} de l'incubateur n'autorise pas les startups à le compléter. Ouvrez l'autorisation depuis le modèle de l'incubateur, ou faites porter cette étape par ce modèle.`;
+function refusDeCompletion(vise: Vise): string {
+  const [modele, page] = estLibre(vise)
+    ? [`Le modèle « ${vise.nom} »`, "la page de ce modèle"]
+    : [`Le modèle ${DU_MOMENT[vise]} de l'incubateur`, "le modèle de l'incubateur"];
+  return `${modele} n'autorise pas les startups à le compléter. Ouvrez l'autorisation depuis ${page}, ou faites porter cette étape par ce modèle.`;
 }
 
 /**
@@ -56,24 +78,56 @@ function refus(erreur: string): ResultatDEcriture {
   return { ok: false, erreur };
 }
 
-function cheminsDuModele(proprietaire: string): string[] {
-  return ["/modeles", cheminDuModele(proprietaire)];
+function cheminsDuModele(proprietaire: string, vise: Vise): string[] {
+  const chemins = ["/modeles", cheminDuModele(proprietaire)];
+  return estLibre(vise) ? [...chemins, cheminDuModeleLibre(vise.id)] : chemins;
 }
 
-function cible(proprietaire: string, moment: TemplateKind): string {
-  return `${proprietaire}:${moment}`;
+function cible(proprietaire: string, vise: Vise): string {
+  return estLibre(vise) ? `${proprietaire}:libre:${vise.id}` : `${proprietaire}:${vise}`;
+}
+
+function momentTrace(vise: Vise): Record<string, unknown> {
+  return estLibre(vise) ? { moment: "CUSTOM", modele: vise.nom } : { moment: vise };
+}
+
+async function lireVise(vise: ModeleVise): Promise<Vise | null> {
+  if (typeof vise === "string") {
+    return vise;
+  }
+
+  const modele = await prisma.planTemplate.findFirst({
+    where: { id: vise.libre, kind: "CUSTOM", extendsId: null },
+    select: { id: true, label: true, startupsMayExtend: true },
+  });
+  return modele
+    ? {
+        id: modele.id,
+        nom: modele.label ?? "",
+        startupsPeuventCompleter: modele.startupsMayExtend,
+      }
+    : null;
 }
 
 function estCollision(erreur: unknown): boolean {
   return erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002";
 }
 
+function ligneDuModele(proprietaire: string, vise: Vise) {
+  if (!estLibre(vise)) {
+    return { ownerKey: proprietaire, kind: vise };
+  }
+  return proprietaire === CLE_INCUBATEUR
+    ? { id: vise.id }
+    : { ownerKey: proprietaire, extendsId: vise.id };
+}
+
 async function modeleExistant(
   proprietaire: string,
-  moment: TemplateKind,
+  vise: Vise,
 ): Promise<{ id: string; startupsMayExtend: boolean } | null> {
-  return prisma.planTemplate.findUnique({
-    where: { ownerKey_kind: { ownerKey: proprietaire, kind: moment } },
+  return prisma.planTemplate.findFirst({
+    where: ligneDuModele(proprietaire, vise),
     select: { id: true, startupsMayExtend: true },
   });
 }
@@ -82,15 +136,15 @@ async function modeleExistant(
  * Le modèle d'un propriétaire pour un moment, créé s'il n'existe pas encore.
  *
  * La lecture avant création ne suffit pas, deux ajouts d'étape simultanés la passant
- * tous les deux : l'unicité `(propriétaire, moment)` tranche en base, et la course s'y
+ * tous les deux : l'unicité du propriétaire par modèle tranche en base, et la course s'y
  * résout en rendant le modèle gagnant.
  *
  * Le rattrapage vit hors de la trace, comme sur le dossier : avalée dans l'écriture, la
  * collision laissait au journal une création réussie pour le perdant de la course, qui
  * n'a rien écrit.
  */
-async function creerModele(proprietaire: string, moment: TemplateKind): Promise<string> {
-  const existant = await modeleExistant(proprietaire, moment);
+async function creerModele(proprietaire: string, vise: Vise): Promise<string> {
+  const existant = await modeleExistant(proprietaire, vise);
   if (existant) {
     return existant.id;
   }
@@ -99,12 +153,14 @@ async function creerModele(proprietaire: string, moment: TemplateKind): Promise<
     return await actionTracee({
       action: "modele.creation",
       targetType: "modele",
-      targetId: cible(proprietaire, moment),
-      after: { proprietaire, moment },
-      revalider: cheminsDuModele(proprietaire),
+      targetId: cible(proprietaire, vise),
+      after: { proprietaire, ...momentTrace(vise) },
+      revalider: cheminsDuModele(proprietaire, vise),
       ecrire: async () => {
         const cree = await prisma.planTemplate.create({
-          data: { ownerKey: proprietaire, kind: moment },
+          data: estLibre(vise)
+            ? { ownerKey: proprietaire, kind: "CUSTOM", extendsId: vise.id }
+            : { ownerKey: proprietaire, kind: vise },
           select: { id: true },
         });
         return cree.id;
@@ -117,7 +173,7 @@ async function creerModele(proprietaire: string, moment: TemplateKind): Promise<
 
     // Sans modèle derrière, la collision ne vient pas d'une course, et l'avaler
     // rendrait un identifiant que rien ne porte.
-    const gagnant = await modeleExistant(proprietaire, moment);
+    const gagnant = await modeleExistant(proprietaire, vise);
     if (!gagnant) {
       throw erreur;
     }
@@ -127,30 +183,129 @@ async function creerModele(proprietaire: string, moment: TemplateKind): Promise<
 }
 
 /**
- * Ouvre ou referme le droit des startups de compléter un moment.
+ * Ouvre ou referme le droit des startups de compléter un modèle.
  *
  * Refermer ne supprime rien : les étapes de startup restent en base et l'assemblage
  * les écarte avec leur raison. Rouvrir les rend à l'identique.
  */
 export async function basculerAutorisation(
-  moment: TemplateKind,
+  modele: ModeleVise,
   autorise: boolean,
 ): Promise<ResultatDEcriture> {
-  const avant = await modeleExistant(CLE_INCUBATEUR, moment);
-  const id = avant?.id ?? (await creerModele(CLE_INCUBATEUR, moment));
+  const vise = await lireVise(modele);
+  if (!vise) {
+    return refus(MODELE_DISPARU);
+  }
+
+  const avant = await modeleExistant(CLE_INCUBATEUR, vise);
+  const id = avant?.id ?? (await creerModele(CLE_INCUBATEUR, vise));
 
   await actionTracee({
     action: "modele.autorisation",
     targetType: "modele",
-    targetId: cible(CLE_INCUBATEUR, moment),
+    targetId: cible(CLE_INCUBATEUR, vise),
     before: { startupsPeuventCompleter: avant?.startupsMayExtend ?? false },
-    after: { moment, startupsPeuventCompleter: autorise },
-    revalider: cheminsDuModele(CLE_INCUBATEUR),
+    after: { ...momentTrace(vise), startupsPeuventCompleter: autorise },
+    revalider: cheminsDuModele(CLE_INCUBATEUR, vise),
     ecrire: async () => {
       await prisma.planTemplate.update({
         where: { id },
         data: { startupsMayExtend: autorise },
       });
+    },
+  });
+
+  return FAIT;
+}
+
+/**
+ * Crée un modèle libre, vide. Il ne s'applique à personne tant qu'aucune étape ne lui
+ * est donnée.
+ */
+export async function creerModeleLibre(
+  nomSaisi: string,
+): Promise<{ ok: true; id: string } | { ok: false; erreur: string }> {
+  const nom = nomSaisi.trim().replace(/\s+/g, " ");
+  if (!nom) {
+    return { ok: false, erreur: "Donnez un nom à ce modèle." };
+  }
+
+  const pris = {
+    ok: false as const,
+    erreur: `Un modèle s'appelle déjà « ${nom} ». Choisissez un autre nom.`,
+  };
+  const homonyme = await prisma.planTemplate.findFirst({
+    where: { label: { equals: nom, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (homonyme) {
+    return pris;
+  }
+
+  try {
+    const id = await actionTracee({
+      action: "modele.creation",
+      targetType: "modele",
+      targetId: `${CLE_INCUBATEUR}:libre:${nom}`,
+      after: { proprietaire: CLE_INCUBATEUR, moment: "CUSTOM", modele: nom },
+      revalider: ["/modeles"],
+      ecrire: async () => {
+        const cree = await prisma.planTemplate.create({
+          data: { ownerKey: CLE_INCUBATEUR, kind: "CUSTOM", label: nom },
+          select: { id: true },
+        });
+        return cree.id;
+      },
+    });
+    return { ok: true, id };
+  } catch (erreur) {
+    if (!estCollision(erreur)) {
+      throw erreur;
+    }
+    return pris;
+  }
+}
+
+/**
+ * Supprime un modèle libre et tout ce qui le complète.
+ *
+ * Les dossiers qui l'ont appliqué gardent son nom et leur plan courant ; seul leur
+ * recalcul leur est désormais refusé. Le journal porte les étapes perdues, compléments
+ * compris, parce qu'aucune autre trace ne les garde.
+ */
+export async function supprimerModeleLibre(modeleId: string): Promise<ResultatDEcriture> {
+  const vise = await lireVise({ libre: modeleId });
+  if (!vise || !estLibre(vise)) {
+    return refus(MODELE_DISPARU);
+  }
+
+  const lignes = await prisma.planTemplate.findMany({
+    where: { OR: [{ id: vise.id }, { extendsId: vise.id }] },
+    select: {
+      ownerKey: true,
+      steps: { select: SELECTION_ETAPE, orderBy: { position: "asc" } },
+    },
+  });
+
+  await actionTracee({
+    action: "modele.suppression",
+    targetType: "modele",
+    targetId: cible(CLE_INCUBATEUR, vise),
+    before: {
+      modele: vise.nom,
+      startupsPeuventCompleter: vise.startupsPeuventCompleter,
+      proprietaires: lignes.map((ligne) => ({
+        proprietaire: ligne.ownerKey,
+        etapes: ligne.steps.map(avantDeLEtape),
+      })),
+    },
+    after: { modele: vise.nom },
+    revalider: [
+      cheminDuModeleLibre(vise.id),
+      ...new Set(lignes.flatMap((ligne) => cheminsDuModele(ligne.ownerKey, vise))),
+    ],
+    ecrire: async () => {
+      await prisma.planTemplate.deleteMany({ where: { id: vise.id } });
     },
   });
 
@@ -286,14 +441,14 @@ function traceDeLEtape(etape: EtapeValidee): Record<string, unknown> {
  */
 async function completionRefusee(
   proprietaire: string,
-  moment: TemplateKind,
+  vise: Vise,
 ): Promise<ResultatDEcriture | null> {
   if (lireProprietaire(proprietaire).type !== "startup") {
     return null;
   }
 
-  const incubateur = await modeleExistant(CLE_INCUBATEUR, moment);
-  return incubateur?.startupsMayExtend === true ? null : refus(refusDeCompletion(moment));
+  const incubateur = await modeleExistant(CLE_INCUBATEUR, vise);
+  return incubateur?.startupsMayExtend === true ? null : refus(refusDeCompletion(vise));
 }
 
 /**
@@ -304,7 +459,7 @@ async function completionRefusee(
  */
 export async function ajouterEtape(
   proprietaire: string,
-  moment: TemplateKind,
+  modele: ModeleVise,
   valeurs: EtapeSaisie,
 ): Promise<ResultatDEcriture> {
   const etape = valider(valeurs, null);
@@ -312,12 +467,17 @@ export async function ajouterEtape(
     return etape;
   }
 
-  const refuse = await completionRefusee(proprietaire, moment);
+  const vise = await lireVise(modele);
+  if (!vise) {
+    return refus(MODELE_DISPARU);
+  }
+
+  const refuse = await completionRefusee(proprietaire, vise);
   if (refuse) {
     return refuse;
   }
 
-  const templateId = await creerModele(proprietaire, moment);
+  const templateId = await creerModele(proprietaire, vise);
   const derniere = await prisma.planTemplateStep.findFirst({
     where: { templateId },
     orderBy: { position: "desc" },
@@ -328,9 +488,9 @@ export async function ajouterEtape(
     await actionTracee({
       action: "modele.etape.ajout",
       targetType: "modele",
-      targetId: cible(proprietaire, moment),
-      after: { moment, ...traceDeLEtape(etape) },
-      revalider: cheminsDuModele(proprietaire),
+      targetId: cible(proprietaire, vise),
+      after: { ...momentTrace(vise), ...traceDeLEtape(etape) },
+      revalider: cheminsDuModele(proprietaire, vise),
       ecrire: async () => {
         await prisma.planTemplateStep.create({
           data: {
@@ -354,14 +514,29 @@ export async function ajouterEtape(
 }
 
 async function etapeEnBase(etapeId: string) {
-  return prisma.planTemplateStep.findUnique({
+  const etape = await prisma.planTemplateStep.findUnique({
     where: { id: etapeId },
     select: {
       id: true,
       ...SELECTION_ETAPE,
-      template: { select: { ownerKey: true, kind: true } },
+      template: {
+        select: {
+          id: true,
+          ownerKey: true,
+          kind: true,
+          extendsId: true,
+          _count: { select: { steps: true } },
+        },
+      },
     },
   });
+  if (!etape) {
+    return null;
+  }
+
+  const { id, kind, extendsId } = etape.template;
+  const vise = await lireVise(kind === "CUSTOM" ? { libre: extendsId ?? id } : kind);
+  return vise && { ...etape, vise, proprietaire: etape.template.ownerKey };
 }
 
 function avantDeLEtape(etape: LigneDEtape): Record<string, unknown> {
@@ -412,7 +587,7 @@ export async function modifierEtape(
     return nouvelle;
   }
 
-  const refuse = await completionRefusee(etape.template.ownerKey, etape.template.kind);
+  const refuse = await completionRefusee(etape.proprietaire, etape.vise);
   if (refuse) {
     return refuse;
   }
@@ -420,10 +595,10 @@ export async function modifierEtape(
   await actionTracee({
     action: "modele.etape.modification",
     targetType: "modele",
-    targetId: cible(etape.template.ownerKey, etape.template.kind),
+    targetId: cible(etape.proprietaire, etape.vise),
     before: avantDeLEtape(etape),
-    after: { moment: etape.template.kind, ...traceDeLEtape(nouvelle) },
-    revalider: cheminsDuModele(etape.template.ownerKey),
+    after: { ...momentTrace(etape.vise), ...traceDeLEtape(nouvelle) },
+    revalider: cheminsDuModele(etape.proprietaire, etape.vise),
     ecrire: async () => {
       await prisma.planTemplateStep.update({
         where: { id: etape.id },
@@ -433,6 +608,37 @@ export async function modifierEtape(
   });
 
   return FAIT;
+}
+
+class ModeleQuiSeViderait extends Error {}
+
+function refusDeVider(moment: MomentSysteme): ResultatDEcriture {
+  return refus(
+    `Le modèle ${DU_MOMENT[moment]} doit garder au moins une étape. Ajoutez la suivante avant de retirer celle-ci.`,
+  );
+}
+
+/**
+ * Le compte se refait sous verrou : deux retraits simultanés liraient sinon chacun deux
+ * étapes, et videraient ensemble un modèle qui doit en garder une.
+ */
+async function retirerSousVerrou(
+  etapeId: string,
+  modeleId: string,
+  doitEnGarderUne: boolean,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    if (doitEnGarderUne) {
+      await tx.$queryRaw`SELECT id FROM "PlanTemplate" WHERE id = ${modeleId} FOR UPDATE`;
+      const autres = await tx.planTemplateStep.count({
+        where: { templateId: modeleId, id: { not: etapeId } },
+      });
+      if (autres === 0) {
+        throw new ModeleQuiSeViderait();
+      }
+    }
+    await tx.planTemplateStep.deleteMany({ where: { id: etapeId } });
+  });
 }
 
 /**
@@ -448,17 +654,30 @@ export async function retirerEtape(etapeId: string): Promise<ResultatDEcriture> 
     return refus("Cette étape n'existe plus.");
   }
 
-  await actionTracee({
+  const systeme =
+    !estLibre(etape.vise) && etape.proprietaire === CLE_INCUBATEUR ? etape.vise : null;
+  if (systeme && etape.template._count.steps === 1) {
+    return refusDeVider(systeme);
+  }
+
+  const retrait = actionTracee({
     action: "modele.etape.retrait",
     targetType: "modele",
-    targetId: cible(etape.template.ownerKey, etape.template.kind),
+    targetId: cible(etape.proprietaire, etape.vise),
     before: avantDeLEtape(etape),
-    after: { moment: etape.template.kind, cle: etape.key },
-    revalider: cheminsDuModele(etape.template.ownerKey),
-    ecrire: async () => {
-      await prisma.planTemplateStep.delete({ where: { id: etape.id } });
-    },
+    after: { ...momentTrace(etape.vise), cle: etape.key },
+    revalider: cheminsDuModele(etape.proprietaire, etape.vise),
+    ecrire: () => retirerSousVerrou(etape.id, etape.template.id, systeme !== null),
   });
+
+  try {
+    await retrait;
+  } catch (erreur) {
+    if (systeme && erreur instanceof ModeleQuiSeViderait) {
+      return refusDeVider(systeme);
+    }
+    throw erreur;
+  }
 
   return FAIT;
 }

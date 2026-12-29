@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PorteurDeRemises } from "@/app/dossiers/[id]/PorteurDeRemises";
+import { modelesLibres } from "@/app/modeles/lecture";
 import { connecteur, lisLesComptes } from "@/connectors";
 import { lignesDAcces } from "@/core/acces";
 import {
@@ -27,6 +28,7 @@ import type { ActeurNomme, Declarant } from "@/core/dossier";
 import { ETATS_VIVANTS } from "@/core/dossier";
 import { ficheEditable, RAISON_NON_EDITABLE } from "@/core/fiche-manuelle";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
+import { nomDuDossier } from "@/core/libelle-dossier";
 import { echeanceEffective, enCours, startupsEffectives } from "@/core/rattachement-startup";
 import { LIBELLE_STATUT, statutDePersonne } from "@/core/statut";
 import { lireLesAcces, NOMMAGE } from "@/lib/acces";
@@ -183,7 +185,12 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
       // garantit au plus un par sens, jamais un seul pour les deux.
       prisma.accessCase.findMany({
         where: { person: { username }, state: { in: [...ETATS_VIVANTS] } },
-        select: { id: true, kind: true, _count: { select: { plans: true } } },
+        select: {
+          id: true,
+          kind: true,
+          templateLabel: true,
+          _count: { select: { plans: true } },
+        },
       }),
     ]);
 
@@ -195,10 +202,11 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
   // rattachement, et sert à la fois le tableau et la liste de saisie.
   // Après la garde d'existence, et seulement là : une fiche sans geste ne paie aucun
   // recalcul, et il n'y a rien à calculer pour une personne qui n'existe pas.
-  const [geste, confirmes, dernieresArrivees] = await Promise.all([
+  const [geste, confirmes, dernieresArrivees, modeles] = await Promise.all([
     gesteEnAttente(personne.id, personne.username, today),
     gestesConfirmes(personne.id, personne.username, today),
     profilsDesDernieresArrivees([personne.id]),
+    modelesLibres(),
   ]);
 
   const startupsConnues = await prisma.startup.findMany({
@@ -337,6 +345,15 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
     null;
   const departVivant = vivantAPlan("OFFBOARDING");
   const arriveeVivante = vivantAPlan("ONBOARDING");
+  const modelesApplicables = modeles.filter(({ etapes }) => etapes > 0);
+  // Tout départ vivant compte, même sans plan : c'est lui que le serveur refuse.
+  const empechementModele = dossiersVivants.some(({ kind }) => kind === "OFFBOARDING")
+    ? "Un départ est ouvert pour cette personne. Annulez-le ou menez-le à son terme."
+    : modeles.length === 0
+      ? "Aucun modèle libre n'existe. Créez-en un dans « Modèles »."
+      : modelesApplicables.length === 0
+        ? "Aucun modèle libre n'a d'étape. Remplissez-en un dans « Modèles »."
+        : null;
 
   const motifs = motifsDAction({
     statut,
@@ -353,6 +370,9 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
     parEquipe,
     departVivant,
     arriveeVivante,
+    dossiersLibres: dossiersVivants
+      .filter(({ kind, _count }) => kind === "CUSTOM" && _count.plans > 0)
+      .map(({ id, templateLabel }) => ({ id, nom: nomDuDossier("CUSTOM", templateLabel) })),
   });
 
   return (
@@ -393,6 +413,11 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
             repris={dernieresArrivees.get(personne.id) ?? []}
             departVivant={departVivant}
             arriveeVivante={arriveeVivante}
+            modeles={modelesApplicables.map(({ id, nom }) => ({ id, nom }))}
+            startups={startupsConnues
+              .filter(({ vanishedAt }) => vanishedAt === null)
+              .map(({ ghid, name }) => ({ ghid, nom: name }))}
+            empechementModele={empechementModele}
             {...(editabilite.editable
               ? {}
               : { raisonNonEditable: RAISON_NON_EDITABLE[editabilite.raison] })}

@@ -5,11 +5,12 @@ import { Breadcrumb } from "@codegouvfr/react-dsfr/Breadcrumb";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-
+import type { Tier } from "@/core/connector";
 import {
   type ActeurNomme,
   type Declarant,
   dossierVivant,
+  ETATS_VIVANTS,
   type EtatEtape,
   type EtatPlan,
   type EtatValidation,
@@ -20,7 +21,7 @@ import {
   roleSurDossier,
 } from "@/core/dossier";
 import { ISSUE_DOSSIER, peutExecuter } from "@/core/execution";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import { LIBELLE_DOSSIER, nomDuDossier } from "@/core/libelle-dossier";
 import {
   ecartDeModele,
   echeanceDEtape,
@@ -37,8 +38,9 @@ import { masseDuPlan, type OrigineEtape, peremptionDuPlan, type RaisonDEcart } f
 import { jourMetier } from "@/core/statut";
 import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
-import { calculerPlan, lecturesConfirmees } from "@/lib/dossier";
+import { calculerPlan, lecturesConfirmees, modeleDuDossier, modeleSupprime } from "@/lib/dossier";
 import { env } from "@/lib/env";
+import { departOuvertSur } from "@/lib/geste";
 import { policy } from "@/lib/policy";
 import { requireOperateur } from "@/lib/session";
 import { dateFr, dateLocale } from "@/ui/dates";
@@ -211,14 +213,36 @@ export async function generateMetadata({
   const { id } = await params;
   const dossier = await prisma.accessCase.findUnique({
     where: { id },
-    select: { kind: true, person: { select: { fullname: true } } },
+    select: { kind: true, templateLabel: true, person: { select: { fullname: true } } },
   });
 
   return {
     title: dossier
-      ? `${LIBELLE_DOSSIER[dossier.kind].nom} de ${dossier.person.fullname}`
+      ? `${nomDuDossier(dossier.kind, dossier.templateLabel)} de ${dossier.person.fullname}`
       : "Dossier introuvable",
   };
+}
+
+async function nomsDuMouvement({
+  leftStartup,
+  joinedStartup,
+}: {
+  leftStartup: string | null;
+  joinedStartup: string | null;
+}): Promise<{ quittee: string | null; rejointe: string | null }> {
+  const ghids = [leftStartup, joinedStartup].filter((ghid) => ghid !== null);
+  if (ghids.length === 0) {
+    return { quittee: null, rejointe: null };
+  }
+
+  const startups = await prisma.startup.findMany({
+    where: { ghid: { in: ghids } },
+    select: { ghid: true, name: true },
+  });
+  const nommer = (ghid: string | null) =>
+    startups.find((startup) => startup.ghid === ghid)?.name ?? ghid;
+
+  return { quittee: nommer(leftStartup), rejointe: nommer(joinedStartup) };
 }
 
 export default async function DossierPage({
@@ -242,6 +266,10 @@ export default async function DossierPage({
       effectiveDate: true,
       firstSignalAt: true,
       profileKeys: true,
+      templateId: true,
+      templateLabel: true,
+      leftStartup: true,
+      joinedStartup: true,
       person: { select: { id: true, username: true, fullname: true } },
       // Les révoqués restent au journal et n'ont plus rien à dire ici : la liste
       // montre ce qui ouvre, pas ce qui a ouvert.
@@ -323,9 +351,27 @@ export default async function DossierPage({
   }
 
   const mots = LIBELLE_DOSSIER[dossier.kind];
+  const nom = nomDuDossier(dossier.kind, dossier.templateLabel);
   const maintenant = new Date();
   const plan = dossier.plans[0];
   const annule = dossier.state === "CANCELLED";
+  const vivant = dossierVivant(dossier.state);
+  const supprime = modeleSupprime(dossier);
+  const [departOuvert, dossiersLibres, startupsDuMouvement] = await Promise.all([
+    dossier.kind === "CUSTOM" && vivant ? departOuvertSur(dossier.person.id) : false,
+    dossier.kind === "OFFBOARDING" && vivant
+      ? prisma.accessCase.findMany({
+          where: {
+            personId: dossier.person.id,
+            kind: "CUSTOM",
+            state: { in: [...ETATS_VIVANTS] },
+          },
+          orderBy: { firstSignalAt: "asc" },
+          select: { id: true, templateLabel: true },
+        })
+      : [],
+    nomsDuMouvement(dossier),
+  ]);
 
   // Recalculé à l'affichage et comparé à ce qui est figé : c'est la seule façon de
   // savoir qu'une collecte est passée depuis. Le plan affiché reste celui qui a été
@@ -338,22 +384,29 @@ export default async function DossierPage({
   // qu'un formulaire redirait : sans eux, le recalcul d'une arrivée ne porterait
   // aucune de ses étapes d'octroi, et le plan se déclarerait obsolète tout seul.
   const profils = profilsDeLaPolitique(dossier.profileKeys);
-  const actuel = annule
-    ? null
-    : await calculerPlan(
-        dossier.kind,
-        dossier.person.id,
-        dossier.person.username,
-        maintenant,
-        profils,
-        // Le même instant que l'exécution, sans quoi l'écran annoncerait une dérive que
-        // le lancement ne verrait pas, sur chaque plan confirmé dès la première
-        // tolérance posée.
-        plan?.confirmedAt ?? undefined,
-        lecturesConfirmees(plan?.confirmedReads),
-      );
+  const actuel =
+    annule || supprime
+      ? null
+      : await calculerPlan(
+          dossier.kind,
+          dossier.person.id,
+          dossier.person.username,
+          maintenant,
+          profils,
+          // Le même instant que l'exécution, sans quoi l'écran annoncerait une dérive que
+          // le lancement ne verrait pas, sur chaque plan confirmé dès la première
+          // tolérance posée.
+          plan?.confirmedAt ?? undefined,
+          lecturesConfirmees(plan?.confirmedReads),
+          modeleDuDossier(dossier),
+        );
 
-  const etat = plan && actuel ? peremptionDuPlan(plan, actuel.empreinte, maintenant) : null;
+  // Sans modèle, rien ne se recalcule et le plan figé vaut toujours : seule sa date
+  // de validité l'arrête encore.
+  const etat =
+    plan && !annule
+      ? peremptionDuPlan(plan, actuel?.empreinte ?? plan.planDigest, maintenant)
+      : null;
   const clos = dossier.state === "DONE";
   const brouillon = !annule && plan?.state === "DRAFT";
   const remplace = plan?.state === "EXPIRED" || plan?.state === "STALE";
@@ -367,7 +420,7 @@ export default async function DossierPage({
   // Adossé à la garde plutôt que recopié : l'écran connaissait la règle de son côté,
   // et c'est cet écart qui a muré le dossier le jour où une étape a échoué.
   const pointable = plan !== undefined && !annule && planPointable(plan.state).possible;
-  const recalculable = brouillon || (confirme && pointable);
+  const recalculable = !supprime && (brouillon || (confirme && pointable));
   const restantes =
     plan?.steps.filter(
       (etape) =>
@@ -407,6 +460,7 @@ export default async function DossierPage({
   const executable =
     plan !== undefined &&
     !annule &&
+    !departOuvert &&
     peutExecuter(plan.state).possible &&
     !etat?.obsolete &&
     !etat?.perime;
@@ -415,17 +469,16 @@ export default async function DossierPage({
   // Mesurée sur le plan recalculé, comme la boucle le fait, et sur toutes ses étapes et
   // non sur les seules restantes : la masse est une propriété du plan, et la compter au
   // fil des reprises laisserait un plan anormalement gros partir en deux fois.
-  const masse =
-    executable && actuel
-      ? masseDuPlan(
-          actuel.etapes.map(({ etape }) => etape),
-          policy().thresholds.maxPlanSteps,
-        )
-      : null;
+  const masse = executable
+    ? masseDuPlan(
+        actuel?.etapes.map(({ etape }) => etape) ??
+          plan.steps.map(({ tier }) => ({ tier: tier as Tier })),
+        policy().thresholds.maxPlanSteps,
+      )
+    : null;
 
   const echeances = echeancesDuPlan(plan?.steps ?? []);
 
-  const vivant = dossierVivant(dossier.state);
   const aujourdhui = jourMetier(maintenant);
   const lignes: LigneDEtape[] = (plan?.steps ?? []).map((etape) => {
     const consignes = lireConsignes(etape);
@@ -528,13 +581,13 @@ export default async function DossierPage({
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
       <Breadcrumb
-        currentPageLabel={`${mots.nom} de ${dossier.person.fullname}`}
+        currentPageLabel={`${nom} de ${dossier.person.fullname}`}
         homeLinkProps={{ href: "/" }}
         segments={[{ label: "Dossiers", linkProps: { href: "/dossiers" } }]}
       />
 
       <h1 className={fr.cx("fr-mb-1v")}>
-        {mots.nom} de {dossier.person.fullname}{" "}
+        {nom} de {dossier.person.fullname}{" "}
         {clos ? (
           <Badge severity="success" noIcon>
             dossier clos
@@ -556,6 +609,8 @@ export default async function DossierPage({
         {nomsDesProfils.length > 0
           ? `, profil${nomsDesProfils.length > 1 ? "s" : ""} ${nomsDesProfils.join(", ")}`
           : ""}
+        {startupsDuMouvement.quittee ? `, quitte ${startupsDuMouvement.quittee}` : ""}
+        {startupsDuMouvement.rejointe ? `, rejoint ${startupsDuMouvement.rejointe}` : ""}
       </p>
 
       {dossier.kind === "ONBOARDING" && vivant ? (
@@ -574,6 +629,56 @@ export default async function DossierPage({
       {annule || clos ? null : (
         <Alert severity="info" className={fr.cx("fr-my-3w")} small description={mots.cocher} />
       )}
+
+      {supprime && vivant ? (
+        <Alert
+          as="h2"
+          severity="warning"
+          className={fr.cx("fr-mb-3w")}
+          title="Modèle supprimé"
+          description={
+            confirme && !etat?.perime
+              ? `Ce plan ne se recalcule plus. Il reste utilisable jusqu'au ${dateLocale.format(plan.expiresAt)}.`
+              : "Ce plan ne se calcule plus et ne peut plus partir. Annulez le dossier, puis appliquez un autre modèle."
+          }
+        />
+      ) : null}
+
+      {departOuvert ? (
+        <Alert
+          as="h2"
+          severity="warning"
+          className={fr.cx("fr-mb-3w")}
+          title="Départ en cours"
+          description="Tant que le départ de cette personne est ouvert, ce plan ne se confirme pas et ne s'exécute pas."
+        />
+      ) : null}
+
+      {dossiersLibres.length > 0 ? (
+        <Alert
+          as="h2"
+          severity="warning"
+          className={fr.cx("fr-mb-3w")}
+          title="Autres dossiers ouverts"
+          description={
+            <>
+              <p className={fr.cx("fr-mb-1w")}>
+                Ils ne se confirment ni ne s'exécutent pendant ce départ. Annulez ceux qui n'ont
+                plus lieu d'être.
+              </p>
+              <ul className={fr.cx("fr-mb-0")}>
+                {dossiersLibres.map((libre) => (
+                  <li key={libre.id}>
+                    <Link href={`/dossiers/${libre.id}`}>
+                      {nomDuDossier("CUSTOM", libre.templateLabel)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          }
+        />
+      ) : null}
 
       {etat?.obsolete && (brouillon || confirme) ? (
         <Alert
@@ -597,8 +702,7 @@ export default async function DossierPage({
                 {ecart && ecart.manquantes.length > 0 ? (
                   <>
                     <p className={fr.cx("fr-mb-1v")}>
-                      Le rattachement de cette personne a changé depuis ce plan :{" "}
-                      {ecart.manquantes.length} étape
+                      {mots.ecart} {ecart.manquantes.length} étape
                       {ecart.manquantes.length > 1
                         ? "s déclarées n'y figurent"
                         : " déclarée n'y figure"}{" "}
@@ -781,7 +885,7 @@ export default async function DossierPage({
             </section>
           ))}
 
-          {brouillon ? (
+          {brouillon && !supprime && !departOuvert ? (
             <>
               <p className={fr.cx("fr-text--sm")}>
                 En confirmant, vous répondez de cette liste. Elle ne changera plus, et chaque étape

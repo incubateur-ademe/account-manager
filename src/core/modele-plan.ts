@@ -62,6 +62,10 @@ export function cheminDuModele(proprietaire: string): string {
   }
 }
 
+export function cheminDuModeleLibre(id: string): string {
+  return `/modeles/libres/${id}`;
+}
+
 /**
  * Le `systemKey` d'une étape déclarée. Il ne correspond à aucun connecteur, donc
  * aucune relecture ne viendra jamais vérifier une telle étape, et c'est correct :
@@ -86,6 +90,7 @@ const MOMENT: Record<PlanKind, TemplateKind | null> = {
   OFFBOARDING: "OFFBOARDING",
   DRIFT_FIX: null,
   MANUAL_OP: null,
+  CUSTOM: "CUSTOM",
 };
 
 /**
@@ -399,11 +404,43 @@ function etapesPlanifiees(modele: ModeleDePlan): EtapePreparee[] {
     }));
 }
 
+/** Les startups qu'un modèle libre concerne, quand la personne passe de l'une à l'autre. */
+export interface Mouvement {
+  quittee: string | null;
+  rejointe: string | null;
+}
+
+export const SUR_PLACE: Mouvement = { quittee: null, rejointe: null };
+
+/**
+ * Les startups dont les compléments s'appliquent, selon le mouvement choisi. Aucune
+ * choisie, ce sont celles de la personne.
+ */
+export function startupsDuMouvement(
+  { quittee, rejointe }: Mouvement,
+  actuelles: readonly string[],
+): readonly string[] {
+  const choisies = [quittee, rejointe].filter((startup) => startup !== null);
+  return choisies.length > 0 ? choisies : actuelles;
+}
+
+/**
+ * La startup quittée n'apporte pas ses étapes d'entrée, ni la rejointe ses étapes de
+ * sortie. Le modèle de l'incubateur et ceux des profils passent entiers.
+ */
+function dansLeMouvement(modele: ModeleDePlan, { quittee, rejointe }: Mouvement): ModeleDePlan {
+  const exclu: StepDirection | null =
+    modele.proprietaire === quittee ? "ENTRY" : modele.proprietaire === rejointe ? "EXIT" : null;
+  return exclu === null
+    ? modele
+    : { ...modele, etapes: modele.etapes.filter(({ sens }) => sens !== exclu) };
+}
+
 /**
  * Ce que les modèles déclarés demandent, prêt à être assemblé
  * avec ce que les connecteurs proposent.
  *
- * L'autorisation donnée aux startups est un booléen par moment, porté par le modèle de
+ * L'autorisation donnée aux startups est un booléen par modèle, porté par celui de
  * l'incubateur et fermé par défaut. Le refus se joue à deux endroits, délibérément :
  * à l'écriture, où une phrase dit quoi faire, et ici, où l'étape est écartée avec sa
  * raison. Absence de modèle d'incubateur vaut absence d'autorisation, faute de quoi un
@@ -420,10 +457,13 @@ function etapesPlanifiees(modele: ModeleDePlan): EtapePreparee[] {
  * l'autre et un plan confirmé se dirait obsolète tout seul.
  */
 export function etapesDepuisModeles({
-  modeles,
+  modeles: lus,
+  mouvement = SUR_PLACE,
 }: {
   modeles: readonly ModeleDePlan[];
+  mouvement?: Mouvement;
 }): EtapesDeModeles {
+  const modeles = lus.map((modele) => dansLeMouvement(modele, mouvement));
   const incubateur = modeles.find(({ proprietaire }) => proprietaire === CLE_INCUBATEUR);
   const autorise = incubateur?.startupsPeuventCompleter ?? false;
 

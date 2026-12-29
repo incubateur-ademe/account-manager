@@ -3,7 +3,7 @@ import {
   dossierVivant,
   type EtatDossier,
   type EtatValidation,
-  type SensDossier,
+  type GenreDossier,
 } from "./dossier";
 import { type FicheManuelle, ficheEditable } from "./fiche-manuelle";
 import { estOperateur } from "./identite";
@@ -248,7 +248,7 @@ export type EtatCanal =
  * celle-ci ne coupe rien chez celui-là.
  */
 export interface DepartEnCause {
-  sens: SensDossier;
+  sens: GenreDossier;
   /**
    * L'identifiant interne de la fiche que le dossier concerne, et non son username :
    * un identifiant fabriqué ici se renomme, et deux noms qui cessent de coïncider

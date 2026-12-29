@@ -5,8 +5,8 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useActionState, useState } from "react";
-import type { SensDossier } from "@/core/dossier";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import type { GenreDossier, SensDossier } from "@/core/dossier";
+import { CONSTAT_DU_SENS, LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import type { SaisieAttendue } from "@/core/modele-plan";
 import type { Masse } from "@/core/plan";
 import { useListesApresEnvoi } from "@/ui/formulaire";
@@ -47,7 +47,7 @@ export function BoutonAnnuler({
   annulable,
 }: {
   dossierId: string;
-  sens: SensDossier;
+  sens: GenreDossier;
   etapes: number;
   annulable: boolean;
 }) {
@@ -162,7 +162,7 @@ export function Pointage({
   const envoi = useListesApresEnvoi(pending);
   const [choix, setChoix] = useState("fait");
   const justification = choix === "ignoree" || choix === "echec";
-  const constat = sens === null ? null : LIBELLE_DOSSIER[sens].constat;
+  const constat = sens === null ? null : CONSTAT_DU_SENS[sens];
   // La valeur se demande sous « c'est fait » comme sous le constat : les deux disent
   // que le geste a eu lieu. Sous un échec ou un écart, il n'y a rien à en dire.
   const valeur = saisie !== null && !justification;

@@ -7,8 +7,10 @@ import { notFound, redirect } from "next/navigation";
 import { proprietaireDeProfil } from "@/core/modele-plan";
 import { requireOperateur } from "@/lib/session";
 
+import { ComplementsDesModelesLibres } from "../../ComplementsDesModelesLibres";
 import { Editeur } from "../../Editeur";
 import {
+  complementsDuProprietaire,
   MOMENTS,
   modelesDuProprietaire,
   profilsDeclares,
@@ -48,15 +50,16 @@ export default async function ModeleDUnProfilPage({ params }: Proprietes) {
   const declares = profilsDeclares();
   const profil = declares?.find((candidat) => candidat.cle === cle);
 
-  const [modeles, responsables] = await Promise.all([
+  const [modeles, complements, responsables] = await Promise.all([
     modelesDuProprietaire(proprietaire),
+    complementsDuProprietaire(proprietaire),
     responsablesEmployes(),
   ]);
 
-  if (!profil && !modeles.some((modele) => modele.etapes.length > 0)) {
+  if (!profil && ![...modeles, ...complements].some(({ etapes }) => etapes.length > 0)) {
     // Un modèle vidé reste en base : retirer la dernière étape d'un profil détaché réaffiche
     // cette page, et un 404 ferait passer le retrait pour un échec.
-    if (modeles.some((modele) => modele.existe)) {
+    if ([...modeles, ...complements].some(({ existe }) => existe)) {
       redirect("/modeles");
     }
     notFound();
@@ -99,12 +102,18 @@ export default async function ModeleDUnProfilPage({ params }: Proprietes) {
 
           <Editeur
             proprietaire={proprietaire}
-            moment={moment}
+            modele={moment}
             etapes={modeles.find((modele) => modele.moment === moment)?.etapes ?? []}
             responsables={responsables}
           />
         </section>
       ))}
+
+      <ComplementsDesModelesLibres
+        proprietaire={proprietaire}
+        complements={complements}
+        responsables={responsables}
+      />
     </main>
   );
 }

@@ -15,6 +15,7 @@ import { LIBELLE_ACTEUR, LIBELLE_NATURE, LIBELLE_SENS } from "@/core/libelle-dos
 import { DELAI_MAXIMAL } from "@/core/modele-plan";
 import { SENS_DU_MODELE } from "@/core/sens-etape";
 import type { RiskLevel, StepDirection, StepNature, TemplateKind } from "@/generated/prisma/enums";
+import type { ModeleVise } from "@/lib/modele-plan-edition";
 import { useListesApresEnvoi } from "@/ui/formulaire";
 import { useFermetureApresSucces } from "@/ui/modale";
 import { messageObligatoire } from "@/ui/validation";
@@ -446,6 +447,17 @@ function useValeurs(sensParDefaut: StepDirection, defaut?: EtapeAffichee) {
 
 type Formulaire = ReturnType<typeof useValeurs>;
 
+const genreDe = (modele: ModeleVise): TemplateKind =>
+  typeof modele === "string" ? modele : "CUSTOM";
+
+function ChampDuModele({ modele }: { modele: ModeleVise }) {
+  return typeof modele === "string" ? (
+    <input type="hidden" name="moment" value={modele} />
+  ) : (
+    <input type="hidden" name="modeleLibre" value={modele.libre} />
+  );
+}
+
 /**
  * L'ajout d'une étape. Le formulaire se vide au succès et pas avant : conservé rempli,
  * il ferait rejouer la même déclaration au clic suivant, que l'unicité de la clé
@@ -453,25 +465,25 @@ type Formulaire = ReturnType<typeof useValeurs>;
  */
 function FormulaireDAjout({
   proprietaire,
-  moment,
+  modele,
   responsables,
 }: {
   proprietaire: string;
-  moment: TemplateKind;
+  modele: ModeleVise;
   responsables: readonly string[];
 }) {
   const [etat, formAction, pending] = useActionState<EtatModele | null, FormData>(
     ajouterEtapeAuModele,
     null,
   );
-  const formulaire = useValeurs(SENS_DU_MODELE[moment]);
+  const formulaire = useValeurs(SENS_DU_MODELE[genreDe(modele)]);
 
   useFermetureApresSucces(pending, etat?.erreur, formulaire.vider);
 
   return (
     <form action={formAction}>
       <input type="hidden" name="proprietaire" value={proprietaire} />
-      <input type="hidden" name="moment" value={moment} />
+      <ChampDuModele modele={modele} />
 
       <ChampsDeLEtape formulaire={formulaire} pending={pending} responsables={responsables} />
 
@@ -562,18 +574,18 @@ function BoutonDeRetrait({ etape }: { etape: EtapeAffichee }) {
 }
 
 /**
- * L'ouverture ou la fermeture du droit des startups de compléter un moment.
+ * L'ouverture ou la fermeture du droit des startups de compléter un modèle.
  *
  * Le compte des étapes neutralisées se donne ici, et il est obligatoire : refermer ne
  * supprime rien, si bien que sans lui des étapes déclarées cesseraient d'être
  * demandées sans que personne ne l'apprenne.
  */
 export function BasculeAutorisation({
-  moment,
+  modele,
   autorise,
   neutralisees,
 }: {
-  moment: TemplateKind;
+  modele: ModeleVise;
   autorise: boolean;
   neutralisees: number;
 }) {
@@ -584,7 +596,7 @@ export function BasculeAutorisation({
 
   return (
     <form action={formAction} className={fr.cx("fr-mb-3w")}>
-      <input type="hidden" name="moment" value={moment} />
+      <ChampDuModele modele={modele} />
       <input type="hidden" name="autorise" value={autorise ? "non" : "oui"} />
 
       <Badge severity={autorise ? "success" : "warning"} noIcon>
@@ -595,7 +607,7 @@ export function BasculeAutorisation({
         {autorise
           ? "Les étapes déclarées par les modèles des startups entrent dans les plans, à la suite de celles-ci."
           : neutralisees === 0
-            ? "Aucune étape de startup n'est déclarée pour ce moment. Cette fermeture ne neutralise rien aujourd'hui."
+            ? "Aucune étape de startup n'est déclarée pour ce modèle. Cette fermeture ne neutralise rien aujourd'hui."
             : MODELE.neutralisees(neutralisees, "par des startups")}
       </p>
 
@@ -620,24 +632,24 @@ export function BasculeAutorisation({
  */
 export function Editeur({
   proprietaire,
-  moment,
+  modele,
   etapes,
   responsables = [],
 }: {
   proprietaire: string;
-  moment: TemplateKind;
+  modele: ModeleVise;
   etapes: readonly EtapeAffichee[];
   responsables?: readonly string[];
 }) {
   return (
     <>
       {etapes.length === 0 ? (
-        <p>Aucune étape déclarée pour ce moment.</p>
+        <p>Aucune étape déclarée.</p>
       ) : (
         <ol className={fr.cx("fr-mb-4w")}>
           {etapes.map((etape) => (
             <li key={etape.id} className={fr.cx("fr-mb-2w")}>
-              <EtapeDeclaree etape={etape} moment={moment} />
+              <EtapeDeclaree etape={etape} moment={genreDe(modele)} />
               {etape.saisieIllisible ? (
                 <Alert
                   className={fr.cx("fr-my-1w")}
@@ -667,7 +679,7 @@ export function Editeur({
           deux ou trois fois, à 628 pixels pièce, sur une page qui ne déclare parfois aucune
           étape. Ajouter est un geste, la liste est ce qu'on vient lire. */}
       <Accordion titleAs="h3" label="Ajouter une étape">
-        <FormulaireDAjout proprietaire={proprietaire} moment={moment} responsables={responsables} />
+        <FormulaireDAjout proprietaire={proprietaire} modele={modele} responsables={responsables} />
       </Accordion>
     </>
   );
