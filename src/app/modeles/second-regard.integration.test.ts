@@ -34,6 +34,7 @@ async function semerModele(
         create: {
           ...ETAPE,
           key: `${proprietaire}-${moment}`,
+          direction: moment === "ONBOARDING" ? "ENTRY" : "EXIT",
           expectedActor: "SUBJECT",
           validationBy: controleur,
         },

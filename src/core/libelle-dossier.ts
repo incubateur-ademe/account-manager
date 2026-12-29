@@ -5,7 +5,7 @@ import {
   type EtatPlan,
   type SensDossier,
 } from "@/core/dossier";
-import type { StepNature } from "@/generated/prisma/enums";
+import type { StepDirection, StepNature } from "@/generated/prisma/enums";
 
 /**
  * Ce qu'un dossier dit de lui-même selon son sens.
@@ -69,6 +69,9 @@ export interface LibelleDossier {
 export const REFUS_DATE_D_ARRIVEE =
   "Cette date d'arrivée n'existe pas. Corrigez-la, ou laissez le champ vide.";
 
+export const REFUS_CONSTAT_SUR_UN_NEUTRE =
+  "Cette étape n'ouvre ni ne retire d'accès. Déclarez-la faite ou en échec.";
+
 export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
   ONBOARDING: {
     nom: "Arrivée",
@@ -76,8 +79,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     aideOuverture:
       "Ouvrir un dossier d'arrivée et calculer les accès à donner, système par système. Rien n'est exécuté.",
     dateDEffet: "arrivée le",
-    ouvertureExplication:
-      "Un dossier s'ouvre avec la liste des accès à donner. Rien n'est exécuté tant que vous n'avez pas confirmé le plan.",
+    ouvertureExplication: "Rien n'est exécuté tant que vous n'avez pas confirmé le plan.",
     dejaOuvert:
       "Un dossier d'arrivée était déjà ouvert pour cette personne. Le voici, aucun autre n'a été créé.",
     enCours: "Ouvrir le dossier d'arrivée en cours",
@@ -96,7 +98,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     constat: {
       valeur: "deja-present",
       libelle: "Déjà présent",
-      refus: "Sur une arrivée, seul « Déjà présent » se déclare.",
+      refus: "Cette étape ouvre un accès. Seul « Déjà présent » s'y déclare.",
     },
     annule: "arrivée annulée",
     annuler: "Annuler cette arrivée",
@@ -139,7 +141,7 @@ export const LIBELLE_DOSSIER: Record<SensDossier, LibelleDossier> = {
     constat: {
       valeur: "deja-absent",
       libelle: "Déjà absent",
-      refus: "Sur un départ, seul « Déjà absent » se déclare.",
+      refus: "Cette étape retire un accès. Seul « Déjà absent » s'y déclare.",
     },
     annule: "départ annulé",
     annuler: "Annuler ce départ",
@@ -197,4 +199,10 @@ export const LIBELLE_NATURE: Record<StepNature, string> = {
   ACTION: "geste",
   NOTIFICATION: "notification",
   VERIFICATION: "vérification",
+};
+
+export const LIBELLE_SENS: Record<StepDirection, string> = {
+  ENTRY: "entrée",
+  EXIT: "sortie",
+  NEUTRAL: "neutre",
 };

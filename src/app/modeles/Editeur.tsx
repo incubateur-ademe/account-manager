@@ -11,9 +11,10 @@ import { Select } from "@codegouvfr/react-dsfr/Select";
 import { useActionState, useCallback, useId, useState } from "react";
 
 import { type Acteur, combinaisonValide } from "@/core/dossier";
-import { LIBELLE_ACTEUR, LIBELLE_NATURE } from "@/core/libelle-dossier";
+import { LIBELLE_ACTEUR, LIBELLE_NATURE, LIBELLE_SENS } from "@/core/libelle-dossier";
 import { DELAI_MAXIMAL } from "@/core/modele-plan";
-import type { RiskLevel, StepNature, TemplateKind } from "@/generated/prisma/enums";
+import { SENS_DU_MODELE } from "@/core/sens-etape";
+import type { RiskLevel, StepDirection, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { useListesApresEnvoi } from "@/ui/formulaire";
 import { useFermetureApresSucces } from "@/ui/modale";
 import { messageObligatoire } from "@/ui/validation";
@@ -74,10 +75,11 @@ interface Valeurs {
   delai: string;
   responsable: string;
   nature: StepNature;
+  sens: StepDirection;
   remplaceePar: string;
 }
 
-function valeursDe(defaut?: EtapeAffichee): Valeurs {
+function valeursDe(sensParDefaut: StepDirection, defaut?: EtapeAffichee): Valeurs {
   return {
     titre: defaut?.titre ?? "",
     critere: defaut?.critere ?? "",
@@ -91,6 +93,7 @@ function valeursDe(defaut?: EtapeAffichee): Valeurs {
     delai: defaut?.delai?.toString() ?? "",
     responsable: defaut?.responsable ?? "",
     nature: defaut?.nature ?? "ACTION",
+    sens: defaut?.sens ?? sensParDefaut,
     remplaceePar: defaut?.remplaceePar ?? "",
   };
 }
@@ -319,6 +322,29 @@ function ChampsDeLEtape({
           </Select>
         </div>
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
+          <Select
+            key={`sens-${envoi}`}
+            label="Sens"
+            hint={MODELE.champs.sens}
+            nativeSelectProps={{
+              name: "sens",
+              value: valeurs.sens,
+              onChange: (evenement) => {
+                changer({ sens: evenement.target.value as StepDirection });
+              },
+            }}
+          >
+            {(["ENTRY", "EXIT", "NEUTRAL"] as const).map((sens) => (
+              <option key={sens} value={sens}>
+                {LIBELLE_SENS[sens]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
+        <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
           <Input
             label="Remplacée par"
             hintText={MODELE.champs.remplaceePar}
@@ -384,8 +410,8 @@ function ChampsDeLEtape({
  * Ce dernier n'est pas une valeur du formulaire, c'est ce qu'il vient de faire sans
  * qu'on le lui demande : il se dit une fois, puis s'efface au choix suivant.
  */
-function useValeurs(defaut?: EtapeAffichee) {
-  const [valeurs, setValeurs] = useState(() => valeursDe(defaut));
+function useValeurs(sensParDefaut: StepDirection, defaut?: EtapeAffichee) {
+  const [valeurs, setValeurs] = useState(() => valeursDe(sensParDefaut, defaut));
   const [controleurRetire, setControleurRetire] = useState<Acteur | null>(null);
 
   const changer = useCallback((modification: Partial<Valeurs>) => {
@@ -412,8 +438,8 @@ function useValeurs(defaut?: EtapeAffichee) {
 
   const vider = useCallback(() => {
     setControleurRetire(null);
-    setValeurs(valeursDe());
-  }, []);
+    setValeurs(valeursDe(sensParDefaut));
+  }, [sensParDefaut]);
 
   return { valeurs, changer, choisirLActeur, choisirLeControleur, controleurRetire, vider };
 }
@@ -438,7 +464,7 @@ function FormulaireDAjout({
     ajouterEtapeAuModele,
     null,
   );
-  const formulaire = useValeurs();
+  const formulaire = useValeurs(SENS_DU_MODELE[moment]);
 
   useFermetureApresSucces(pending, etat?.erreur, formulaire.vider);
 
@@ -468,7 +494,7 @@ function FormulaireDeModification({
     modifierEtapeDuModele,
     null,
   );
-  const formulaire = useValeurs(etape);
+  const formulaire = useValeurs(etape.sens, etape);
 
   return (
     <form action={formAction}>
@@ -611,7 +637,7 @@ export function Editeur({
         <ol className={fr.cx("fr-mb-4w")}>
           {etapes.map((etape) => (
             <li key={etape.id} className={fr.cx("fr-mb-2w")}>
-              <EtapeDeclaree etape={etape} />
+              <EtapeDeclaree etape={etape} moment={moment} />
               {etape.saisieIllisible ? (
                 <Alert
                   className={fr.cx("fr-my-1w")}

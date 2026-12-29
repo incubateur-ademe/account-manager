@@ -76,6 +76,7 @@ async function semer(): Promise<string> {
           {
             key: "passation",
             position: 1,
+            direction: "EXIT",
             title: "Organiser la passation",
             runbook: "Lister les sujets en cours.",
             doneWhen: "La passation est écrite",
@@ -83,6 +84,7 @@ async function semer(): Promise<string> {
           {
             key: "materiel",
             position: 2,
+            direction: "EXIT",
             title: "Récupérer le matériel",
             doneWhen: "Le matériel est rendu",
           },

@@ -596,6 +596,12 @@ startups à compléter ne porte pas sur les profils. Le type de plan choisit le 
 arrivée et `revoke` pour un départ, et chaque connecteur répond selon le tier que ses
 credentials lui donnent ce jour-là.
 
+**Une étape de modèle porte son sens** (ADR-0006) : elle ouvre un accès, en retire un, ou
+ne fait ni l'un ni l'autre. Elle prend par défaut le sens de son modèle, et devient dans le
+plan une étape `grant`, `revoke` ou `neutral`. Le pointage et les constats lisent ce sens
+sur l'étape, jamais sur le dossier : une arrivée peut retirer un accès. Une étape `neutral`
+se déclare faite ou en échec, et ni « déjà présent » ni « déjà absent » ne s'y pointe.
+
 **Une étape de modèle porte quatre consignes facultatives** (ADR-0005). Le délai compte des
 jours calendaires avant ou après la date d'effet du dossier. Il trie les étapes et signale
 les retards à l'affichage, et une étape se pointe avant comme après son jour. Le
@@ -828,10 +834,10 @@ compte encore comme travaillé. Et une **phase inconnue interdit de conclure** :
 propose pas une coupure sur une supposition.
 
 `OVERDUE_MANUAL_ACTION`, gravité haute : une étape a été pointée comme faite, et la
-collecte dit le contraire. Le sens du dossier décide de ce qui la dément : pour un
-départ, le compte est toujours là quand le système a été relu ; pour une arrivée, il n'y
-est toujours pas. Une case cochée vaut parole, pas preuve, et c'est la collecte qui
-tranche. C'est le seul constat qui naisse d'une déclaration humaine plutôt que d'un écart
+collecte dit le contraire. Le sens de l'étape décide de ce qui la dément : pour une
+sortie, le compte est toujours là quand le système a été relu ; pour une entrée, il n'y
+est toujours pas. Une étape neutre n'est jamais démentie. Une case cochée vaut parole,
+pas preuve, et c'est la collecte qui tranche. C'est le seul constat qui naisse d'une déclaration humaine plutôt que d'un écart
 entre le collecté et le périmètre.
 
 **Une parole n'est opposable que tant que ce qu'elle a produit est censé durer.** Un

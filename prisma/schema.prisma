@@ -850,6 +850,14 @@ enum TemplateKind {
   OFFBOARDING
 }
 
+/// Ce qu'une etape declaree fait de l'acces : l'ouvrir, le retirer, ou ni l'un ni
+/// l'autre. Porte par l'etape et non par le modele, un meme plan pouvant meler les trois.
+enum StepDirection {
+  ENTRY
+  EXIT
+  NEUTRAL
+}
+
 model PlanTemplate {
   id String @id @default(cuid())
 
@@ -887,6 +895,9 @@ model PlanTemplateStep {
   /// modeles : deux startups qui declarent le meme geste ne le font faire qu'une fois.
   key      String
   position Int
+
+  /// Sans defaut : la capacite d'une etape de plan en decoule, l'ecriture le nomme.
+  direction StepDirection
 
   title    String
   runbook  String?

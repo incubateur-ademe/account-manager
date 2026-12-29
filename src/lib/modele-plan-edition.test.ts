@@ -184,6 +184,7 @@ const saisie = (titre: string, over: Partial<EtapeSaisie> = {}): EtapeSaisie => 
   delai: null,
   responsable: null,
   nature: "ACTION",
+  sens: "ENTRY",
   remplaceePar: null,
   ...over,
 });

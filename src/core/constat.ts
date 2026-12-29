@@ -392,7 +392,7 @@ export interface ActionDeclaree {
   label: string;
   systemKey: string;
   username: string;
-  /** Le sens du dossier dont l'étape vient : il décide de ce qui contredit la parole. */
+  /** Le sens de l'étape, et non celui de son dossier : il décide de ce qui contredit la parole. */
   sens: SensDossier;
   declareeLe: Date;
   /**

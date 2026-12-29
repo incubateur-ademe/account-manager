@@ -23,11 +23,16 @@ import {
   REGARD_D_UN_OPERATEUR,
   validationApresPointage,
 } from "@/core/dossier";
-import { ancrageLu, intentionDUnGeste, SENS_D_UN_GESTE } from "@/core/geste";
-import { LIBELLE_DOSSIER, REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
+import { ancrageLu, intentionDUnGeste } from "@/core/geste";
+import {
+  LIBELLE_DOSSIER,
+  REFUS_CONSTAT_SUR_UN_NEUTRE,
+  REFUS_DATE_D_ARRIVEE,
+} from "@/core/libelle-dossier";
 import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
 import { pointagesReportes } from "@/core/report";
+import { sensDUneEtape } from "@/core/sens-etape";
 import { actionTracee } from "@/lib/actions";
 import { profilsDeLaPolitique } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
@@ -394,6 +399,7 @@ export async function pointerEtape(
       id: true,
       label: true,
       systemKey: true,
+      capability: true,
       state: true,
       template: true,
       manual: true,
@@ -452,19 +458,17 @@ export async function pointerEtape(
     return { erreur: REFUS_DEPART_OUVERT };
   }
 
-  // Un geste est un octroi par construction, donc son sens existe sans dossier : le
-  // laisser nul y désactivait le refus, et « déjà absent » se consignait sous une étape
-  // qui ouvre un accès. Portant une clé d'engagement, elle déclarait alors cet accès
-  // ouvert de la main même qui venait d'affirmer qu'il n'existe pas.
-  const sens: SensDossier | null =
-    etape.plan.accessCase?.kind ?? (etape.plan.subject === null ? null : SENS_D_UN_GESTE);
+  // « Déjà absent » sous une étape qui ouvre un accès, et qui porte une clé d'engagement,
+  // déclarerait cet accès ouvert de la main même qui vient d'affirmer qu'il n'existe pas.
+  const sens = sensDUneEtape(etape.capability);
 
-  if (
-    sens !== null &&
-    (nouvelEtat === "ALREADY_ABSENT" || nouvelEtat === "ALREADY_PRESENT") &&
-    nouvelEtat !== CONSTAT_DU_SENS[sens]
-  ) {
-    return { erreur: LIBELLE_DOSSIER[sens].constat.refus };
+  if (nouvelEtat === "ALREADY_ABSENT" || nouvelEtat === "ALREADY_PRESENT") {
+    if (sens === null) {
+      return { erreur: REFUS_CONSTAT_SUR_UN_NEUTRE };
+    }
+    if (nouvelEtat !== CONSTAT_DU_SENS[sens]) {
+      return { erreur: LIBELLE_DOSSIER[sens].constat.refus };
+    }
   }
 
   // L'appartenance à l'équipe se dit à côté du rôle, qui la tait quand il vaut
@@ -653,6 +657,7 @@ export async function validerEtape(
       id: true,
       label: true,
       systemKey: true,
+      capability: true,
       state: true,
       validation: true,
       validationBy: true,
@@ -752,7 +757,7 @@ export async function validerEtape(
     targetId: `${etape.systemKey}:${etape.label}`,
     before: { etat: etape.state, validation: etape.validation, declarePar: etape.declaredBy },
     after: {
-      sens: etape.plan.accessCase?.kind ?? (etape.plan.subject === null ? null : SENS_D_UN_GESTE),
+      sens: sensDUneEtape(etape.capability),
       etat: etatApres,
       validation: avis,
       ...(note ? { note } : {}),

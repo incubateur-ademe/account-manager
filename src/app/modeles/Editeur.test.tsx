@@ -212,6 +212,38 @@ describe("L'éditeur d'un modèle de plan", () => {
     );
   });
 
+  it("prend le sens du modèle par défaut, le laisse changer, et y revient après un ajout", async () => {
+    const utilisateur = userEvent.setup();
+    const sens = () => screen.getByLabelText(/^Sens/) as HTMLSelectElement;
+
+    // Given le modèle de départ : une étape y retire un accès tant que personne ne dit
+    // autre chose.
+    render(<Editeur proprietaire="incubateur" moment="OFFBOARDING" etapes={[]} />);
+    expect(sens().value).toBe("EXIT");
+    cleanup();
+
+    // Given le modèle d'arrivée, dont le défaut est l'inverse.
+    const { titre, critere, ajouter } = monterLeFormulaireDAjout();
+    expect(sens().value).toBe("ENTRY");
+
+    // When on y déclare une étape de sortie, le cas d'un changement d'équipe.
+    await utilisateur.type(titre, "Retirer du canal de l'ancienne équipe");
+    await utilisateur.type(critere, "Le canal ne la liste plus");
+    await utilisateur.selectOptions(sens(), "EXIT");
+    doubles.ajouter.mockClear();
+    doubles.ajouter.mockResolvedValueOnce({});
+    await utilisateur.click(ajouter);
+
+    // Then le serveur reçoit le sens choisi, et le formulaire revient à celui du modèle :
+    // resté sur la sortie, il inverserait l'étape suivante sans que personne l'ait voulu.
+    await vi.waitFor(() => {
+      expect(titre.value).toBe("");
+      expect(sens().value).toBe("ENTRY");
+    });
+    const envoye = doubles.ajouter.mock.calls[0]?.find((v: unknown) => v instanceof FormData);
+    expect((envoye as FormData).get("sens")).toBe("EXIT");
+  });
+
   it("ne prend pas une espace pour un libellé", async () => {
     // Given un libellé fait d'une seule espace. Le serveur le rejette, `texte()` le
     // passant par `trim()` avant de décider qu'aucune valeur n'est demandée.
@@ -253,6 +285,7 @@ describe("L'éditeur d'un modèle de plan", () => {
             delai: null,
             responsable: null,
             nature: "ACTION",
+            sens: "ENTRY",
             remplaceePar: null,
           },
         ]}

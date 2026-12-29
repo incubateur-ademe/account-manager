@@ -772,7 +772,6 @@ export default async function DossierPage({
                     )}
                     pointable={pointable}
                     etatPlan={plan.state as EtatPlan}
-                    sens={dossier.kind}
                     declarant={declarant}
                     valideur={valideur}
                     suivi={suivi}

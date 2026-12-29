@@ -93,6 +93,7 @@ export const MODELE = {
       "Facultatif. Nombre de jours après l'arrivée ou le départ. Un nombre négatif compte les jours avant.",
     responsable: "Facultatif. Une fonction, jamais un nom. Laissez vide pour l'opérateur.",
     nature: "Une notification se coche quand la demande est faite, pas quand le message part.",
+    sens: "Choisissez « entrée » si l'étape ouvre un accès, « sortie » si elle en retire un, « neutre » sinon.",
     remplaceePar:
       "Facultatif. Automatisation ou changement qui rendra cette étape inutile. N'apparaît pas dans les plans.",
 

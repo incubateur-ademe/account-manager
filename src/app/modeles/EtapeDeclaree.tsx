@@ -1,7 +1,9 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 
-import { LIBELLE_ACTEUR, LIBELLE_NATURE } from "@/core/libelle-dossier";
+import { LIBELLE_ACTEUR, LIBELLE_NATURE, LIBELLE_SENS } from "@/core/libelle-dossier";
+import { SENS_DU_MODELE } from "@/core/sens-etape";
+import type { TemplateKind } from "@/generated/prisma/enums";
 
 import type { EtapeAffichee } from "./lecture";
 import { delaiLisible } from "./redaction";
@@ -11,7 +13,13 @@ import { delaiLisible } from "./redaction";
  * et là où elle ne fait que se lire, pour qu'une étape de l'incubateur ne change pas de
  * visage en passant sur la fiche d'une startup.
  */
-export function EtapeDeclaree({ etape }: { etape: Omit<EtapeAffichee, "id"> }) {
+export function EtapeDeclaree({
+  etape,
+  moment,
+}: {
+  etape: Omit<EtapeAffichee, "id">;
+  moment: TemplateKind;
+}) {
   return (
     <>
       <strong>{etape.titre}</strong>{" "}
@@ -38,6 +46,11 @@ export function EtapeDeclaree({ etape }: { etape: Omit<EtapeAffichee, "id"> }) {
       {etape.nature === "ACTION" ? null : (
         <Badge severity="info" small noIcon>
           {LIBELLE_NATURE[etape.nature]}
+        </Badge>
+      )}{" "}
+      {etape.sens === SENS_DU_MODELE[moment] ? null : (
+        <Badge severity="new" small noIcon>
+          {LIBELLE_SENS[etape.sens]}
         </Badge>
       )}
       <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>

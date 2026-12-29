@@ -26,6 +26,7 @@ const etape = (titre: string, over: Partial<EtapeDeModele> = {}): EtapeDeModele 
   delai: null,
   responsable: null,
   nature: "ACTION",
+  sens: "ENTRY",
   ...over,
 });
 
@@ -60,7 +61,6 @@ describe("ce que le modèle d'une startup déclare sans que cela entre dans un p
     // Given un moment que l'incubateur ouvre aux startups
     const ouvert = etapesDepuisModeles({
       modeles: [sols, friche, incubateur(true)],
-      moment: "ONBOARDING",
     });
 
     // When l'écran du modèle de la startup demande ce qui ne serait pas retenu
@@ -89,7 +89,6 @@ describe("ce que le modèle d'une startup déclare sans que cela entre dans un p
     // toute comparaison, et l'alerte de fermeture le dit déjà avec leur nombre
     const ferme = etapesDepuisModeles({
       modeles: [friche, incubateur(false)],
-      moment: "ONBOARDING",
     });
 
     // Then aucune n'est annoncée comme doublon, ce qui dirait deux raisons pour une

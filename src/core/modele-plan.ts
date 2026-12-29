@@ -1,12 +1,14 @@
 import { z } from "zod";
 
-import type { Capability, PlannedStep, RiskLevel } from "@/core/connector";
+import type { PlannedStep, RiskLevel } from "@/core/connector";
 import type { Acteur } from "@/core/dossier";
 import type { EtapeEcartee, OrigineDEtapes, OrigineEtape } from "@/core/plan";
 import { comparerClesDeProfil } from "@/core/profils";
+import { CAPACITE_DU_SENS } from "@/core/sens-etape";
 import {
   type PlanKind,
   type RiskLevel as RisqueDeclare,
+  type StepDirection,
   StepNature,
   type TemplateKind,
 } from "@/generated/prisma/enums";
@@ -72,12 +74,6 @@ export const SYSTEME_MODELE = "modele";
  * dans son titre et sa marche à suivre, ce qu'il y a à constater est dans son critère.
  */
 const ACTION_MODELE = "geste-declare";
-
-/** Ce qu'une étape déclarée sert, selon le moment. Jamais ce qu'un connecteur ferait. */
-const CAPACITE: Record<TemplateKind, Capability> = {
-  ONBOARDING: "grant",
-  OFFBOARDING: "revoke",
-};
 
 const RISQUE: Record<RisqueDeclare, RiskLevel> = {
   LOW: "low",
@@ -267,6 +263,8 @@ export function rangerParEcheance<T extends { echeance: Date | null }>(lignes: r
 export interface EtapeDeModele extends ConsignesDEtape {
   cle: string;
   position: number;
+  /** Ce que l'étape fait de l'accès, quel que soit le modèle qui la porte. */
+  sens: StepDirection;
   titre: string;
   marcheASuivre: string | null;
   lien: string | null;
@@ -339,14 +337,10 @@ export interface EtapesDeModeles {
  * étapes différentes indiscernables. D'où `saisieLibelle` et `saisieObligatoire`
  * côte à côte, et jamais un objet `saisie`.
  */
-function etapePlanifiee(
-  proprietaire: string,
-  etape: EtapeDeModele,
-  moment: TemplateKind,
-): PlannedStep {
+function etapePlanifiee(proprietaire: string, etape: EtapeDeModele): PlannedStep {
   return {
     systemKey: SYSTEME_MODELE,
-    capability: CAPACITE[moment],
+    capability: CAPACITE_DU_SENS[etape.sens],
     tier: "manual",
     action: ACTION_MODELE,
     label: etape.titre,
@@ -396,17 +390,17 @@ interface EtapePreparee {
   illisible: boolean;
 }
 
-function etapesPlanifiees(modele: ModeleDePlan, moment: TemplateKind): EtapePreparee[] {
+function etapesPlanifiees(modele: ModeleDePlan): EtapePreparee[] {
   return [...modele.etapes]
     .sort((a, b) => a.position - b.position || a.cle.localeCompare(b.cle, "fr"))
     .map((etape) => ({
-      etape: etapePlanifiee(modele.proprietaire, etape, moment),
+      etape: etapePlanifiee(modele.proprietaire, etape),
       illisible: etape.saisieIllisible,
     }));
 }
 
 /**
- * Ce que les modèles déclarés demandent pour un moment donné, prêt à être assemblé
+ * Ce que les modèles déclarés demandent, prêt à être assemblé
  * avec ce que les connecteurs proposent.
  *
  * L'autorisation donnée aux startups est un booléen par moment, porté par le modèle de
@@ -427,10 +421,8 @@ function etapesPlanifiees(modele: ModeleDePlan, moment: TemplateKind): EtapePrep
  */
 export function etapesDepuisModeles({
   modeles,
-  moment,
 }: {
   modeles: readonly ModeleDePlan[];
-  moment: TemplateKind;
 }): EtapesDeModeles {
   const incubateur = modeles.find(({ proprietaire }) => proprietaire === CLE_INCUBATEUR);
   const autorise = incubateur?.startupsPeuventCompleter ?? false;
@@ -452,7 +444,7 @@ export function etapesDepuisModeles({
   };
 
   if (incubateur) {
-    retenir("modele:incubateur", etapesPlanifiees(incubateur, moment));
+    retenir("modele:incubateur", etapesPlanifiees(incubateur));
   }
 
   const deType = (type: Proprietaire["type"]) =>
@@ -466,7 +458,7 @@ export function etapesDepuisModeles({
 
   for (const modele of [...profils, ...startups]) {
     const porteur = lireProprietaire(modele.proprietaire);
-    const preparees = etapesPlanifiees(modele, moment);
+    const preparees = etapesPlanifiees(modele);
 
     if (porteur.type === "profil") {
       retenir(`modele:profil:${porteur.cle}`, preparees);

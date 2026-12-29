@@ -35,6 +35,7 @@ const declaree = (titre: string, over: Partial<EtapeDeModele> = {}): EtapeDeMode
   delai: null,
   responsable: null,
   nature: "ACTION",
+  sens: "EXIT",
   ...over,
 });
 
@@ -48,8 +49,8 @@ const incubateur = (etapes: readonly EtapeDeModele[], ouvert = false): ModeleDeP
   modele(CLE_INCUBATEUR, etapes, ouvert);
 
 /** Les étapes retenues par un assemblage complet, dans l'ordre de lecture. */
-const assemblage = (modeles: readonly ModeleDePlan[], moment: "ONBOARDING" | "OFFBOARDING") => {
-  const { origines, ecartees } = etapesDepuisModeles({ modeles, moment });
+const assemblage = (modeles: readonly ModeleDePlan[]) => {
+  const { origines, ecartees } = etapesDepuisModeles({ modeles });
   const assemble = assembler({ origines: [...origines] });
 
   return {
@@ -78,7 +79,7 @@ describe("étapes issues des modèles déclarés", () => {
     const modeles = [incubateur([trombinoscope, charte, materiel])];
 
     // When on assemble pour un départ
-    const plan = assemblage(modeles, "OFFBOARDING");
+    const plan = assemblage(modeles);
 
     // Then exactement les trois étapes, dans l'ordre déclaré et non dans l'ordre où
     // la base les a rendues, et aucune écartée.
@@ -104,7 +105,7 @@ describe("étapes issues des modèles déclarés", () => {
 
     // Then un dossier sans aucun modèle en base reste ouvrable : l'assemblage rend une
     // liste vide sans lever.
-    const sansModele = assemblage([], "OFFBOARDING");
+    const sansModele = assemblage([]);
     expect(sansModele.etapes).toEqual([]);
     expect(sansModele.ecartees).toEqual([]);
   });
@@ -123,7 +124,7 @@ describe("étapes issues des modèles déclarés", () => {
     ];
 
     // When on assemble
-    const plan = assemblage(modeles, "OFFBOARDING");
+    const plan = assemblage(modeles);
 
     // Then chaque geste n'apparaît qu'une fois, l'incubateur d'abord, puis les
     // startups par ghid croissant, chacune dans son ordre déclaré.
@@ -159,15 +160,12 @@ describe("étapes issues des modèles déclarés", () => {
     // précisément ce que la raison distincte donne à lire, faute de quoi la même
     // empreinte se ferait approuver pour deux plans qui ne demandent pas la même chose.
     expect(plan.etapes[0]?.etape.validationBy).toBeUndefined();
-    const sansControleChezBeta = assemblage(
-      [
-        modele("zeta", [equipe, declaree("Rendre le badge zeta")]),
-        incubateur([charte], true),
-        modele("alpha", [equipe]),
-        modele("beta", [declaree("Signer la charte")]),
-      ],
-      "OFFBOARDING",
-    );
+    const sansControleChezBeta = assemblage([
+      modele("zeta", [equipe, declaree("Rendre le badge zeta")]),
+      incubateur([charte], true),
+      modele("alpha", [equipe]),
+      modele("beta", [declaree("Signer la charte")]),
+    ]);
     expect(sansControleChezBeta.empreinte).toBe(plan.empreinte);
     expect(sansControleChezBeta.ecartees.map(({ raison }) => raison)).toEqual([
       "doublon",
@@ -177,7 +175,7 @@ describe("étapes issues des modèles déclarés", () => {
     // Then l'assemblage est stable : l'ordre dans lequel les modèles sont fournis n'a
     // aucun effet, sans quoi l'empreinte bougerait d'un calcul à l'autre et un plan
     // confirmé se dirait obsolète tout seul.
-    const autrement = assemblage([...modeles].reverse(), "OFFBOARDING");
+    const autrement = assemblage([...modeles].reverse());
     expect(autrement.cles).toEqual(plan.cles);
     expect(autrement.empreinte).toBe(plan.empreinte);
   });
@@ -192,7 +190,7 @@ describe("étapes issues des modèles déclarés", () => {
     const ferme = [incubateur([charte], false), ...startups];
 
     // When on assemble
-    const plan = assemblage(ferme, "OFFBOARDING");
+    const plan = assemblage(ferme);
 
     // Then seules les étapes de l'incubateur sortent, et chaque étape de startup est
     // rendue écartée avec son origine et la raison qui la neutralise.
@@ -204,7 +202,7 @@ describe("étapes issues des modèles déclarés", () => {
 
     // Then rouvrir l'autorisation sans toucher à une seule étape les rend à
     // l'identique : neutraliser n'est pas supprimer.
-    const ouvert = assemblage([incubateur([charte], true), ...startups], "OFFBOARDING");
+    const ouvert = assemblage([incubateur([charte], true), ...startups]);
     expect(ouvert.cles).toEqual([
       "modele:signer-la-charte",
       "modele:presenter-l-equipe",
@@ -214,7 +212,7 @@ describe("étapes issues des modèles déclarés", () => {
 
     // Then en l'absence totale de modèle d'incubateur pour ce moment, les étapes de
     // startup sont écartées de la même façon : personne n'a donné d'autorisation.
-    const orphelin = assemblage(startups, "OFFBOARDING");
+    const orphelin = assemblage(startups);
     expect(orphelin.etapes).toEqual([]);
     expect(orphelin.ecartees.map(({ raison }) => raison)).toEqual(["non-autorise", "non-autorise"]);
   });
@@ -226,16 +224,29 @@ describe("étapes issues des modèles déclarés", () => {
       lien: "https://exemple.org/atelier/membres",
       critere: "La personne apparaît dans les membres de l'atelier.",
       risque: "HIGH",
+      sens: "ENTRY",
       saisie: { libelle: "Adresse du compte créé", obligatoire: true },
     });
 
-    // When on produit les étapes pour un départ puis pour une arrivée
-    const depart = assemblage([incubateur([accueil])], "OFFBOARDING");
-    const arrivee = assemblage([incubateur([accueil])], "ONBOARDING");
+    // When un même modèle réunit une entrée, une sortie et une étape neutre
+    const arrivee = assemblage([
+      incubateur([
+        accueil,
+        declaree("Quitter l'ancien atelier", { position: 1, sens: "EXIT" }),
+        declaree("Prévenir l'équipe", { position: 2, sens: "NEUTRAL" }),
+      ]),
+    ]);
 
-    // Then la capability suit le moment, et rien d'autre ne bouge
-    expect(depart.etapes[0]?.etape.capability).toBe("revoke");
-    expect(arrivee.etapes[0]?.etape.capability).toBe("grant");
+    // Then la capability suit le sens de chaque étape, pas celui du plan qui les réunit
+    expect(arrivee.etapes.map(({ etape }) => etape.capability)).toEqual([
+      "grant",
+      "revoke",
+      "neutral",
+    ]);
+
+    // Then deux plans qui ne diffèrent que par le sens d'une étape n'ont pas la même empreinte
+    const inverse = assemblage([incubateur([{ ...accueil, sens: "EXIT" }])]);
+    expect(inverse.empreinte).not.toBe(assemblage([incubateur([accueil])]).empreinte);
 
     // Then la marche à suivre est recopiée telle quelle, saisie comprise, et le niveau
     // de risque déclaré est celui de l'étape.
@@ -257,20 +268,14 @@ describe("étapes issues des modèles déclarés", () => {
     // demandent le même geste le demandent une fois, et le suffixe qui rend la clé
     // unique en base est posé à l'enregistrement, pas ici.
     expect(gelee?.idempotencyKey).toBe("modele:ouvrir-l-acces-a-l-atelier");
-    const chezUneStartup = assemblage(
-      [incubateur([], true), modele("alpha", [accueil])],
-      "ONBOARDING",
-    );
+    const chezUneStartup = assemblage([incubateur([], true), modele("alpha", [accueil])]);
     expect(chezUneStartup.cles).toEqual([gelee?.idempotencyKey]);
 
     // Then réécrire un titre garde la clé, donc reste la même étape, et l'écart n'a
     // rien à signaler : une étape renommée n'est ni retirée ni ajoutée. C'est bien ce
     // que l'éditeur produit, la clé étant figée à la création et jamais recalculée.
-    const reference = assemblage([incubateur([charte])], "OFFBOARDING");
-    const reformule = assemblage(
-      [incubateur([{ ...charte, titre: "Faire signer la charte" }])],
-      "OFFBOARDING",
-    );
+    const reference = assemblage([incubateur([charte])]);
+    const reformule = assemblage([incubateur([{ ...charte, titre: "Faire signer la charte" }])]);
     expect(reformule.cles).toEqual(reference.cles);
     expect(
       ecartDeModele(
@@ -288,16 +293,13 @@ describe("étapes issues des modèles déclarés", () => {
     expect(reformule.empreinte).not.toBe(reference.empreinte);
 
     // Then elle change aussi dès qu'une étape s'ajoute au modèle.
-    const augmente = assemblage([incubateur([charte, materiel])], "OFFBOARDING");
+    const augmente = assemblage([incubateur([charte, materiel])]);
     expect(augmente.empreinte).not.toBe(reference.empreinte);
 
     // Then le propriétaire, lui, entre bien dans l'empreinte : les paramètres restent
     // plats, sans quoi le filtre de clés de l'empreinte les avalerait et deux plans
     // différents se croiraient identiques.
-    const parLaStartup = assemblage(
-      [incubateur([], true), modele("alpha", [charte])],
-      "OFFBOARDING",
-    );
+    const parLaStartup = assemblage([incubateur([], true), modele("alpha", [charte])]);
     expect(parLaStartup.cles).toEqual(reference.cles);
     expect(parLaStartup.empreinte).not.toBe(reference.empreinte);
   });
@@ -311,7 +313,7 @@ describe("étapes issues des modèles déclarés", () => {
       risque: "LOW",
       saisie: { libelle: "Numéro du badge", obligatoire: false },
     });
-    const reference = assemblage([incubateur([initiale])], "OFFBOARDING");
+    const reference = assemblage([incubateur([initiale])]);
 
     // Then ses paramètres sont strictement plats : `empreinteDuPlan` filtre les clés
     // de `params` à tous les niveaux, un sous-objet y disparaîtrait en silence et
@@ -347,12 +349,12 @@ describe("étapes issues des modèles déclarés", () => {
     // pour la distinguer : son texte est tout ce qu'on exécute, et une empreinte
     // aveugle à ce texte laisserait un critère faux se confirmer intact.
     for (const [quoi, variante] of variantes) {
-      const modifiee = assemblage([incubateur([{ ...initiale, ...variante }])], "OFFBOARDING");
+      const modifiee = assemblage([incubateur([{ ...initiale, ...variante }])]);
       expect(modifiee.empreinte, quoi).not.toBe(reference.empreinte);
     }
 
     // Then la position, elle, n'engage rien : elle range l'écran, pas le geste.
-    const deplacee = assemblage([incubateur([{ ...initiale, position: 7 }])], "OFFBOARDING");
+    const deplacee = assemblage([incubateur([{ ...initiale, position: 7 }])]);
     expect(deplacee.empreinte).toBe(reference.empreinte);
 
     // Then une étape qui ne répartit rien pèse exactement ce qu'elle pesait avant que
@@ -376,7 +378,7 @@ describe("étapes issues des modèles déclarés", () => {
       responsable: "Office manager",
       nature: "NOTIFICATION",
     });
-    const [gelee] = assemblage([incubateur([annonce])], "ONBOARDING").etapes;
+    const [gelee] = assemblage([incubateur([annonce])]).etapes;
 
     // Then le plan rend exactement les consignes déclarées
     expect(gelee && lireConsignes(gelee.etape)).toEqual({
@@ -429,7 +431,7 @@ describe("étapes issues des modèles déclarés", () => {
     const alpha = modele("alpha", [declaree("Présenter l'équipe", { saisieIllisible: true })]);
 
     // When l'autorisation est ouverte
-    const ouvert = assemblage([incubateur([charte, cassee], true), alpha], "OFFBOARDING");
+    const ouvert = assemblage([incubateur([charte, cassee], true), alpha]);
 
     // Then rien ne lève, l'étape saine sort seule, et les deux étapes illisibles sont
     // écartées avec la raison qui dit quoi réparer et le modèle qui la porte.
@@ -442,7 +444,7 @@ describe("étapes issues des modèles déclarés", () => {
     ]);
 
     // When la même startup se voit refermer l'autorisation
-    const ferme = assemblage([incubateur([charte], false), alpha], "OFFBOARDING");
+    const ferme = assemblage([incubateur([charte], false), alpha]);
 
     // Then son étape ne signale plus rien d'autre que sa neutralisation : une étape
     // qu'aucun dossier ne portera n'a pas à réclamer une réparation.
@@ -453,7 +455,6 @@ describe("étapes issues des modèles déclarés", () => {
     // Given un plan de départ qui réunit ses trois origines
     const { origines } = etapesDepuisModeles({
       modeles: [incubateur([charte], true), modele("alpha", [declaree("Présenter l'équipe")])],
-      moment: "OFFBOARDING",
     });
     const parLeConnecteur = {
       systemKey: "github",
@@ -489,10 +490,10 @@ describe("étapes issues des modèles déclarés", () => {
   it("dit ce qu'un plan figé ne porte plus, sans rien y changer", () => {
     // Given un départ figé sur ce que l'incubateur et la startup alpha demandaient
     // ce jour-là, plus une étape rendue par un connecteur
-    const fige = assemblage(
-      [incubateur([charte], true), modele("alpha", [declaree("Présenter l'équipe")])],
-      "OFFBOARDING",
-    );
+    const fige = assemblage([
+      incubateur([charte], true),
+      modele("alpha", [declaree("Présenter l'équipe")]),
+    ]);
     const gelees = [
       ...fige.etapes.map(({ etape }) => ({ label: etape.label, template: etape.template ?? null })),
       { label: "Retirer de l'organisation", template: null },
@@ -500,14 +501,11 @@ describe("étapes issues des modèles déclarés", () => {
 
     // When la personne est rattachée depuis à une startup beta qui demande autre
     // chose, et que l'incubateur a retiré la charte de son modèle
-    const aujourdhui = assemblage(
-      [
-        incubateur([], true),
-        modele("alpha", [declaree("Présenter l'équipe")]),
-        modele("beta", [declaree("Rendre le badge")]),
-      ],
-      "OFFBOARDING",
-    );
+    const aujourdhui = assemblage([
+      incubateur([], true),
+      modele("alpha", [declaree("Présenter l'équipe")]),
+      modele("beta", [declaree("Rendre le badge")]),
+    ]);
     const ecart = ecartDeModele(
       gelees,
       aujourdhui.etapes.map(({ etape }) => etape),
@@ -543,57 +541,49 @@ describe("étapes issues des modèles déclarés", () => {
       incubateur([charte]),
     ];
 
-    // When on assemble, dans un sens puis dans l'autre
-    for (const moment of ["ONBOARDING", "OFFBOARDING"] as const) {
-      const plan = assemblage(modeles, moment);
+    // When on assemble
+    const plan = assemblage(modeles);
 
-      // Then l'incubateur vient d'abord, puis les profils par clé
-      expect(plan.cles).toEqual([
-        "modele:signer-la-charte",
-        "modele:transmettre-les-contacts",
-        "modele:revoquer-les-secrets",
-      ]);
-      expect(plan.origines).toEqual([
-        "modele:incubateur",
-        "modele:profil:bizdev",
-        "modele:profil:developpeur",
-      ]);
+    // Then l'incubateur vient d'abord, puis les profils par clé
+    expect(plan.cles).toEqual([
+      "modele:signer-la-charte",
+      "modele:transmettre-les-contacts",
+      "modele:revoquer-les-secrets",
+    ]);
+    expect(plan.origines).toEqual([
+      "modele:incubateur",
+      "modele:profil:bizdev",
+      "modele:profil:developpeur",
+    ]);
 
-      // Then l'étape redemandée par un profil et celle de la startup sont écartées, chacune
-      // avec sa raison
-      expect(
-        plan.ecartees
-          .map(({ origine, raison, etape }) => [origine, raison, etape.idempotencyKey])
-          .sort(),
-      ).toEqual([
-        ["modele:profil:developpeur", "doublon", "modele:signer-la-charte"],
-        ["modele:startup:alpha", "non-autorise", "modele:rendre-le-badge-alpha"],
-      ]);
+    // Then l'étape redemandée par un profil et celle de la startup sont écartées, chacune
+    // avec sa raison
+    expect(
+      plan.ecartees
+        .map(({ origine, raison, etape }) => [origine, raison, etape.idempotencyKey])
+        .sort(),
+    ).toEqual([
+      ["modele:profil:developpeur", "doublon", "modele:signer-la-charte"],
+      ["modele:startup:alpha", "non-autorise", "modele:rendre-le-badge-alpha"],
+    ]);
 
-      // Then l'ordre de fourniture ne change pas l'empreinte
-      expect(assemblage([...modeles].reverse(), moment).empreinte).toBe(plan.empreinte);
-    }
+    // Then l'ordre de fourniture ne change pas l'empreinte
+    expect(assemblage([...modeles].reverse()).empreinte).toBe(plan.empreinte);
 
     // Then les profils suivent l'ordre des points de code, celui que porte le dossier, là où
     // un tri selon la langue rangerait « data » avant « Relations »
-    const casses = assemblage(
-      [
-        modele(proprietaireDeProfil("data"), [declaree("Ouvrir l'entrepôt")]),
-        modele(proprietaireDeProfil("Relations"), [declaree("Présenter les partenaires")]),
-      ],
-      "ONBOARDING",
-    );
+    const casses = assemblage([
+      modele(proprietaireDeProfil("data"), [declaree("Ouvrir l'entrepôt")]),
+      modele(proprietaireDeProfil("Relations"), [declaree("Présenter les partenaires")]),
+    ]);
     expect(casses.origines).toEqual(["modele:profil:Relations", "modele:profil:data"]);
 
     // Then une startup autorisée passe après les profils et ne reprend pas leur étape
-    const ouvert = assemblage(
-      [
-        modele("alpha", [declaree("Transmettre les contacts"), declaree("Rendre le badge alpha")]),
-        modele(proprietaireDeProfil("bizdev"), [declaree("Transmettre les contacts")]),
-        incubateur([charte], true),
-      ],
-      "OFFBOARDING",
-    );
+    const ouvert = assemblage([
+      modele("alpha", [declaree("Transmettre les contacts"), declaree("Rendre le badge alpha")]),
+      modele(proprietaireDeProfil("bizdev"), [declaree("Transmettre les contacts")]),
+      incubateur([charte], true),
+    ]);
     expect(ouvert.origines).toEqual([
       "modele:incubateur",
       "modele:profil:bizdev",

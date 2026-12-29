@@ -91,7 +91,7 @@ export function Etape({
   /** Le pointage a lieu d'être : le plan l'accepte, et l'étape est de celles que ce lecteur pointe. */
   pointable: boolean;
   etatPlan: EtatPlan;
-  sens: SensDossier;
+  sens: SensDossier | null;
   /** Celui qui lit, tel que la garde de pointage a besoin de le connaître. */
   declarant: Declarant;
   /** Les badges que l'écran ajoute aux siens. */

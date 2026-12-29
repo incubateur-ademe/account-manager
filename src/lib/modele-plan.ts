@@ -13,6 +13,7 @@ import type {
   PlanKind,
   RiskLevel,
   StepActor,
+  StepDirection,
   StepNature,
   TemplateKind,
 } from "@/generated/prisma/enums";
@@ -38,6 +39,7 @@ export const SELECTION_ETAPE = {
   delayDays: true,
   responsible: true,
   nature: true,
+  direction: true,
   replacedBy: true,
 } as const;
 
@@ -55,6 +57,7 @@ export interface LigneDEtape {
   delayDays: number | null;
   responsible: string | null;
   nature: StepNature;
+  direction: StepDirection;
   replacedBy: string | null;
 }
 
@@ -105,6 +108,7 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
         delai: etape.delayDays,
         responsable: etape.responsible,
         nature: etape.nature,
+        sens: etape.direction,
         ...saisieDeLEtape(etape),
       }),
     ),
@@ -135,7 +139,6 @@ export async function etapesDeclareesPourLaStartup(
   const pour = (moment: TemplateKind): EtapesDeModeles =>
     etapesDepuisModeles({
       modeles: lignes.filter((ligne) => ligne.kind === moment).map(modeleDeLaLigne),
-      moment,
     });
 
   return { ONBOARDING: pour("ONBOARDING"), OFFBOARDING: pour("OFFBOARDING") };
@@ -195,5 +198,5 @@ export async function etapesDeclarees(
     select: { ownerKey: true, startupsMayExtend: true, steps: { select: SELECTION_ETAPE } },
   });
 
-  return etapesDepuisModeles({ modeles: lignes.map(modeleDeLaLigne), moment });
+  return etapesDepuisModeles({ modeles: lignes.map(modeleDeLaLigne) });
 }

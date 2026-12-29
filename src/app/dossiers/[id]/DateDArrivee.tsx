@@ -19,7 +19,7 @@ export function DateDArrivee({ dossierId, date }: { dossierId: string; date: str
       <input type="hidden" name="dossierId" value={dossierId} />
       <Input
         label="Date d'arrivée"
-        hintText="Facultatif. Les échéances des étapes se comptent à partir de ce jour."
+        hintText="Facultatif. Les échéances se comptent à partir de ce jour."
         nativeInputProps={{
           name: "date",
           type: "date",

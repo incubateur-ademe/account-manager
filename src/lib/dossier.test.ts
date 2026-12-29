@@ -78,6 +78,7 @@ interface EtapeDeModeleEnBase {
   deeplink: string | null;
   doneWhen: string;
   input: unknown;
+  direction: string;
   riskLevel: string;
   /**
    * Les deux colonnes de la répartition, requises ici comme en base : facultatives,
@@ -1122,6 +1123,7 @@ function modele(
       deeplink: null,
       doneWhen: "C'est constaté.",
       input: null,
+      direction: "EXIT",
       riskLevel: "LOW",
       expectedActor: "OPERATOR",
       validationBy: null,

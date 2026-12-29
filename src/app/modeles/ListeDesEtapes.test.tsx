@@ -39,6 +39,7 @@ function etape(
     delai: null,
     responsable: null,
     nature: "ACTION",
+    sens: "ENTRY",
     remplaceePar: null,
     ...defaut,
   };

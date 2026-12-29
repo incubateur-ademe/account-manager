@@ -549,6 +549,7 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     // route plutôt que l'écran : `declaredBy` s'y lit pour la seule garde de signature,
     // et rien ne le rend, la note libre et le nom du signataire n'y sont pas.
     expect(base.colonnes).toEqual([
+      "capability",
       "declaredBy",
       "expectedActor",
       "id",

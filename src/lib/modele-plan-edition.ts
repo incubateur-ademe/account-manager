@@ -13,7 +13,7 @@ import {
   saisieAttendueSchema,
 } from "@/core/modele-plan";
 import { Prisma } from "@/generated/prisma/client";
-import type { RiskLevel, TemplateKind } from "@/generated/prisma/enums";
+import type { RiskLevel, StepDirection, TemplateKind } from "@/generated/prisma/enums";
 import { actionTracee } from "@/lib/actions";
 import { prisma } from "@/lib/db";
 import { type LigneDEtape, SELECTION_ETAPE } from "@/lib/modele-plan";
@@ -167,6 +167,7 @@ export interface EtapeSaisie extends ConsignesDEtape {
   acteur: Acteur;
   controleur: Acteur | null;
   saisie: SaisieAttendue | null;
+  sens: StepDirection;
   /** Ce qui rendra l'étape inutile. Reste sur le modèle, n'entre dans aucun plan. */
   remplaceePar: string | null;
 }
@@ -252,6 +253,7 @@ function colonnesDeLEtape(etape: EtapeValidee) {
     delayDays: etape.delai,
     responsible: etape.responsable,
     nature: etape.nature,
+    direction: etape.sens,
     replacedBy: etape.remplaceePar,
     input: etape.saisie ?? Prisma.DbNull,
   };
@@ -270,6 +272,7 @@ function traceDeLEtape(etape: EtapeValidee): Record<string, unknown> {
     delai: etape.delai,
     responsable: etape.responsable,
     nature: etape.nature,
+    sens: etape.sens,
     remplaceePar: etape.remplaceePar,
     saisie: etape.saisie,
   };
@@ -375,6 +378,7 @@ function avantDeLEtape(etape: LigneDEtape): Record<string, unknown> {
     delai: etape.delayDays,
     responsable: etape.responsible,
     nature: etape.nature,
+    sens: etape.direction,
     remplaceePar: etape.replacedBy,
     saisie: etape.input,
   };

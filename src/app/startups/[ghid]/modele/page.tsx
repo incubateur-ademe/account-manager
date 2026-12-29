@@ -171,7 +171,7 @@ export default async function ModeleDeStartupPage({ params }: Props) {
               <ol className={fr.cx("fr-mb-2w")}>
                 {demandees.map((etape) => (
                   <li key={etape.id} className={fr.cx("fr-mb-1w")}>
-                    <EtapeDeclaree etape={etape} />
+                    <EtapeDeclaree etape={etape} moment={moment} />
                     {etape.saisieIllisible ? (
                       <Alert
                         className={fr.cx("fr-my-1w")}

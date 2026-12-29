@@ -198,13 +198,13 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
   `);
 
   await client.query(`
-    INSERT INTO "PlanTemplateStep" (id, "templateId", key, position, title, runbook, "doneWhen", "riskLevel", "createdAt", "updatedAt", "expectedActor", "validationBy")
+    INSERT INTO "PlanTemplateStep" (id, "templateId", key, position, direction, title, runbook, "doneWhen", "riskLevel", "createdAt", "updatedAt", "expectedActor", "validationBy")
     VALUES
-      ('tps-1', 'tpl-inc-on', 'ouvrir-github', 1, 'Inviter dans l''organisation GitHub', 'Depuis la page des membres, inviter le compte', 'L''invitation apparaît en attente', 'LOW', now(), now(), 'OPERATOR', NULL),
-      ('tps-2', 'tpl-inc-on', 'ouvrir-notion', 2, 'Ouvrir l''espace Notion', NULL, 'La personne apparaît dans les membres', 'LOW', now(), now(), 'OPERATOR', NULL),
-      ('tps-3', 'tpl-inc-off', 'retirer-github', 1, 'Retirer de l''organisation GitHub', NULL, 'Le compte ne figure plus dans les membres', 'HIGH', now(), now(), 'OPERATOR', 'OPERATOR'),
-      ('tps-5', 'tpl-profil-off', 'changer-secrets', 1, 'Changer les secrets connus de la personne', NULL, 'Chaque secret a une nouvelle valeur', 'HIGH', now(), now(), 'OPERATOR', NULL),
-      ('tps-4', 'tpl-friche-on', 'acces-prod', 1, 'Donner l''accès à la production', 'Passer par la console', 'La personne figure dans les collaborateurs', 'HIGH', now(), now(), 'DELEGATE', 'OPERATOR')
+      ('tps-1', 'tpl-inc-on', 'ouvrir-github', 1, 'ENTRY', 'Inviter dans l''organisation GitHub', 'Depuis la page des membres, inviter le compte', 'L''invitation apparaît en attente', 'LOW', now(), now(), 'OPERATOR', NULL),
+      ('tps-2', 'tpl-inc-on', 'ouvrir-notion', 2, 'ENTRY', 'Ouvrir l''espace Notion', NULL, 'La personne apparaît dans les membres', 'LOW', now(), now(), 'OPERATOR', NULL),
+      ('tps-3', 'tpl-inc-off', 'retirer-github', 1, 'EXIT', 'Retirer de l''organisation GitHub', NULL, 'Le compte ne figure plus dans les membres', 'HIGH', now(), now(), 'OPERATOR', 'OPERATOR'),
+      ('tps-5', 'tpl-profil-off', 'changer-secrets', 1, 'EXIT', 'Changer les secrets connus de la personne', NULL, 'Chaque secret a une nouvelle valeur', 'HIGH', now(), now(), 'OPERATOR', NULL),
+      ('tps-4', 'tpl-friche-on', 'acces-prod', 1, 'ENTRY', 'Donner l''accès à la production', 'Passer par la console', 'La personne figure dans les collaborateurs', 'HIGH', now(), now(), 'DELEGATE', 'OPERATOR')
   `);
 
   /*

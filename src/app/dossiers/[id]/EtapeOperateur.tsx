@@ -7,11 +7,11 @@ import {
   type EtatPlan,
   type EtatValidation,
   peutValider,
-  type SensDossier,
 } from "@/core/dossier";
 import { motDuTier } from "@/core/lexique";
 import { LIBELLE_NATURE } from "@/core/libelle-dossier";
 import type { ConsignesDEtape, SaisieAttendue } from "@/core/modele-plan";
+import { sensDUneEtape } from "@/core/sens-etape";
 import { dateFr, dateLocale } from "@/ui/dates";
 import { Etape } from "./Etape";
 import { Validation } from "./Pointage";
@@ -87,7 +87,6 @@ export function EtapeOperateur({
   voie,
   pointable,
   etatPlan,
-  sens,
   declarant,
   valideur,
   suivi,
@@ -99,7 +98,6 @@ export function EtapeOperateur({
   pointable: boolean;
   /** L'état du plan, tel que la garde de pointage a besoin de le lire. */
   etatPlan: EtatPlan;
-  sens: SensDossier;
   /** Celui qui lit, tel que la garde de pointage a besoin de le connaître. */
   declarant: Declarant;
   /** Le même, tel que la garde de validation a besoin de le connaître. */
@@ -130,7 +128,7 @@ export function EtapeOperateur({
       saisie={saisie}
       pointable={pointable}
       etatPlan={etatPlan}
-      sens={sens}
+      sens={sensDUneEtape(etape.capability)}
       declarant={declarant}
       badges={
         <>
