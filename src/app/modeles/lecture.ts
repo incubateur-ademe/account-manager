@@ -197,7 +197,7 @@ export async function autorisationsDeLIncubateur(): Promise<Record<TemplateKind,
 }
 
 /**
- * Vrai quand aucune étape de départ de l'incubateur n'attend de second regard.
+ * Vrai quand aucune étape de sortie du départ de l'incubateur n'attend de second regard.
  *
  * La garantie « personne n'instruit son propre départ de bout en bout » est tenue par
  * une donnée et non par du code, si bien qu'elle se défait sans bruit. Retirer le
@@ -208,6 +208,7 @@ export async function departSansSecondRegard(): Promise<boolean> {
   const relues = await prisma.planTemplateStep.count({
     where: {
       template: { ownerKey: CLE_INCUBATEUR, kind: "OFFBOARDING" },
+      direction: "EXIT",
       validationBy: { not: null },
     },
   });

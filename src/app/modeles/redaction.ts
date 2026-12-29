@@ -39,9 +39,9 @@ export const MODELE = {
    * qui le pose. La cause n'a pas sa place ici, un texte d'écran disant quoi faire.
    */
   secondRegard: {
-    titre: "Aucune étape de départ n'est contrôlée",
+    titre: "Aucune étape de sortie n'est contrôlée au départ",
     quoiFaire:
-      "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de départ qui lui sont confiées.",
+      "La personne concernée peut déclarer seule ses propres étapes. Ajoutez un contrôleur aux étapes de sortie qui lui sont confiées.",
   },
 
   orphelins: {

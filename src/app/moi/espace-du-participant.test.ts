@@ -28,6 +28,7 @@ interface DroitEnBase {
 interface EtapeEnBase {
   id: string;
   label: string;
+  capability: string;
   state: string;
   validation: string;
   expectedActor: Acteur;
@@ -268,6 +269,7 @@ function liensRendus(noeud: unknown): string[] {
 function etape(champs: Partial<EtapeEnBase> & { id: string; expectedActor: Acteur }): EtapeEnBase {
   return {
     label: `Étape ${champs.id}`,
+    capability: "revoke",
     state: "PENDING",
     validation: "NONE",
     validationBy: null,
@@ -409,6 +411,22 @@ describe("ce qu'un droit vivant ouvre, et ce qu'il n'ouvre plus", () => {
     base.lectures.length = 0;
     await expect(dossiersOuvertsPour(null)).resolves.toEqual([]);
     expect(base.lectures).toEqual([]);
+  });
+
+  it("lit le sens sur chaque étape, et non sur le dossier qui les porte", () => {
+    const sensDe = (capability: string) =>
+      EtapeDuParticipant({
+        etape: { ...etape({ id: capability, expectedActor: "DELEGATE" }), capability },
+        template: null,
+        pointable: true,
+        etatPlan: "EXECUTING",
+        declarant: { role: "DELEGATE", operateur: false },
+        controle: null,
+      }).props.sens;
+
+    expect(sensDe("grant")).toBe("ONBOARDING");
+    expect(sensDe("revoke")).toBe("OFFBOARDING");
+    expect(sensDe("neutral")).toBeNull();
   });
 
   it("garde la route dédiée sur le droit, et n'y montre que ce qui nomme le lecteur", async () => {

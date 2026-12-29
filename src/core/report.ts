@@ -76,6 +76,7 @@ function memeOrigine(ancienne: EtapeRemplacee, nouvelle: PlannedStep): boolean {
 
 function memeContenu(ancienne: EtapeRemplacee, nouvelle: PlannedStep): boolean {
   return (
+    ancienne.capability === nouvelle.capability &&
     ancienne.expectedActor === (nouvelle.expectedActor ?? ACTEUR_PAR_DEFAUT) &&
     ancienne.validationBy === (nouvelle.validationBy ?? null) &&
     parametresCanoniques(ancienne.params) === parametresCanoniques(nouvelle.params)

@@ -600,7 +600,8 @@ credentials lui donnent ce jour-là.
 ne fait ni l'un ni l'autre. Elle prend par défaut le sens de son modèle, et devient dans le
 plan une étape `grant`, `revoke` ou `neutral`. Le pointage et les constats lisent ce sens
 sur l'étape, jamais sur le dossier : une arrivée peut retirer un accès. Une étape `neutral`
-se déclare faite ou en échec, et ni « déjà présent » ni « déjà absent » ne s'y pointe.
+se déclare faite ou en échec, un opérateur peut aussi l'écarter, et ni « déjà présent » ni
+« déjà absent » ne s'y pointe.
 
 **Une étape de modèle porte quatre consignes facultatives** (ADR-0005). Le délai compte des
 jours calendaires avant ou après la date d'effet du dossier. Il trie les étapes et signale
@@ -1555,6 +1556,6 @@ secondaire d'un membre inactif, chacune retombant sur l'autre quand elle manque.
   d'un jeton émis (`reprisesDesJetons`, `src/connectors/scalingo.ts`). Hors de cette
   étape, la moitié « personne n'instruit son propre départ de bout en bout » est donc
   tenue par une donnée et non par du code : elle devient vraie le jour où un opérateur
-  pose ce contrôleur sur les étapes de départ qu'il juge sensibles, et ce geste n'est pas
-  une livraison. L'écran des modèles avertit tant qu'aucune étape de départ n'attend de
-  second regard, et se tait dès qu'une l'attend.
+  pose ce contrôleur sur les étapes de sortie qu'il juge sensibles, et ce geste n'est pas
+  une livraison. L'écran des modèles avertit tant qu'aucune étape de sortie du départ
+  n'attend de second regard, et se tait dès qu'une l'attend.

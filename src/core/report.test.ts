@@ -68,10 +68,12 @@ describe("ce qu'un plan repris garde de celui qu'il remplace", () => {
       expect(reprises(remplacee(surcharge))).toEqual([]);
     }
 
-    // Given une étape faite, dont le modèle a changé le contenu, l'acteur ou le contrôle
+    // Given une étape faite, dont le modèle a changé le contenu, l'acteur, le contrôle ou le sens
     expect(reprises(remplacee(), planifiee({ params: { lieu: "Angers" } }))).toEqual([]);
     expect(reprises(remplacee(), planifiee({ expectedActor: "SUBJECT" }))).toEqual([]);
     expect(reprises(remplacee(), planifiee({ validationBy: "DELEGATE" }))).toEqual([]);
+    expect(reprises(remplacee(), planifiee({ capability: "grant" }))).toEqual([]);
+    expect(reprises(remplacee(), planifiee({ capability: "neutral" }))).toEqual([]);
     expect(reprises(remplacee(), planifiee({ idempotencyKey: `${CLE}-bis` }))).toEqual([]);
   });
 
