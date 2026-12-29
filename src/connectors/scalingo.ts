@@ -1607,6 +1607,81 @@ function reprisesDesJetons(
     });
 }
 
+type AccesConstate = { resourceExternalId?: string; resourceLabel?: string; role: string };
+
+function coupureDUneApplication(
+  username: string,
+  un: AccesConstate,
+  adresse: string | undefined,
+  credential: boolean,
+): PlannedStep {
+  const { application, nom, region } = designer(un);
+
+  return {
+    systemKey: "scalingo",
+    capability: "revoke",
+    tier: credential && adresse !== undefined ? "auto" : "manual",
+    action: "retirer-des-collaborateurs",
+    label: `Retirer ${username} de ${application}`,
+    params: { region, application: nom, beneficiaire: adresse ?? username },
+    riskLevel: "high",
+    expectedState: { collaborateur: false },
+    idempotencyKey: `scalingo:${region}:${nom}:revoke:${username}`,
+    manual: {
+      title: `Retirer ${username} de ${application}`,
+      runbook: RUNBOOK,
+      deeplink: pageDesCollaborateurs(region, nom),
+      doneWhen: `${username} n'apparaît plus dans les collaborateurs de ${application}, invitation en attente comprise.`,
+    },
+  };
+}
+
+function transfertDUneApplication(username: string, un: AccesConstate): PlannedStep {
+  const { application, nom, region } = designer(un);
+
+  return {
+    systemKey: "scalingo",
+    capability: "revoke",
+    // Manuelle quel que soit le jeton, et ses paramètres ne portent aucun bénéficiaire,
+    // ce qui suffit à ce que `cibleDeLEtape` ne la reconnaisse pas et que le précheck la
+    // laisse ouverte. Le repreneur est une décision, pas une lecture : il se saisit au
+    // pointage.
+    tier: "manual",
+    action: "transferer-la-propriete",
+    label: `Transférer la propriété de ${application}`,
+    params: { region, application: nom, username },
+    riskLevel: "high",
+    expectedState: { proprietaireTransfere: true },
+    idempotencyKey: `scalingo:${region}:${nom}:transfert:${username}`,
+    manual: {
+      title: `Transférer la propriété de ${application}`,
+      runbook: RUNBOOK_TRANSFERT,
+      deeplink: pageDesCollaborateurs(region, nom),
+      doneWhen: `${application} appartient à quelqu'un d'autre, et ${username} ne figure pas non plus dans ses collaborateurs. Scalingo peut laisser l'ancien propriétaire en collaboration, et les deux se constatent sur le même écran.`,
+      saisie: { libelle: "Compte Scalingo du repreneur", obligatoire: true },
+    },
+  };
+}
+
+/**
+ * Le retrait d'un seul accès, sans le geste consolidé, la rotation des secrets ni la reprise
+ * des jetons : la personne reste dans l'incubateur.
+ */
+export function planifierRetraitScalingo(
+  acces: AccesConstate & { identityHandle?: string | undefined },
+  sujet: SubjectRef,
+  credential: boolean,
+): readonly PlannedStep[] {
+  if (sujet.kind !== "person" || acces.resourceExternalId === undefined) {
+    return [];
+  }
+  return [
+    acces.role === ROLE_PROPRIETAIRE
+      ? transfertDUneApplication(sujet.username, acces)
+      : coupureDUneApplication(sujet.username, acces, acces.identityHandle, credential),
+  ];
+}
+
 export function planifierDepartScalingo(
   username: string,
   acces: readonly { resourceExternalId?: string; resourceLabel?: string; role: string }[],
@@ -1649,54 +1724,9 @@ export function planifierDepartScalingo(
             },
           },
         ]
-      : cibles.map((un) => {
-          const { application, nom, region } = designer(un);
+      : cibles.map((un) => coupureDUneApplication(username, un, adresse, credential));
 
-          return {
-            systemKey: "scalingo",
-            capability: "revoke" as const,
-            tier: credential ? ("auto" as const) : ("manual" as const),
-            action: "retirer-des-collaborateurs",
-            label: `Retirer ${username} de ${application}`,
-            params: { region, application: nom, beneficiaire: adresse },
-            riskLevel: "high" as const,
-            expectedState: { collaborateur: false },
-            idempotencyKey: `scalingo:${region}:${nom}:revoke:${username}`,
-            manual: {
-              title: `Retirer ${username} de ${application}`,
-              runbook: RUNBOOK,
-              deeplink: pageDesCollaborateurs(region, nom),
-              doneWhen: `${username} n'apparaît plus dans les collaborateurs de ${application}, invitation en attente comprise.`,
-            },
-          };
-        });
-
-  const transferts: PlannedStep[] = possedees.map((un) => {
-    const { application, nom, region } = designer(un);
-
-    return {
-      systemKey: "scalingo",
-      capability: "revoke" as const,
-      // Manuelle quel que soit le jeton, et ses paramètres ne portent aucun bénéficiaire,
-      // ce qui suffit à ce que `cibleDeLEtape` ne la reconnaisse pas et que le précheck la
-      // laisse ouverte. Le repreneur est une décision, pas une lecture : il se saisit au
-      // pointage.
-      tier: "manual" as const,
-      action: "transferer-la-propriete",
-      label: `Transférer la propriété de ${application}`,
-      params: { region, application: nom, username },
-      riskLevel: "high" as const,
-      expectedState: { proprietaireTransfere: true },
-      idempotencyKey: `scalingo:${region}:${nom}:transfert:${username}`,
-      manual: {
-        title: `Transférer la propriété de ${application}`,
-        runbook: RUNBOOK_TRANSFERT,
-        deeplink: pageDesCollaborateurs(region, nom),
-        doneWhen: `${application} appartient à quelqu'un d'autre, et ${username} ne figure pas non plus dans ses collaborateurs. Scalingo peut laisser l'ancien propriétaire en collaboration, et les deux se constatent sur le même écran.`,
-        saisie: { libelle: "Compte Scalingo du repreneur", obligatoire: true },
-      },
-    };
-  });
+  const transferts = possedees.map((un) => transfertDUneApplication(username, un));
 
   return [
     ...coupures,
@@ -2164,6 +2194,9 @@ export const scalingo: Connector = {
   },
 
   planifierOctroi: (scope, sujet) => octroyer(scope as ScopeScalingo, sujet),
+
+  planifierRetrait: (acces, sujet) =>
+    planifierRetraitScalingo(acces, sujet, Boolean(env.SCALINGO_API_TOKEN)),
 
   // La collecte nomme une application par son libellé « nom, région », l'octroi par les deux
   // séparément : l'identifiant de l'application n'est connu que de la collecte.

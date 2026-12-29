@@ -179,6 +179,7 @@ async function planEnBase(planId: string) {
           profileKeys: true,
           templateId: true,
           leftStartup: true,
+          choices: true,
           joinedStartup: true,
           person: { select: { id: true, username: true } },
         },

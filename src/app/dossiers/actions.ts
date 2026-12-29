@@ -2,7 +2,14 @@
 
 import { redirect } from "next/navigation";
 
+import {
+  aChoisir,
+  type DemandeDeModele,
+  lireLesChoix,
+  propositionsDuModele,
+} from "@/app/modeles/propositions";
 import { catalogueDOctroi } from "@/connectors";
+import { AUCUN_CHOIX } from "@/core/acces-modele";
 import { jourSaisi } from "@/core/derogation";
 import type { SensDossier } from "@/core/dossier";
 import { ETATS_VIVANTS } from "@/core/dossier";
@@ -44,6 +51,24 @@ function refusDeProfilInconnu(cle: string): string {
 
 function versLeDossier(dossierId: string, dejaOuvert: boolean): never {
   redirect(`/dossiers/${dossierId}${dejaOuvert ? "?deja=1" : ""}`);
+}
+
+function versLeChoixDesAcces(
+  username: string,
+  { templateId, quittee, rejointe }: DemandeDeModele,
+  profils: readonly string[],
+): never {
+  const recherche = new URLSearchParams({ modele: templateId });
+  if (quittee !== null) {
+    recherche.set("quittee", quittee);
+  }
+  if (rejointe !== null) {
+    recherche.set("rejointe", rejointe);
+  }
+  for (const cle of profils) {
+    recherche.append("profil", cle);
+  }
+  redirect(`/personnes/${username}/modele?${recherche}`);
 }
 
 /**
@@ -284,14 +309,65 @@ export async function appliquerModele(
   }
 
   const maintenant = new Date();
-  const applique = { templateId: modele.id, nom: modele.label, quittee, rejointe };
+  const demande = { templateId: modele.id, quittee, rejointe };
+  const dejaVivant = await prisma.accessCase.count({
+    where: {
+      personId: personne.id,
+      kind: "CUSTOM",
+      templateId: modele.id,
+      state: { in: [...ETATS_VIVANTS] },
+    },
+  });
+
+  if (dejaVivant > 0 && lire("choisi") !== "") {
+    return {
+      erreur: `Un dossier « ${modele.label} » est déjà ouvert pour cette personne, et vos choix n'ont pas été enregistrés. Ouvrez-le depuis sa fiche.`,
+    };
+  }
+
+  let choix = AUCUN_CHOIX;
+  if (dejaVivant === 0) {
+    const propositions = await propositionsDuModele(personne, demande, profils, maintenant);
+    if (lire("choisi") === "" && aChoisir(propositions)) {
+      versLeChoixDesAcces(personne.username, demande, profils.cles);
+    }
+
+    const lus = lireLesChoix(formData, propositions);
+    if ("erreur" in lus) {
+      return lus;
+    }
+    choix = lus.choix;
+
+    const { refus } = await calculerPlan(
+      "CUSTOM",
+      personne.id,
+      personne.username,
+      maintenant,
+      profils,
+      undefined,
+      undefined,
+      { ...demande, choix },
+    );
+    if (refus.length > 0) {
+      return { erreur: messageDeRefus(refus) };
+    }
+  }
+
+  const applique = { ...demande, nom: modele.label, choix };
 
   let dejaOuvert = false;
   const ouverture = actionTracee({
     action: "dossier.ouverture",
     targetType: "personne",
     targetId: personne.username,
-    after: { sens: "CUSTOM", modele: modele.label, quittee, rejointe, profils: profils.cles },
+    after: {
+      sens: "CUSTOM",
+      modele: modele.label,
+      quittee,
+      rejointe,
+      profils: profils.cles,
+      choix,
+    },
     revalider: [`/personnes/${personne.username}`],
     ecrire: async (operateur) => {
       const dossier = await ouvrirDossierLibre(personne.id, applique, profils.cles);

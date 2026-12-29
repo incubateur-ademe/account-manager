@@ -5,7 +5,7 @@ import {
   FOURNISSEUR_PERIMETRE,
   REFUS_DE_VAGUE,
 } from "@/core/collecte";
-import type { RessourceNommee } from "@/core/connector";
+import { designe } from "@/core/connector";
 import {
   type AccesAccorde,
   type ActionDeclaree,
@@ -488,7 +488,17 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       username: true,
       returnedAt: true,
       identities: {
-        select: { provider: true, vanishedAt: true, grants: { select: { vanishedAt: true } } },
+        select: {
+          provider: true,
+          vanishedAt: true,
+          grants: {
+            select: {
+              vanishedAt: true,
+              role: true,
+              resource: { select: { externalId: true, label: true } },
+            },
+          },
+        },
       },
     },
   } as const;
@@ -520,6 +530,8 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       label: true,
       systemKey: true,
       capability: true,
+      action: true,
+      params: true,
       executedAt: true,
       plan: {
         select: {
@@ -540,6 +552,38 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
   const relectures = await relecturesParSysteme();
   const relevants = await systemesQuiRelevent();
 
+  // Un modèle libre mêle les sens, son dossier n'en a donc aucun à opposer en bloc : seules
+  // ses étapes du système en défont une autre.
+  const inverseeParUnModele = (
+    { plan, systemKey }: (typeof etapes)[number],
+    sens: SensDossier,
+    { username, identities }: (typeof etapes)[number]["plan"]["subject"] & {},
+    visee: { ressource: string } | null,
+  ): Date | null => {
+    const quittee =
+      visee &&
+      identities
+        .flatMap(({ provider, grants }) => (provider === systemKey ? grants : []))
+        .find(({ resource }) => resource.externalId === visee.ressource)?.resource;
+
+    return etapes
+      .filter((autre) => {
+        const dossier = autre.plan.accessCase;
+        if (
+          dossier?.kind !== "CUSTOM" ||
+          dossier.person.username !== username ||
+          autre.systemKey !== systemKey ||
+          autre.plan.accessCaseId === plan.accessCaseId ||
+          sensDUneEtape(autre.capability) !== sensOppose(sens)
+        ) {
+          return false;
+        }
+        const ouvert = visee && accesOuvertPar(autre);
+        return !ouvert || (quittee != null && designe(ouvert.ressource, quittee));
+      })
+      .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
+  };
+
   const declarees: ActionDeclaree[] = [];
 
   for (const etape of etapes) {
@@ -550,6 +594,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
     }
 
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
+    const visee = sens === "OFFBOARDING" ? accesVise(etape.params) : null;
 
     declarees.push({
       label: etape.label,
@@ -562,19 +607,29 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       // se faire démentir par ce qu'un séjour précédent avait ouvert.
       dossierEncoreVivant: ancrage.sorte === "dossier" && dossierVivant(ancrage.dossier.state),
       retourLe: personne.returnedAt,
-      inverseeLe: derniereExecution(
-        executions[sensOppose(sens)].get(personne.username),
-        etape.plan.accessCaseId,
+      inverseeLe: laPlusRecente(
+        derniereExecution(
+          executions[sensOppose(sens)].get(personne.username),
+          etape.plan.accessCaseId,
+        ),
+        inverseeParUnModele(etape, sens, personne, visee),
       ),
       compteToujoursLa: personne.identities.some(
         (identite) =>
           identite.provider === etape.systemKey &&
           identite.vanishedAt === null &&
-          tientUnAcces(
-            identite.provider,
-            identite.grants.some(({ vanishedAt }) => vanishedAt === null),
-            relevants,
-          ),
+          (visee === null
+            ? tientUnAcces(
+                identite.provider,
+                identite.grants.some(({ vanishedAt }) => vanishedAt === null),
+                relevants,
+              )
+            : identite.grants.some(
+                ({ vanishedAt, role, resource }) =>
+                  vanishedAt === null &&
+                  role === visee.role &&
+                  resource.externalId === visee.ressource,
+              )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
     });
@@ -650,13 +705,8 @@ async function accesAccordes(): Promise<AccesAccorde[]> {
   const relectures = await relecturesParSysteme();
   const relevants = await systemesQuiRelevent();
   const octrois = etapes.map((etape) => {
-    const parametres =
-      typeof etape.params === "object" && etape.params !== null
-        ? (etape.params as Record<string, unknown>)
-        : {};
-    const octroi = CONNECTEURS.find(
-      ({ contract }) => contract.key === etape.systemKey,
-    )?.accesDeLOctroi?.({ action: etape.action, params: parametres });
+    const parametres = parametresLus(etape.params);
+    const octroi = accesOuvertPar(etape);
     return { etape, parametres, octroi };
   });
   const connues = await ressourcesConnues(
@@ -736,12 +786,6 @@ async function ressourcesConnues(
   return parSysteme;
 }
 
-function designe(ressource: RessourceNommee, lue: { externalId: string; label: string }): boolean {
-  return "externalId" in ressource
-    ? lue.externalId === ressource.externalId
-    : lue.label === ressource.label;
-}
-
 /**
  * Les systèmes qui relèvent des accès. Un compte vivant n'y tient quelque chose que par un
  * accès vivant : un compte que son système garde après l'avoir retiré, un membre Notion rendu
@@ -754,6 +798,32 @@ async function systemesQuiRelevent(): Promise<ReadonlySet<string>> {
     select: { provider: true },
   });
   return new Set(lus.map(({ provider }) => provider));
+}
+
+/** L'accès précis qu'un retrait vise, tel que `retraitsDuModele` l'écrit. */
+function parametresLus(params: unknown): Record<string, unknown> {
+  return typeof params === "object" && params !== null ? (params as Record<string, unknown>) : {};
+}
+
+function accesOuvertPar(etape: { systemKey: string; action: string; params: unknown }) {
+  return CONNECTEURS.find(({ contract }) => contract.key === etape.systemKey)?.accesDeLOctroi?.({
+    action: etape.action,
+    params: parametresLus(etape.params),
+  });
+}
+
+function laPlusRecente(une: Date | null, autre: Date | null): Date | null {
+  return une === null || (autre !== null && une < autre) ? autre : une;
+}
+
+function accesVise(params: unknown): { ressource: string; role: string } | null {
+  if (typeof params !== "object" || params === null) {
+    return null;
+  }
+  const { ressource, roleRetire } = params as Record<string, unknown>;
+  return typeof ressource === "string" && typeof roleRetire === "string"
+    ? { ressource, role: roleRetire }
+    : null;
 }
 
 function tientUnAcces(

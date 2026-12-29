@@ -225,6 +225,10 @@ export async function semerLesEcransPleins(client: Client): Promise<void> {
       ('tps-10', 'tpl-mobilite-friche', 'visite-du-service', 1, 'ENTRY', 'Présenter le service et son tableau de suivi', NULL, 'La personne ouvre le tableau de suivi', 'LOW', now(), now(), 'DELEGATE', NULL),
       ('tps-4', 'tpl-friche-on', 'acces-prod', 1, 'ENTRY', 'Donner l''accès à la production', 'Passer par la console', 'La personne figure dans les collaborateurs', 'HIGH', now(), now(), 'DELEGATE', 'OPERATOR')
   `);
+  await client.query(`UPDATE "PlanTemplateStep" SET access = '{}'::jsonb WHERE id = 'tps-7'`);
+  await client.query(
+    `UPDATE "PlanTemplateStep" SET access = '{"system":"github","scopeAChoisir":true}'::jsonb WHERE id = 'tps-9'`,
+  );
 
   /*
    * Un plan par état intéressant : un confirmé en cours d'exécution, un partiellement exécuté qui

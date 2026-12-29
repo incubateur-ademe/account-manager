@@ -89,6 +89,7 @@ function saisie(titre: string, sens: EtapeSaisie["sens"]): EtapeSaisie {
     critere: `${titre}, constaté`,
     marcheASuivre: null,
     lien: null,
+    acces: null,
     risque: "LOW",
     acteur: "OPERATOR",
     controleur: null,

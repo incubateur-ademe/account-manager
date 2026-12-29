@@ -36,6 +36,7 @@ import {
   planifierDepartScalingo,
   planifierJetonScalingo,
   planifierOctroiScalingo,
+  planifierRetraitScalingo,
   type ReponseScalingo,
   type ScopeJeton,
   scalingo,
@@ -2193,5 +2194,45 @@ describe("ce qu'un jeton restreint ouvre, et ce qu'il n'ouvre jamais", () => {
     expect(
       planifierDepartScalingo("nour.exemple", [], undefined, true).map(({ action }) => action),
     ).toEqual(["retirer-des-collaborateurs", "renouveler-les-secrets"]);
+  });
+
+  it("retire une personne d'une seule application, et transfère ce qu'elle possède", () => {
+    // Le compte porte sa propre adresse : c'est elle que Scalingo connaît, pas celle de la fiche.
+    const acces = {
+      identityHandle: "lou@compte.exemple.org",
+      identityExternalId: "us-lou",
+      resourceExternalId: "app-annuaire",
+      resourceLabel: "service-annuaire, osc-fr1",
+      role: "collaborator",
+    };
+    const personne = { kind: "person", username: "lou.exemple", email: "lou@exemple.org" } as const;
+
+    const [coupure] = planifierRetraitScalingo(acces, personne, true);
+    expect(coupure).toMatchObject({
+      tier: "auto",
+      action: "retirer-des-collaborateurs",
+      params: {
+        region: "osc-fr1",
+        application: "service-annuaire",
+        beneficiaire: "lou@compte.exemple.org",
+      },
+    });
+
+    const { identityHandle: _handle, ...sansCompte } = acces;
+    expect(planifierRetraitScalingo(sansCompte, personne, true)[0]).toMatchObject({
+      tier: "manual",
+      params: { beneficiaire: "lou.exemple" },
+    });
+
+    const [sansJeton] = planifierRetraitScalingo(acces, personne, false);
+    expect(sansJeton).toMatchObject({ tier: "manual", action: "retirer-des-collaborateurs" });
+
+    const possede = planifierRetraitScalingo({ ...acces, role: "owner" }, personne, true);
+    expect(possede.map(({ tier, action }) => [tier, action])).toEqual([
+      ["manual", "transferer-la-propriete"],
+    ]);
+
+    const { resourceExternalId: _, ...sansRessource } = acces;
+    expect(planifierRetraitScalingo(sansRessource, personne, true)).toEqual([]);
   });
 });

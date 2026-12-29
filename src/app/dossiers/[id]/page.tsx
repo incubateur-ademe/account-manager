@@ -59,6 +59,7 @@ const ECART: Record<RaisonDEcart, string> = {
   "doublon-sans-controle": "déjà demandée plus haut, sans son second regard",
   "non-autorise": "non autorisée sur ce compte",
   "saisie-illisible": "saisie attendue illisible",
+  "acces-illisible": "accès attendu illisible",
   tolere: "tolérée",
 };
 
@@ -269,6 +270,7 @@ export default async function DossierPage({
       templateId: true,
       templateLabel: true,
       leftStartup: true,
+      choices: true,
       joinedStartup: true,
       person: { select: { id: true, username: true, fullname: true } },
       // Les révoqués restent au journal et n'ont plus rien à dire ici : la liste

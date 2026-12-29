@@ -60,7 +60,7 @@ function routes(): string[] {
 function ouvertes(): string[] {
   const source = readFileSync(RELEVE, "utf8");
   return [...source.matchAll(/chemin: [`"]([^`"]+)[`"]/gu)].map(([, chemin]) =>
-    (chemin ?? "").replace(/\$\{[^}]*\}/gu, "segment-interpole"),
+    (chemin ?? "").replace(/\?.*$/u, "").replace(/\$\{[^}]*\}/gu, "segment-interpole"),
   );
 }
 

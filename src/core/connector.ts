@@ -595,6 +595,15 @@ export interface Diagnosis {
 /** Une ressource désignée comme la collecte la rend, par son identifiant ou par son libellé. */
 export type RessourceNommee = { externalId: string } | { label: string };
 
+export function designe(
+  ressource: RessourceNommee,
+  lue: { externalId: string; label: string },
+): boolean {
+  return "externalId" in ressource
+    ? lue.externalId === ressource.externalId
+    : lue.label === ressource.label;
+}
+
 export interface AccesDUnOctroi {
   ressource: RessourceNommee;
   /** Les rôles relevés qui tiennent l'accès accordé. */
@@ -647,6 +656,16 @@ export interface Connector {
    * ne rapprocherait pas.
    */
   planifierOctroi?: (scope: unknown, subject: SubjectRef) => readonly PlannedStep[];
+
+  /**
+   * Les étapes qui retirent un seul accès constaté, d'une personne qui reste dans
+   * l'incubateur.
+   *
+   * `plan` appelé en `revoke` coupe tout un système : ses paramètres sont ceux d'un départ,
+   * et l'appeler pour un changement d'équipe fermerait davantage que ce qui est demandé.
+   * Absent, le socle émet une étape manuelle qui nomme la ressource et le compte.
+   */
+  planifierRetrait?: (acces: ObservedAccess, subject: SubjectRef) => readonly PlannedStep[];
 
   /**
    * Ce que la collecte relève quand l'accès qu'une étape d'octroi a ouvert est tenu : la

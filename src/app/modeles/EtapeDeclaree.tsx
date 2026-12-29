@@ -6,7 +6,7 @@ import { SENS_DU_MODELE } from "@/core/sens-etape";
 import type { TemplateKind } from "@/generated/prisma/enums";
 
 import type { EtapeAffichee } from "./lecture";
-import { delaiLisible } from "./redaction";
+import { accesLisible, delaiLisible } from "./redaction";
 
 /**
  * Ce qu'une étape déclarée demande, tel qu'il se lit. Le même rendu là où elle s'édite
@@ -56,10 +56,14 @@ export function EtapeDeclaree({
       <p className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-1v")}>
         <em>Terminé quand : {etape.critere}</em>
       </p>
-      {etape.delai === null && etape.responsable === null && etape.remplaceePar === null ? null : (
+      {etape.delai === null &&
+      etape.responsable === null &&
+      etape.remplaceePar === null &&
+      etape.acces === null ? null : (
         <ul className={fr.cx("fr-text--sm", "fr-mb-1v", "fr-mt-0")}>
           {etape.delai === null ? null : <li>Délai : {delaiLisible(etape.delai)}</li>}
           {etape.responsable === null ? null : <li>Responsable : {etape.responsable}</li>}
+          {etape.acces === null ? null : <li>{accesLisible(etape.acces, etape.scopeSaisi)}</li>}
           {etape.remplaceePar === null ? null : <li>Remplacée par : {etape.remplaceePar}</li>}
         </ul>
       )}

@@ -27,9 +27,11 @@ import {
   modifierEtapeDuModele,
   retirerEtapeDuModele,
 } from "./actions";
+import { ChampsDAcces, type ValeursDAcces } from "./ChampsDAcces";
 import { EtapeDeclaree } from "./EtapeDeclaree";
 import type { EtapeAffichee } from "./lecture";
 import { MODELE } from "./redaction";
+import type { SystemeOffert } from "./systemes";
 
 const RISQUE: Record<RiskLevel, string> = {
   LOW: "Ordinaire",
@@ -63,7 +65,7 @@ function Erreur({ etat }: { etat: EtatModele | null }) {
 }
 
 /** Ce qu'un formulaire d'étape tient pendant qu'on le remplit. */
-interface Valeurs {
+interface Valeurs extends ValeursDAcces {
   titre: string;
   critere: string;
   marcheASuivre: string;
@@ -78,6 +80,18 @@ interface Valeurs {
   nature: StepNature;
   sens: StepDirection;
   remplaceePar: string;
+}
+
+function valeursDAcces(defaut?: EtapeAffichee): ValeursDAcces {
+  const acces = defaut?.acces ?? null;
+  const ouvert = acces?.sens === "ENTRY" ? acces : null;
+
+  return {
+    accesSysteme: acces === null ? "" : (acces.systeme ?? "*"),
+    accesScope: defaut?.scopeSaisi ?? "",
+    accesAChoisir: ouvert !== null && ouvert.scope === null,
+    accesEcheance: ouvert?.expiresInDays?.toString() ?? "",
+  };
 }
 
 function valeursDe(sensParDefaut: StepDirection, defaut?: EtapeAffichee): Valeurs {
@@ -96,6 +110,7 @@ function valeursDe(sensParDefaut: StepDirection, defaut?: EtapeAffichee): Valeur
     nature: defaut?.nature ?? "ACTION",
     sens: defaut?.sens ?? sensParDefaut,
     remplaceePar: defaut?.remplaceePar ?? "",
+    ...valeursDAcces(defaut),
   };
 }
 
@@ -113,10 +128,12 @@ function ChampsDeLEtape({
   formulaire,
   pending,
   responsables,
+  systemes,
 }: {
   formulaire: Formulaire;
   pending: boolean;
   responsables: readonly string[];
+  systemes: readonly SystemeOffert[];
 }) {
   const { valeurs, changer, choisirLActeur, choisirLeControleur, controleurRetire } = formulaire;
   const envoi = useListesApresEnvoi(pending);
@@ -331,7 +348,9 @@ function ChampsDeLEtape({
               name: "sens",
               value: valeurs.sens,
               onChange: (evenement) => {
-                changer({ sens: evenement.target.value as StepDirection });
+                // Un système offert à l'entrée ne l'est pas toujours à la sortie, et « tous
+                // les systèmes » n'existe qu'au retrait.
+                changer({ sens: evenement.target.value as StepDirection, accesSysteme: "" });
               },
             }}
           >
@@ -343,6 +362,16 @@ function ChampsDeLEtape({
           </Select>
         </div>
       </div>
+
+      {systemes.length === 0 || valeurs.sens === "NEUTRAL" ? null : (
+        <ChampsDAcces
+          valeurs={valeurs}
+          changer={changer}
+          sens={valeurs.sens}
+          systemes={systemes}
+          envoi={envoi}
+        />
+      )}
 
       <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
         <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
@@ -467,10 +496,12 @@ function FormulaireDAjout({
   proprietaire,
   modele,
   responsables,
+  systemes,
 }: {
   proprietaire: string;
   modele: ModeleVise;
   responsables: readonly string[];
+  systemes: readonly SystemeOffert[];
 }) {
   const [etat, formAction, pending] = useActionState<EtatModele | null, FormData>(
     ajouterEtapeAuModele,
@@ -485,7 +516,12 @@ function FormulaireDAjout({
       <input type="hidden" name="proprietaire" value={proprietaire} />
       <ChampDuModele modele={modele} />
 
-      <ChampsDeLEtape formulaire={formulaire} pending={pending} responsables={responsables} />
+      <ChampsDeLEtape
+        formulaire={formulaire}
+        pending={pending}
+        responsables={responsables}
+        systemes={systemes}
+      />
 
       <Button type="submit" priority="secondary" disabled={pending}>
         {pending ? "Ajout…" : "Ajouter cette étape"}
@@ -498,9 +534,11 @@ function FormulaireDAjout({
 function FormulaireDeModification({
   etape,
   responsables,
+  systemes,
 }: {
   etape: EtapeAffichee;
   responsables: readonly string[];
+  systemes: readonly SystemeOffert[];
 }) {
   const [etat, formAction, pending] = useActionState<EtatModele | null, FormData>(
     modifierEtapeDuModele,
@@ -512,7 +550,12 @@ function FormulaireDeModification({
     <form action={formAction}>
       <input type="hidden" name="etapeId" value={etape.id} />
 
-      <ChampsDeLEtape formulaire={formulaire} pending={pending} responsables={responsables} />
+      <ChampsDeLEtape
+        formulaire={formulaire}
+        pending={pending}
+        responsables={responsables}
+        systemes={systemes}
+      />
 
       <Button type="submit" priority="secondary" disabled={pending}>
         {pending ? "Enregistrement…" : "Enregistrer"}
@@ -636,11 +679,14 @@ export function Editeur({
   modele,
   etapes,
   responsables = [],
+  systemes = [],
 }: {
   proprietaire: string;
   modele: ModeleVise;
   etapes: readonly EtapeAffichee[];
   responsables?: readonly string[];
+  /** Fournis au seul modèle libre de l'incubateur, dont les étapes peuvent porter un accès. */
+  systemes?: readonly SystemeOffert[];
 }) {
   return (
     <>
@@ -659,6 +705,14 @@ export function Editeur({
                   description={MODELE.saisieIllisible}
                 />
               ) : null}
+              {etape.accesIllisible ? (
+                <Alert
+                  className={fr.cx("fr-my-1w")}
+                  severity="warning"
+                  small
+                  description={MODELE.accesIllisible}
+                />
+              ) : null}
               {/* Constaté et non corrigé, à reprendre quand cet écran se refera :
                   enregistrer une étape referme son dépliant, et celui de l'étape
                   suivante vient occuper la place laissée libre. Qui vient de
@@ -668,7 +722,11 @@ export function Editeur({
                   est le partage de la place entre la liste et le formulaire, pas la
                   position du dépliant. */}
               <Accordion titleAs="h3" label={`Modifier « ${etape.titre} »`}>
-                <FormulaireDeModification etape={etape} responsables={responsables} />
+                <FormulaireDeModification
+                  etape={etape}
+                  responsables={responsables}
+                  systemes={systemes}
+                />
                 <BoutonDeRetrait etape={etape} />
               </Accordion>
             </li>
@@ -680,7 +738,12 @@ export function Editeur({
           deux ou trois fois, à 628 pixels pièce, sur une page qui ne déclare parfois aucune
           étape. Ajouter est un geste, la liste est ce qu'on vient lire. */}
       <Accordion titleAs="h3" label="Ajouter une étape">
-        <FormulaireDAjout proprietaire={proprietaire} modele={modele} responsables={responsables} />
+        <FormulaireDAjout
+          proprietaire={proprietaire}
+          modele={modele}
+          responsables={responsables}
+          systemes={systemes}
+        />
       </Accordion>
     </>
   );

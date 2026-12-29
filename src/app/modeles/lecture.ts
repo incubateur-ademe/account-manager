@@ -1,3 +1,4 @@
+import { type AccesDEtape, lireAccesDEtape } from "@/core/acces-modele";
 import type { Acteur } from "@/core/dossier";
 import {
   CLE_INCUBATEUR,
@@ -5,6 +6,7 @@ import {
   type SaisieAttendue,
   saisieAttendueSchema,
 } from "@/core/modele-plan";
+import { scopeEnTexte } from "@/core/scope-saisi";
 import type { RiskLevel, StepDirection, StepNature, TemplateKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { type LigneDEtape, type MomentSysteme, SELECTION_ETAPE } from "@/lib/modele-plan";
@@ -67,6 +69,26 @@ export interface EtapeAffichee {
    * laisserait un dossier inouvrable sans rien pour le corriger.
    */
   saisieIllisible: boolean;
+  acces: AccesDEtape | null;
+  /** Le scope de l'accès dans l'écriture où il se saisit, vide quand il se choisit. */
+  scopeSaisi: string;
+  /** Vrai quand l'accès stocké ne se lit pas. L'étape s'affiche pour être réparée. */
+  accesIllisible: boolean;
+}
+
+function accesAffiche(
+  etape: LigneDEtape,
+): Pick<EtapeAffichee, "acces" | "scopeSaisi" | "accesIllisible"> {
+  try {
+    const acces = lireAccesDEtape(etape.direction, etape.access);
+    return {
+      acces,
+      scopeSaisi: acces?.sens === "ENTRY" && acces.scope ? scopeEnTexte(acces.scope) : "",
+      accesIllisible: false,
+    };
+  } catch {
+    return { acces: null, scopeSaisi: "", accesIllisible: true };
+  }
 }
 
 export interface ModeleAffiche {
@@ -96,6 +118,7 @@ function etapeAffichee(etape: LigneDEtape & { id: string }): EtapeAffichee {
     sens: etape.direction,
     remplaceePar: etape.replacedBy,
     saisieIllisible: saisie !== null && !saisie.success,
+    ...accesAffiche(etape),
   };
 }
 

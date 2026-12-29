@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { CONNECTEURS } from "@/connectors";
+import {
+  type EtapeAAcces,
+  lireChoixDAcces,
+  profilsDesEtapes,
+  profilsRetenus,
+} from "@/core/acces-modele";
 import type {
   Connector,
   Intent,
@@ -27,7 +33,7 @@ import {
   systemesDuDepart,
 } from "@/core/dossier";
 import type { IntentionDUnGeste } from "@/core/geste";
-import type { RefusDOctroi } from "@/core/octroi";
+import type { OctroiCalcule, RefusDOctroi } from "@/core/octroi";
 import {
   assembler,
   type EtapeAssemblee,
@@ -46,6 +52,7 @@ import { derogationsApplicables } from "@/lib/derogation";
 import { env } from "@/lib/env";
 import { engagementsOuverts } from "@/lib/geste";
 import { etapesDeclarees, type ModeleApplique } from "@/lib/modele-plan";
+import { AUCUN_RETRAIT, ouverturesRetirees, retraitsDuModele, vivantOuLu } from "@/lib/retrait";
 
 /**
  * Durée de validité d'un plan. Passé ce délai, ce qui a été constaté est trop vieux
@@ -115,13 +122,6 @@ export const lecturesDuPlan = z.object({
 export function lecturesConfirmees(valeur: unknown): LecturesDuPlan | undefined {
   const lues = lecturesDuPlan.safeParse(valeur);
   return lues.success ? lues.data : undefined;
-}
-
-/** Vivant, ou lu par le calcul qu'on a confirmé. */
-function vivantOuLu(lus: readonly string[] | undefined) {
-  return lus === undefined
-    ? { vanishedAt: null }
-    : { OR: [{ vanishedAt: null }, { id: { in: [...lus] } }] };
 }
 
 const AUCUN_OBJET = { lignes: [], ids: [] } as const;
@@ -334,6 +334,48 @@ export interface PlanCalcule {
   lus?: LecturesDuPlan;
 }
 
+/** Les accès des étapes d'entrée du modèle, et ceux des profils cochés un par un. */
+async function octroisDuModele(
+  libre: ModeleApplique,
+  etapes: readonly EtapeAAcces[],
+  profils: ProfilsResolus,
+  personId: string,
+  username: string,
+  maintenant: Date,
+): Promise<OctroiCalcule> {
+  const { profils: desEtapes, sansScope } = profilsDesEtapes(etapes, libre.choix);
+
+  if (sansScope.length > 0) {
+    return {
+      etapes: [],
+      refus: sansScope.map(({ cle, titre, acces }) => ({
+        profil: cle,
+        etape: titre,
+        acces: 0,
+        systeme: acces.systeme ?? "",
+        motif:
+          "aucun périmètre n'a été choisi. Fermez ce dossier, puis appliquez de nouveau le modèle à la personne.",
+      })),
+    };
+  }
+
+  const demandes = [...desEtapes, ...profilsRetenus(profils.profils, libre.choix)];
+  if (demandes.length === 0) {
+    return AUCUN_OCTROI;
+  }
+
+  const calcules = await octroisDesProfils(demandes, personId, username, maintenant);
+  const titres = new Map(desEtapes.map(({ key, label }) => [key, label]));
+
+  return {
+    ...calcules,
+    refus: calcules.refus.map((refus) => {
+      const etape = titres.get(refus.profil);
+      return etape === undefined ? refus : { ...refus, etape };
+    }),
+  };
+}
+
 /**
  * Ce qu'il faudrait faire pour donner ou pour retirer ses accès à quelqu'un : ce que
  * les modèles déclarent, ce que les connecteurs disent aujourd'hui, et ce que les profils
@@ -419,8 +461,8 @@ export async function calculerPlan(
   const systemes: string[] = [];
 
   for (const connecteur of CONNECTEURS) {
-    // Un modèle libre ne porte que des étapes déclarées : interroger un connecteur
-    // proposerait le retrait total d'un départ, ou l'octroi de base d'une arrivée.
+    // Un modèle libre ne prend que les accès choisis, un par un : ce qu'un connecteur
+    // rend ici est le retrait total d'un départ, ou l'octroi de base d'une arrivée.
     if (sens === "CUSTOM" || !interroge(sens, connecteur, presente, engages, possede)) {
       continue;
     }
@@ -453,16 +495,24 @@ export async function calculerPlan(
     );
   }
 
-  const octrois =
-    sens === "ONBOARDING" && profils.profils.length > 0
-      ? await octroisDesProfils(profils.profils, personId, username, maintenant)
-      : AUCUN_OCTROI;
+  const declarees = await etapesDeclarees(personId, sens, maintenant, profils.cles, libre);
 
-  proposees.push(...octrois.etapes);
+  const octrois =
+    sens === "CUSTOM" && libre !== null
+      ? await octroisDuModele(libre, declarees.acces, profils, personId, username, maintenant)
+      : sens === "ONBOARDING" && profils.profils.length > 0
+        ? await octroisDesProfils(profils.profils, personId, username, maintenant)
+        : AUCUN_OCTROI;
+
+  const retraits =
+    sens === "CUSTOM" && libre !== null
+      ? await retraitsDuModele(personId, username, libre.choix.retraits, declarees.acces, lus)
+      : AUCUN_RETRAIT;
+
+  proposees.push(...octrois.etapes, ...retraits.etapes);
 
   // L'ordre dans lequel les origines sont fournies n'a aucun effet : `assembler`
   // retrie par rang d'origine, sans quoi l'empreinte suivrait l'appelant.
-  const declarees = await etapesDeclarees(personId, sens, maintenant, profils.cles, libre);
   const assemblage = assembler({
     origines: [...declarees.origines, { origine: "connecteur", etapes: proposees }],
   });
@@ -510,8 +560,12 @@ export async function calculerPlan(
     // ou non.
     sansConnecteur: constates.observes.filter((provider) => !couverts.has(provider)),
     nonConfirmes: constates.nonConfirmes.filter((provider) => couverts.has(provider)),
-    refus: octrois.refus,
-    lus: { ...constates.lus, references: objets.ids },
+    refus: [...octrois.refus, ...ouverturesRetirees(octrois.etapes, retraits.vises)],
+    lus: {
+      identites: [...constates.lus.identites, ...retraits.lus.identites],
+      acces: [...constates.lus.acces, ...retraits.lus.acces],
+      references: objets.ids,
+    },
   };
 }
 
@@ -588,6 +642,7 @@ const SELECTION_OUVERTURE = {
   kind: true,
   templateId: true,
   leftStartup: true,
+  choices: true,
   joinedStartup: true,
 } satisfies Prisma.AccessCaseSelect;
 
@@ -654,6 +709,7 @@ export async function ouvrirDossierLibre(
       templateLabel: modele.nom,
       leftStartup: modele.quittee,
       joinedStartup: modele.rejointe,
+      choices: modele.choix as Prisma.InputJsonObject,
       profileKeys: clesDeProfils(profileKeys),
     },
   );
@@ -665,6 +721,7 @@ export interface ChoixDuDossier {
   templateId: string | null;
   leftStartup: string | null;
   joinedStartup: string | null;
+  choices: unknown;
 }
 
 export function modeleDuDossier(dossier: ChoixDuDossier): ModeleApplique | null {
@@ -673,6 +730,7 @@ export function modeleDuDossier(dossier: ChoixDuDossier): ModeleApplique | null 
         templateId: dossier.templateId,
         quittee: dossier.leftStartup,
         rejointe: dossier.joinedStartup,
+        choix: lireChoixDAcces(dossier.choices),
       }
     : null;
 }
@@ -742,9 +800,10 @@ export async function reposerLEtatDuPlan(planId: string): Promise<void> {
  * le profil, le rang de l'accès dans sa liste, le système, et le motif.
  */
 export function messageDeRefus(refus: readonly RefusDOctroi[]): string {
-  const lignes = refus.map(
-    (motif) =>
-      `  profil « ${motif.profil} », accès n°${motif.acces + 1} sur ${motif.systeme} : ${motif.motif}`,
+  const lignes = refus.map((motif) =>
+    motif.etape === undefined
+      ? `  profil « ${motif.profil} », accès n°${motif.acces + 1} sur ${motif.systeme} : ${motif.motif}`
+      : `  étape « ${motif.etape} », accès sur ${motif.systeme} : ${motif.motif}`,
   );
 
   return `Ce plan ne peut pas être construit :\n${lignes.join("\n")}`;

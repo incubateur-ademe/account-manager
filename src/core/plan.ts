@@ -149,6 +149,7 @@ export type RaisonDEcart =
   | "doublon-sans-controle"
   | "non-autorise"
   | "saisie-illisible"
+  | "acces-illisible"
   | "tolere";
 
 export interface EtapeEcartee {
