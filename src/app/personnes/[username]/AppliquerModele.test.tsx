@@ -31,8 +31,8 @@ const PROPRIETES = {
     { id: "m2", nom: "Congé long" },
   ],
   startups: [
-    { ghid: "alpha", nom: "Alpha" },
-    { ghid: "beta", nom: "Bêta" },
+    { ghid: "alpha", nom: "Alpha", disparue: true },
+    { ghid: "beta", nom: "Bêta", disparue: false },
   ],
   profils: PROFILS,
 };
@@ -52,6 +52,12 @@ describe("appliquer un modèle depuis la fiche", () => {
     // Rien n'est choisi d'office : un modèle présélectionné s'appliquerait par un seul clic.
     expect(screen.getByLabelText<HTMLSelectElement>("Modèle").value).toBe("");
     expect(envoye()).toContainEqual(["quittee", ""]);
+
+    // On quitte encore une startup que la collecte ne voit plus, on ne la rejoint pas.
+    const proposees = (libelle: string) =>
+      [...screen.getByLabelText<HTMLSelectElement>(libelle).options].slice(1).map((o) => o.text);
+    expect(proposees("Startup quittée")).toEqual(["Alpha (disparue)", "Bêta"]);
+    expect(proposees("Startup rejointe")).toEqual(["Bêta"]);
 
     fireEvent.change(screen.getByLabelText("Modèle"), { target: { value: "m2" } });
     fireEvent.change(screen.getByLabelText("Startup quittée"), { target: { value: "alpha" } });

@@ -256,3 +256,7 @@ export const LIBELLE_SENS: Record<StepDirection, string> = {
 
 export const REFUS_MODELE_SUPPRIME =
   "Le modèle de ce dossier a été supprimé, son plan ne se calcule plus. Annulez le dossier, puis appliquez un autre modèle.";
+
+/** Un plan confirmé ne s'annule plus : la sortie est de solder ses étapes. */
+export const REFUS_MODELE_SUPPRIME_PLAN_CONFIRME =
+  "Le modèle de ce dossier a été supprimé, son plan ne se calcule plus. Pointez les étapes restantes, puis clôturez le dossier.";

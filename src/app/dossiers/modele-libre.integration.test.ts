@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { REFUS_CONSTAT_SUR_UN_NEUTRE, REFUS_MODELE_SUPPRIME } from "@/core/libelle-dossier";
+import {
+  REFUS_CONSTAT_SUR_UN_NEUTRE,
+  REFUS_MODELE_SUPPRIME,
+  REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
+} from "@/core/libelle-dossier";
 import { CLE_INCUBATEUR, proprietaireDeProfil } from "@/core/modele-plan";
 import { prisma } from "@/lib/db";
 import { executerPlan } from "@/lib/execution";
@@ -187,6 +191,12 @@ describe("un modèle libre se compose", () => {
       ok: false,
       erreur: "Un modèle s'appelle déjà « changement de STARTUP ». Choisissez un autre nom.",
     });
+    // La base le tient aussi, deux créations simultanées passant la vérification ensemble.
+    await expect(
+      prisma.planTemplate.create({
+        data: { kind: "CUSTOM", ownerKey: CLE_INCUBATEUR, label: "changement de STARTUP" },
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
     expect(await creerModeleLibre("   ")).toEqual({
       ok: false,
       erreur: "Donnez un nom à ce modèle.",
@@ -502,14 +512,28 @@ describe("un modèle libre s'applique", () => {
 
   it("garde son nom et son plan quand le modèle disparaît, sans plus se recalculer", async () => {
     const dossierId = await appliquer({ modele: mobilite });
-    const { id: planId } = await planCourant(dossierId);
-    expect(await confirmerPlan(null, formulaire({ planId }))).toEqual({});
+    const { id: premier } = await planCourant(dossierId);
+    expect(await confirmerPlan(null, formulaire({ planId: premier }))).toEqual({});
     const conge = await creer("Congé long");
     await ajouter(CLE_INCUBATEUR, conge, "Suspendre", "NEUTRAL");
     const brouillon = await appliquer({ modele: conge });
 
-    await supprimerModeleLibre(mobilite);
-    await supprimerModeleLibre(conge);
+    // Un plan repris ne s'annule plus : sans son modèle, il ne se confirmerait plus non plus.
+    await prisma.plan.update({
+      where: { id: premier },
+      data: { expiresAt: new Date(Date.now() - 2 * 86_400_000) },
+    });
+    expect(await recalculerPlan(null, formulaire({ planId: premier }))).toEqual({});
+    const { id: planId } = await planCourant(dossierId);
+    expect(planId).not.toBe(premier);
+    expect(await supprimerModeleLibre(mobilite)).toMatchObject({
+      ok: false,
+      erreur: expect.stringContaining("Confirmez-le, puis supprimez ce modèle."),
+    });
+    expect(await confirmerPlan(null, formulaire({ planId }))).toEqual({});
+
+    expect(await supprimerModeleLibre(mobilite)).toEqual({ ok: true });
+    expect(await supprimerModeleLibre(conge)).toEqual({ ok: true });
 
     expect(await prisma.accessCase.findUniqueOrThrow({ where: { id: dossierId } })).toMatchObject({
       templateId: null,
@@ -519,6 +543,10 @@ describe("un modèle libre s'applique", () => {
     const planDuBrouillon = formulaire({ planId: (await planCourant(brouillon)).id });
     expect(await confirmerPlan(null, planDuBrouillon)).toEqual(sansModele);
     expect(await recalculerPlan(null, planDuBrouillon)).toEqual(sansModele);
+
+    expect(await recalculerPlan(null, formulaire({ planId }))).toEqual({
+      erreur: REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
+    });
 
     // Le plan confirmé reste à dérouler jusqu'au bout.
     expect((await executerSansMasse(planId)).refus).toBeUndefined();

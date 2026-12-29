@@ -24,6 +24,8 @@ export interface ModeleApplicable {
 export interface StartupProposee {
   ghid: string;
   nom: string;
+  /** Ne se rejoint plus, et se quitte encore. */
+  disparue: boolean;
 }
 
 interface Proprietes {
@@ -58,7 +60,7 @@ function ChoixDeStartup({
       <option value="">Aucune</option>
       {startups.map((startup) => (
         <option key={startup.ghid} value={startup.ghid}>
-          {startup.nom}
+          {startup.disparue ? `${startup.nom} (disparue)` : startup.nom}
         </option>
       ))}
     </Select>
@@ -115,7 +117,7 @@ export function FormulaireModele({ username, modeles, startups, profils }: Propr
           <ChoixDeStartup
             nom="rejointe"
             libelle="Startup rejointe"
-            startups={startups}
+            startups={startups.filter(({ disparue }) => !disparue)}
             valeur={rejointe}
             onChoix={setRejointe}
           />

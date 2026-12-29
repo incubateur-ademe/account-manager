@@ -30,6 +30,7 @@ import {
   REFUS_CONSTAT_SUR_UN_NEUTRE,
   REFUS_DATE_D_ARRIVEE,
   REFUS_MODELE_SUPPRIME,
+  REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
 } from "@/core/libelle-dossier";
 import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
@@ -1126,7 +1127,10 @@ export async function recalculerPlan(
     return { erreur: "Ce dossier n'est plus ouvert." };
   }
   if (modeleSupprime(plan.accessCase)) {
-    return { erreur: REFUS_MODELE_SUPPRIME };
+    return {
+      erreur:
+        plan.confirmedAt === null ? REFUS_MODELE_SUPPRIME : REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
+    };
   }
 
   const modele = modeleDuDossier(plan.accessCase);

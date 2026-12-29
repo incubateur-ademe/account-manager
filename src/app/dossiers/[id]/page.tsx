@@ -637,8 +637,10 @@ export default async function DossierPage({
           className={fr.cx("fr-mb-3w")}
           title="Modèle supprimé"
           description={
-            confirme && !etat?.perime
-              ? `Ce plan ne se recalcule plus. Il reste utilisable jusqu'au ${dateLocale.format(plan.expiresAt)}.`
+            confirme
+              ? etat?.perime
+                ? "Ce plan ne se calcule plus et ne peut plus partir. Pointez les étapes restantes, puis clôturez le dossier."
+                : `Ce plan ne se recalcule plus. Il reste utilisable jusqu'au ${dateLocale.format(plan.expiresAt)}.`
               : "Ce plan ne se calcule plus et ne peut plus partir. Annulez le dossier, puis appliquez un autre modèle."
           }
         />

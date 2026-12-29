@@ -1,4 +1,4 @@
-import { type Acteur, combinaisonValide } from "@/core/dossier";
+import { type Acteur, combinaisonValide, ETATS_VIVANTS } from "@/core/dossier";
 import { LIBELLE_ACTEUR } from "@/core/libelle-dossier";
 import {
   CLE_INCUBATEUR,
@@ -270,13 +270,22 @@ export async function creerModeleLibre(
  * Supprime un modèle libre et tout ce qui le complète.
  *
  * Les dossiers qui l'ont appliqué gardent son nom et leur plan courant ; seul leur
- * recalcul leur est désormais refusé. Le journal porte les étapes perdues, compléments
+ * recalcul leur est désormais refusé. Un dossier repris, dont le nouveau plan attend sa
+ * confirmation, retient le modèle : il ne s'annule plus et ne se confirmerait plus, il
+ * resterait donc ouvert sans issue. Le journal porte les étapes perdues, compléments
  * compris, parce qu'aucune autre trace ne les garde.
  */
 export async function supprimerModeleLibre(modeleId: string): Promise<ResultatDEcriture> {
   const vise = await lireVise({ libre: modeleId });
   if (!vise || !estLibre(vise)) {
     return refus(MODELE_DISPARU);
+  }
+
+  const repris = await dossierRepris(vise.id);
+  if (repris !== null) {
+    return refus(
+      `Le dossier de ${repris} a un plan recalculé qui attend sa confirmation. Confirmez-le, puis supprimez ce modèle.`,
+    );
   }
 
   const lignes = await prisma.planTemplate.findMany({
@@ -310,6 +319,23 @@ export async function supprimerModeleLibre(modeleId: string): Promise<ResultatDE
   });
 
   return FAIT;
+}
+
+/** Le nom de la personne dont le dossier retient ce modèle, s'il y en a un. */
+async function dossierRepris(modeleId: string): Promise<string | null> {
+  const dossiers = await prisma.accessCase.findMany({
+    where: {
+      templateId: modeleId,
+      state: { in: [...ETATS_VIVANTS] },
+      plans: { some: { confirmedAt: { not: null } } },
+    },
+    select: {
+      person: { select: { fullname: true } },
+      plans: { select: { confirmedAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
+  });
+
+  return dossiers.find(({ plans }) => plans[0]?.confirmedAt === null)?.person.fullname ?? null;
 }
 
 /** Ce qu'un opérateur saisit pour une étape, avant qu'elle ne prenne une clé. */

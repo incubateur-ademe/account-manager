@@ -414,9 +414,11 @@ export default async function FichePersonnePage({ params, searchParams }: Props)
             departVivant={departVivant}
             arriveeVivante={arriveeVivante}
             modeles={modelesApplicables.map(({ id, nom }) => ({ id, nom }))}
-            startups={startupsConnues
-              .filter(({ vanishedAt }) => vanishedAt === null)
-              .map(({ ghid, name }) => ({ ghid, nom: name }))}
+            startups={startupsConnues.map(({ ghid, name, vanishedAt }) => ({
+              ghid,
+              nom: name,
+              disparue: vanishedAt !== null,
+            }))}
             empechementModele={empechementModele}
             {...(editabilite.editable
               ? {}

@@ -542,7 +542,8 @@ référence et le nom du modèle, la startup quittée, la startup rejointe et le
 choisis. La startup quittée y apporte ses étapes de sortie, la rejointe ses étapes d'entrée,
 et chacune ses étapes neutres. Sans choix, ce sont les startups actuelles de la personne qui
 complètent. Le modèle supprimé, le plan ne se recalcule plus ; celui qui court reste
-exécutable jusqu'à sa péremption.
+exécutable jusqu'à sa péremption. Un dossier repris, dont le nouveau plan attend sa
+confirmation, retient son modèle.
 
 **Le départ passe avant un dossier libre.** Tant qu'un départ est ouvert, un dossier libre ne
 s'ouvre pas, ne se confirme pas et ne s'exécute pas ; ses étapes se pointent encore à la main.

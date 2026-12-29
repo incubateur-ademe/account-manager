@@ -74,6 +74,7 @@ export function SuppressionDeModeleLibre({ id, complements }: { id: string; comp
         {pending ? "Suppression…" : "Confirmer la suppression"}
       </Button>{" "}
       <Button
+        type="button"
         priority="tertiary no outline"
         onClick={() => {
           setConfirme(false);

@@ -560,6 +560,7 @@ function BoutonDeRetrait({ etape }: { etape: EtapeAffichee }) {
         {pending ? "Retrait…" : "Confirmer le retrait"}
       </Button>{" "}
       <Button
+        type="button"
         priority="tertiary no outline"
         size="small"
         onClick={() => {
