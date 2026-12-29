@@ -5,9 +5,12 @@ import { redirect } from "next/navigation";
 import { catalogueDOctroi } from "@/connectors";
 import { jourSaisi } from "@/core/derogation";
 import type { SensDossier } from "@/core/dossier";
+import { ETATS_VIVANTS } from "@/core/dossier";
 import { REFUS_DATE_D_ARRIVEE } from "@/core/libelle-dossier";
+import { CLE_INCUBATEUR } from "@/core/modele-plan";
 import { verifierProfils } from "@/core/octroi";
 import { echeanceEffective } from "@/core/rattachement-startup";
+import { Prisma } from "@/generated/prisma/client";
 import { actionTracee } from "@/lib/actions";
 import { profilsAAppliquer, profilsDeLaPolitique, REFUS_POLITIQUE_ILLISIBLE } from "@/lib/arrivee";
 import { prisma } from "@/lib/db";
@@ -16,12 +19,31 @@ import {
   enregistrerPlanDOuverture,
   messageDeRefus,
   ouvrirDossier,
+  ouvrirDossierLibre,
   profilsDesDernieresArrivees,
 } from "@/lib/dossier";
+import { departOuvertSur, REFUS_MODELE_PENDANT_UN_DEPART } from "@/lib/geste";
 import { requireOperateur } from "@/lib/session";
 
 export interface EtatDossier {
   erreur?: string;
+}
+
+const PERSONNE_NON_CHOISIE = "Aucune personne n'a été choisie. Rechargez la page.";
+const PERSONNE_DISPARUE = "Cette personne n'existe plus.";
+const MODELE_DISPARU = "Ce modèle a été supprimé. Rechargez la page, puis choisissez-en un autre.";
+
+/** Le modèle supprimé entre sa lecture et l'ouverture du dossier qui le référence. */
+function modeleDisparu(erreur: unknown): boolean {
+  return erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2003";
+}
+
+function refusDeProfilInconnu(cle: string): string {
+  return `Le profil « ${cle} » n'existe pas dans la politique. Choisissez-en un dans la liste, ou déclarez-le sous profiles.`;
+}
+
+function versLeDossier(dossierId: string, dejaOuvert: boolean): never {
+  redirect(`/dossiers/${dossierId}${dejaOuvert ? "?deja=1" : ""}`);
 }
 
 /**
@@ -33,7 +55,7 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
 
   const username = String(formData.get("username") ?? "").trim();
   if (!username) {
-    return { erreur: "Aucune personne n'a été choisie. Rechargez la page." };
+    return { erreur: PERSONNE_NON_CHOISIE };
   }
 
   const coches = formData.getAll("profil").map(String);
@@ -58,6 +80,15 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
     return { erreur: REFUS_DATE_D_ARRIVEE };
   }
 
+  // Une arrivée seulement : un départ coupe aussi ce que les connecteurs ont constaté,
+  // et le refuser laisserait ces accès ouverts.
+  if (sens === "ONBOARDING" && !(await arriveePossible(username))) {
+    return {
+      erreur:
+        "Le modèle d'arrivée de l'incubateur ne contient aucune étape. Ajoutez-en une depuis la page Modèles, puis ouvrez cette arrivée.",
+    };
+  }
+
   const personne = await prisma.person.findUnique({
     where: { username },
     select: {
@@ -72,7 +103,7 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
   });
 
   if (!personne) {
-    return { erreur: "Cette personne n'existe plus." };
+    return { erreur: PERSONNE_DISPARUE };
   }
 
   // Un départ reprend les étapes d'un profil que la politique a retiré depuis, à la
@@ -83,9 +114,7 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
       : [];
   const inconnu = profils.inconnus.find((cle) => !anciens.includes(cle));
   if (inconnu !== undefined) {
-    return {
-      erreur: `Le profil « ${inconnu} » n'existe pas dans la politique. Choisissez-en un dans la liste, ou déclarez-le sous profiles.`,
-    };
+    return { erreur: refusDeProfilInconnu(inconnu) };
   }
 
   const maintenant = new Date();
@@ -151,7 +180,26 @@ async function ouvrir(sens: SensDossier, formData: FormData): Promise<EtatDossie
   // qu'elle a abouti. Le drapeau dit au dossier s'il vient d'être ouvert ou s'il
   // attendait déjà : sans lui, un second clic donne l'impression d'en avoir créé un
   // deuxième.
-  redirect(`/dossiers/${dossierId}${dejaOuvert ? "?deja=1" : ""}`);
+  versLeDossier(dossierId, dejaOuvert);
+}
+
+/** Une arrivée déjà ouverte se rejoint toujours, même si son modèle s'est vidé depuis. */
+async function arriveePossible(username: string): Promise<boolean> {
+  const etapes = await prisma.planTemplateStep.count({
+    where: { template: { ownerKey: CLE_INCUBATEUR, kind: "ONBOARDING" } },
+  });
+  if (etapes > 0) {
+    return true;
+  }
+  const ouvertes = await prisma.accessCase.count({
+    where: {
+      person: { username },
+      kind: "ONBOARDING",
+      state: { in: [...ETATS_VIVANTS] },
+      plans: { some: {} },
+    },
+  });
+  return ouvertes > 0;
 }
 
 export async function ouvrirDepart(
@@ -166,4 +214,129 @@ export async function ouvrirArrivee(
   formData: FormData,
 ): Promise<EtatDossier> {
   return ouvrir("ONBOARDING", formData);
+}
+
+/**
+ * Applique un modèle libre à une personne : un dossier de plus, avec son propre plan,
+ * qui n'ouvre ni une arrivée ni un départ.
+ */
+export async function appliquerModele(
+  _etat: EtatDossier | null,
+  formData: FormData,
+): Promise<EtatDossier> {
+  await requireOperateur();
+
+  const lire = (champ: string) => String(formData.get(champ) ?? "").trim();
+  const username = lire("username");
+  if (!username) {
+    return { erreur: PERSONNE_NON_CHOISIE };
+  }
+
+  const templateId = lire("modele");
+  if (!templateId) {
+    return { erreur: "Choisissez le modèle à appliquer." };
+  }
+
+  const quittee = lire("quittee") || null;
+  const rejointe = lire("rejointe") || null;
+  if (quittee !== null && quittee === rejointe) {
+    return { erreur: "Choisissez deux startups différentes, ou une seule des deux." };
+  }
+
+  const profils = profilsAAppliquer(
+    "CUSTOM",
+    formData.getAll("profil").map(String).filter(Boolean),
+  );
+  if (profils === null) {
+    return { erreur: REFUS_POLITIQUE_ILLISIBLE };
+  }
+  const inconnu = profils.inconnus[0];
+  if (inconnu !== undefined) {
+    return { erreur: refusDeProfilInconnu(inconnu) };
+  }
+
+  const ghids = [quittee, rejointe].filter((ghid) => ghid !== null);
+  const [personne, modele, startups] = await Promise.all([
+    prisma.person.findUnique({ where: { username }, select: { id: true, username: true } }),
+    prisma.planTemplate.findFirst({
+      where: { id: templateId, kind: "CUSTOM", extendsId: null },
+      select: { id: true, label: true, _count: { select: { steps: true } } },
+    }),
+    ghids.length > 0 ? prisma.startup.count({ where: { ghid: { in: ghids } } }) : 0,
+  ]);
+
+  if (!personne) {
+    return { erreur: PERSONNE_DISPARUE };
+  }
+  if (!modele?.label) {
+    return { erreur: MODELE_DISPARU };
+  }
+  if (modele._count.steps === 0) {
+    return {
+      erreur: `Le modèle « ${modele.label} » ne contient aucune étape. Ajoutez-en une avant de l'appliquer.`,
+    };
+  }
+  if (startups < ghids.length) {
+    return { erreur: "Une des startups choisies n'existe plus. Rechargez la page." };
+  }
+  if (await departOuvertSur(personne.id)) {
+    return { erreur: REFUS_MODELE_PENDANT_UN_DEPART };
+  }
+
+  const maintenant = new Date();
+  const applique = { templateId: modele.id, nom: modele.label, quittee, rejointe };
+
+  let dejaOuvert = false;
+  const ouverture = actionTracee({
+    action: "dossier.ouverture",
+    targetType: "personne",
+    targetId: personne.username,
+    after: { sens: "CUSTOM", modele: modele.label, quittee, rejointe, profils: profils.cles },
+    revalider: [`/personnes/${personne.username}`],
+    ecrire: async (operateur) => {
+      const dossier = await ouvrirDossierLibre(personne.id, applique, profils.cles);
+      if (dossier.deja) {
+        dejaOuvert = true;
+        if ((await prisma.plan.count({ where: { accessCaseId: dossier.id } })) > 0) {
+          return dossier.id;
+        }
+      }
+
+      // Sur ce que le dossier garde, et non sur la saisie : un dossier déjà ouvert a pu
+      // être rempli avec d'autres startups et d'autres profils.
+      const calcule = await calculerPlan(
+        "CUSTOM",
+        personne.id,
+        personne.username,
+        maintenant,
+        profilsDeLaPolitique(dossier.profileKeys),
+        undefined,
+        undefined,
+        dossier.modele,
+      );
+      if (calcule.refus.length > 0) {
+        throw new Error(messageDeRefus(calcule.refus));
+      }
+
+      await enregistrerPlanDOuverture(
+        { kind: "CUSTOM", accessCaseId: dossier.id },
+        calcule,
+        operateur.username,
+        maintenant,
+      );
+      return dossier.id;
+    },
+  });
+
+  let dossierId: string;
+  try {
+    dossierId = await ouverture;
+  } catch (erreur) {
+    if (modeleDisparu(erreur)) {
+      return { erreur: MODELE_DISPARU };
+    }
+    throw erreur;
+  }
+
+  versLeDossier(dossierId, dejaOuvert);
 }

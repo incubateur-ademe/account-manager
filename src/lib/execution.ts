@@ -4,6 +4,7 @@ import { connecteur } from "@/connectors";
 import type { AuditInput } from "@/core/audit";
 import type {
   CredentialRemis,
+  ManualTask,
   PlannedStep,
   PrecheckResult,
   RiskLevel,
@@ -24,6 +25,7 @@ import {
   refusSansConfirmation,
 } from "@/core/execution";
 import { ancrageLu, intentionDUnGeste } from "@/core/geste";
+import type { OrigineFigee } from "@/core/modele-plan";
 import type { Voie } from "@/core/participation";
 import { estExecutable, type Masse, masseDuPlan, refusDeMasse } from "@/core/plan";
 import { periodiciteDUnTerme } from "@/core/revue";
@@ -34,6 +36,8 @@ import { prisma } from "@/lib/db";
 import {
   calculerPlan,
   lecturesConfirmees,
+  modeleDuDossier,
+  modeleSupprime,
   type PlanCalcule,
   reposerLEtatDuPlan,
 } from "@/lib/dossier";
@@ -43,6 +47,7 @@ import {
   departOuvertSur,
   REFUS_DEPART_OUVERT,
   REFUS_INTENTION_ILLISIBLE,
+  REFUS_MODELE_PENDANT_UN_DEPART,
 } from "@/lib/geste";
 import { policy } from "@/lib/policy";
 
@@ -172,6 +177,9 @@ async function planEnBase(planId: string) {
           kind: true,
           state: true,
           profileKeys: true,
+          templateId: true,
+          leftStartup: true,
+          joinedStartup: true,
           person: { select: { id: true, username: true } },
         },
       },
@@ -192,10 +200,54 @@ async function planEnBase(planId: string) {
           grantExpiresAt: true,
           engagementKey: true,
           retryable: true,
+          systemKey: true,
+          capability: true,
+          tier: true,
+          action: true,
+          params: true,
+          expectedState: true,
+          manual: true,
+          template: true,
+          expectedActor: true,
+          validationBy: true,
         },
       },
     },
   });
+}
+
+/**
+ * Les étapes confirmées, relues telles quelles.
+ *
+ * Un dossier dont le modèle a été supprimé n'a plus rien à recalculer. Son plan reste
+ * exécutable jusqu'à sa péremption, et ce qui a été confirmé est tout ce qui en reste.
+ */
+function planFige(plan: NonNullable<Awaited<ReturnType<typeof planEnBase>>>): {
+  sens: PlanCalcule["sens"];
+  empreinte: string;
+  etapes: { etape: PlannedStep }[];
+} {
+  return {
+    sens: "CUSTOM",
+    empreinte: plan.confirmedDigest ?? "",
+    etapes: plan.steps.map((ligne) => ({
+      etape: {
+        systemKey: ligne.systemKey,
+        capability: ligne.capability as PlannedStep["capability"],
+        tier: ligne.tier as PlannedStep["tier"],
+        action: ligne.action,
+        label: ligne.label,
+        params: ligne.params as PlannedStep["params"],
+        riskLevel: RISQUE_LU[ligne.riskLevel] ?? "medium",
+        expectedState: ligne.expectedState,
+        idempotencyKey: ligne.idempotencyKey.slice(0, -`:${plan.id}`.length),
+        expectedActor: ligne.expectedActor,
+        ...(ligne.manual ? { manual: ligne.manual as unknown as ManualTask } : {}),
+        ...(ligne.template ? { template: ligne.template as unknown as OrigineFigee } : {}),
+        ...(ligne.validationBy ? { validationBy: ligne.validationBy } : {}),
+      },
+    })),
+  };
 }
 
 /**
@@ -373,6 +425,9 @@ export async function executerPlan(
     if (!dossierVivant(ancrage.dossier.state)) {
       return refuser("Ce dossier n'est plus ouvert.");
     }
+    if (ancrage.dossier.kind === "CUSTOM" && (await departOuvertSur(ancrage.dossier.person.id))) {
+      return refuser(REFUS_MODELE_PENDANT_UN_DEPART);
+    }
     // Le pendant de cette garde pour un plan qui n'a pas de dossier : ce qui doit être vrai
     // au démarrage est qu'aucun départ ne soit ouvert sur le sujet. Ouvrir un accès pendant
     // qu'un départ court déplace l'empreinte de son plan, et un départ déjà confirmé
@@ -421,9 +476,13 @@ export async function executerPlan(
    * geste-là est protégé par le refus pendant un départ ouvert et par l'échéance
    * obligatoire, pas par l'empreinte.
    */
-  let actuel: PlanCalcule;
+  let actuel: Pick<PlanCalcule, "sens" | "empreinte"> & {
+    etapes: readonly { etape: PlannedStep }[];
+  };
 
-  if (ancrage.sorte === "dossier") {
+  if (ancrage.sorte === "dossier" && modeleSupprime(ancrage.dossier)) {
+    actuel = planFige(plan);
+  } else if (ancrage.sorte === "dossier") {
     actuel = await calculerPlan(
       ancrage.dossier.kind,
       ancrage.dossier.person.id,
@@ -435,6 +494,7 @@ export async function executerPlan(
       // serait à reprendre et à confirmer de nouveau sans que rien n'ait bougé dehors.
       plan.confirmedAt,
       lecturesConfirmees(plan.confirmedReads),
+      modeleDuDossier(ancrage.dossier),
     );
   } else {
     // Par le refus tracé et non par une levée : `lancerExecution` n'attrape rien, et une

@@ -25,7 +25,7 @@ type ProprietesDOuverture = { username: string; profils: ChoixDeProfils } & (
     }
 );
 
-interface Case {
+interface CaseDeProfil {
   cle: string;
   libelle: string;
   precision?: string;
@@ -33,19 +33,20 @@ interface Case {
 
 const NON_DECLARE = "Ce profil n'est plus déclaré dans le fichier de politique.";
 
+function casesALArrivee(profils: ChoixDeProfils): CaseDeProfil[] {
+  return profils.etat === "lus"
+    ? profils.offerts.map(({ cle, libelle }) => ({ cle, libelle }))
+    : [];
+}
+
 /**
- * Au départ, un profil n'apporte que des étapes : celui dont un accès ne s'applique pas
- * se coche donc quand même, et le profil de base se choisit comme les autres.
+ * Hors d'une arrivée, un profil n'apporte que des étapes : celui dont un accès ne
+ * s'applique pas se coche donc quand même, et le profil de base se choisit comme les autres.
  */
-function casesOffertes(proprietes: ProprietesDOuverture): Case[] {
-  const { profils } = proprietes;
-
-  if (proprietes.sens === "ONBOARDING") {
-    return profils.etat === "lus"
-      ? profils.offerts.map(({ cle, libelle }) => ({ cle, libelle }))
-      : [];
-  }
-
+export function casesDesEtapes(
+  profils: ChoixDeProfils,
+  repris: readonly string[] = [],
+): CaseDeProfil[] {
   const declares =
     profils.etat === "lus"
       ? [...(profils.base ? [profils.base] : []), ...profils.offerts, ...profils.refuses]
@@ -54,7 +55,7 @@ function casesOffertes(proprietes: ProprietesDOuverture): Case[] {
 
   return [
     ...declares.map(({ cle, libelle }) => ({ cle, libelle })),
-    ...proprietes.repris
+    ...repris
       .filter((cle) => !connus.has(cle))
       .map((cle) => ({
         cle,
@@ -158,6 +159,50 @@ function EffetsDesProfils({
 }
 
 /** `useListesApresEnvoi` porte la raison du remontage : un refus décocherait tout sans le dire. */
+export function CasesDeProfils({
+  cases,
+  legende,
+  aide,
+  choisis,
+  onChoix,
+  pending,
+}: {
+  cases: readonly CaseDeProfil[];
+  legende: string;
+  aide: string;
+  choisis: readonly string[];
+  onChoix: (choisis: readonly string[]) => void;
+  pending: boolean;
+}) {
+  const envoi = useListesApresEnvoi(pending);
+
+  if (cases.length === 0) {
+    return null;
+  }
+
+  return (
+    <Checkbox
+      key={`profils-${envoi}`}
+      small
+      legend={legende}
+      hintText={aide}
+      options={cases.map(({ cle, libelle, precision }) => ({
+        label: libelle,
+        ...(precision ? { hintText: precision } : {}),
+        nativeInputProps: {
+          name: "profil",
+          value: cle,
+          checked: choisis.includes(cle),
+          onChange: (evenement) => {
+            const { checked } = evenement.currentTarget;
+            onChoix(checked ? [...choisis, cle] : choisis.filter((choisi) => choisi !== cle));
+          },
+        },
+      }))}
+    />
+  );
+}
+
 function ChoixDesProfils({
   proprietes,
   pending,
@@ -165,45 +210,30 @@ function ChoixDesProfils({
   proprietes: ProprietesDOuverture;
   pending: boolean;
 }) {
-  const envoi = useListesApresEnvoi(pending);
   const [choisis, setChoisis] = useState<readonly string[]>(
     proprietes.sens === "OFFBOARDING" ? proprietes.repris : [],
   );
-  const cases = casesOffertes(proprietes);
   const arrivee = proprietes.sens === "ONBOARDING";
   const reprise = proprietes.sens === "OFFBOARDING" && proprietes.repris.length > 0;
 
   return (
     <>
-      {cases.length > 0 ? (
-        <Checkbox
-          key={`profils-${envoi}`}
-          small
-          legend={arrivee ? "Profils complémentaires" : "Profils"}
-          hintText={
-            arrivee
-              ? "Facultatif. Chaque profil coché ajoute ses accès et ses étapes."
-              : `Facultatif. Chaque profil coché ajoute ses étapes de départ.${reprise ? " Les profils de la dernière arrivée close sont déjà cochés." : ""}`
-          }
-          options={cases.map(({ cle, libelle, precision }) => ({
-            label: libelle,
-            ...(precision ? { hintText: precision } : {}),
-            nativeInputProps: {
-              name: "profil",
-              value: cle,
-              checked: choisis.includes(cle),
-              onChange: (evenement) => {
-                const { checked } = evenement.currentTarget;
-                setChoisis((precedents) =>
-                  checked
-                    ? [...precedents, cle]
-                    : precedents.filter((precedente) => precedente !== cle),
-                );
-              },
-            },
-          }))}
-        />
-      ) : null}
+      <CasesDeProfils
+        cases={
+          proprietes.sens === "ONBOARDING"
+            ? casesALArrivee(proprietes.profils)
+            : casesDesEtapes(proprietes.profils, proprietes.repris)
+        }
+        legende={arrivee ? "Profils complémentaires" : "Profils"}
+        aide={
+          arrivee
+            ? "Facultatif. Chaque profil coché ajoute ses accès et ses étapes."
+            : `Facultatif. Chaque profil coché ajoute ses étapes de départ.${reprise ? " Les profils de la dernière arrivée close sont déjà cochés." : ""}`
+        }
+        choisis={choisis}
+        onChoix={setChoisis}
+        pending={pending}
+      />
       {arrivee ? <EffetsDesProfils profils={proprietes.profils} choisis={choisis} /> : null}
     </>
   );

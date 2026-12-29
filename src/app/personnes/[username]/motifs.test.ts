@@ -41,6 +41,7 @@ function fiche(over: Partial<EtatDeLaFiche> = {}): EtatDeLaFiche {
     parEquipe: false,
     departVivant: null,
     arriveeVivante: null,
+    dossiersLibres: [],
     ...over,
   };
 }
@@ -204,10 +205,22 @@ describe("les gestes que porte le bloc d'action d'une fiche", () => {
     // Les deux sens vivent côte à côte : un retour se prépare pendant que le départ
     // qui l'a précédé n'est pas encore soldé.
     const lesDeux = motifsDAction(
-      fiche({ departVivant: "dossier-dep", arriveeVivante: "dossier-arr" }),
+      fiche({
+        departVivant: "dossier-dep",
+        arriveeVivante: "dossier-arr",
+        dossiersLibres: [{ id: "dossier-lib", nom: "Changement de startup" }],
+      }),
     );
 
-    expect(lesDeux.map((motif) => motif.cle)).toEqual(["depart-en-cours", "arrivee-en-cours"]);
+    expect(lesDeux.map((motif) => motif.cle)).toEqual([
+      "depart-en-cours",
+      "arrivee-en-cours",
+      "dossier-libre-dossier-lib",
+    ]);
+    expect(lesDeux[2]).toMatchObject({
+      titre: "Changement de startup en cours",
+      lien: { href: "/dossiers/dossier-lib" },
+    });
   });
 
   it("écarte le doublon de la consigne, et donne le même geste aux deux routes", () => {

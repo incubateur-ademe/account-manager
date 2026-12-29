@@ -533,22 +533,39 @@ l'action métier, l'inverse n'étant pas vrai.
 
 ### 3.4 Le dossier et le plan
 
-Un dossier porte un **sens**, l'arrivée ou le départ, et c'est le seul modèle des deux.
-Un second aurait imposé deux écrans, deux machines à états et deux façons de croire
-qu'une affaire est réglée, pour un mainteneur à temps partiel.
+Un dossier porte un **genre** : l'arrivée, le départ, ou l'application d'un modèle libre.
+Les trois partagent la même table. Une seconde aurait imposé deux écrans, deux machines à
+états et deux façons de croire qu'une affaire est réglée, pour un mainteneur à temps partiel.
 
-**Les états admis dépendent du sens.** Un départ se soupçonne avant de se décider : il
+**Un dossier libre applique un modèle libre à une personne** (ADR-0006). Il fige la
+référence et le nom du modèle, la startup quittée, la startup rejointe et les profils
+choisis. La startup quittée y apporte ses étapes de sortie, la rejointe ses étapes d'entrée,
+et chacune ses étapes neutres. Sans choix, ce sont les startups actuelles de la personne qui
+complètent. Le modèle supprimé, le plan ne se recalcule plus ; celui qui court reste
+exécutable jusqu'à sa péremption. Un dossier repris, dont le nouveau plan attend sa
+confirmation, retient son modèle.
+
+**Le départ passe avant un dossier libre.** Tant qu'un départ est ouvert, un dossier libre ne
+s'ouvre pas, ne se confirme pas et ne s'exécute pas ; ses étapes se pointent encore à la main.
+Un départ s'ouvre même si un dossier libre court, et son écran invite à annuler ce dernier.
+
+**Une arrivée exige un modèle d'arrivée rempli.** Son ouverture est refusée tant que
+l'incubateur n'y a déclaré aucune étape. Un départ s'ouvre dans tous les cas, et `/modeles`
+signale le modèle vide.
+
+**Les états admis dépendent du genre.** Un départ se soupçonne avant de se décider : il
 passe par `WATCH`, qu'une collecte lèvera un jour toute seule, puis `CANDIDATE`, et devient
 `CONFIRMED` quand son plan est confirmé, dans la même écriture. Une arrivée est une décision
-et rien d'autre, elle naît confirmée et n'admet ni l'un ni l'autre. Son état ne dit donc rien
+et rien d'autre, elle naît confirmée et n'admet ni l'un ni l'autre. Un dossier libre aussi. Son état ne dit donc rien
 de son plan, et les listes ajoutent « plan à confirmer » tant qu'un brouillon confirmable
 attend. Un brouillon vide ne se confirme pas : la clôture du dossier le passe à `EXECUTED`
 dans la même écriture, sans quoi le constat d'arrivée non préparée ne s'éteindrait jamais. La base ne sait pas poser d'état par défaut : un défaut de colonne que la règle
 métier interdit n'attend que le premier `create` écrit un peu vite.
 
-Un seul dossier vivant par personne **et par sens**. La lecture avant création ne suffit
+Un seul dossier vivant par personne **et par sens**, et un seul par personne et par modèle
+libre. La lecture avant création ne suffit
 pas, deux ouvertures simultanées la passant toutes les deux : un index unique partiel,
-limité aux états vivants, tient l'invariant en base. La course s'y résout comme elle se
+limité aux états vivants, tient chacun des deux invariants en base. La course s'y résout comme elle se
 serait résolue une milliseconde plus tôt, en rendant le dossier gagnant. L'index est
 partiel et non total, sans quoi une personne qui revient ne pourrait plus jamais ouvrir
 de second dossier.
@@ -592,9 +609,10 @@ sortie. Soldé, il s'y résume avec les termes des accès qu'il a ouverts. Voir
 **Un plan est une suite d'étapes figées.** Il réunit quatre origines, dans cet ordre : le
 modèle de l'incubateur, les modèles des profils du dossier, rangés par clé, ceux des
 startups de la personne, puis ce que les connecteurs proposent. Le réglage qui autorise les
-startups à compléter ne porte pas sur les profils. Le type de plan choisit le sens de l'intent, `grant` pour une
-arrivée et `revoke` pour un départ, et chaque connecteur répond selon le tier que ses
-credentials lui donnent ce jour-là.
+startups à compléter se pose modèle par modèle et ne porte pas sur les profils. Le type de
+plan choisit le sens de l'intent, `grant` pour une arrivée et `revoke` pour un départ, et
+chaque connecteur répond selon le tier que ses credentials lui donnent ce jour-là. Un dossier
+libre n'interroge aucun connecteur, son plan ne porte que des étapes déclarées.
 
 **Une étape de modèle porte son sens** (ADR-0006) : elle ouvre un accès, en retire un, ou
 ne fait ni l'un ni l'autre. Elle prend par défaut le sens de son modèle, et devient dans le

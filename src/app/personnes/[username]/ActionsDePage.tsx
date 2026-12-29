@@ -9,6 +9,7 @@ import { useCleDOuverture } from "@/ui/modale";
 import type { ChoixDeProfils } from "@/ui/profils";
 
 import { Appartenance, type SurchargePosee } from "./Appartenance";
+import { AppliquerModele, type ModeleApplicable, type StartupProposee } from "./AppliquerModele";
 import { BoutonDossier } from "./BoutonDossier";
 
 // Hors du composant : `createModal` enregistre la modale une fois pour toutes, et
@@ -33,6 +34,9 @@ export function ActionsDePage({
   repris,
   departVivant,
   arriveeVivante,
+  modeles,
+  startups,
+  empechementModele,
 }: {
   username: string;
   departVivant: string | null;
@@ -45,6 +49,9 @@ export function ActionsDePage({
   profils: ChoixDeProfils;
   /** Les profils de la dernière arrivée close, que le départ propose déjà cochés. */
   repris: readonly string[];
+  modeles: readonly ModeleApplicable[];
+  startups: readonly StartupProposee[];
+  empechementModele: string | null;
 }) {
   const ouverture = useCleDOuverture(modaleAppartenance);
 
@@ -65,6 +72,13 @@ export function ActionsDePage({
           priorite="secondary"
           profils={profils}
           vivant={arriveeVivante}
+        />
+        <AppliquerModele
+          username={username}
+          modeles={modeles}
+          startups={startups}
+          profils={profils}
+          empechement={empechementModele}
         />
 
         <span className={style["geste"]}>

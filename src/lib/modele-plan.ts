@@ -5,8 +5,10 @@ import {
   etapesDepuisModeles,
   lireSaisieAttendue,
   type ModeleDePlan,
+  type Mouvement,
   modeleDuPlan,
   proprietaireDeProfil,
+  startupsDuMouvement,
 } from "@/core/modele-plan";
 import { startupsEffectives } from "@/core/rattachement-startup";
 import type {
@@ -25,6 +27,8 @@ import { prisma } from "@/lib/db";
  * cache de Next et NextAuth pour la seule raison que les écritures partagent ses
  * requêtes.
  */
+export type MomentSysteme = Exclude<TemplateKind, "CUSTOM">;
+
 export const SELECTION_ETAPE = {
   key: true,
   position: true,
@@ -117,7 +121,7 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
 
 /**
  * Ce que les modèles demandent à qui rejoint ou quitte cette startup, hors de toute
- * personne : le modèle de l'incubateur et le sien, pour chaque moment.
+ * personne : le modèle de l'incubateur et le sien, pour l'arrivée et pour le départ.
  *
  * Le même passage par le cœur que pour un dossier, sur une seule startup. L'écran de son
  * modèle s'en sert pour dire ce qui, de ce qu'elle déclare, n'entrerait dans aucun plan,
@@ -125,9 +129,9 @@ function modeleDeLaLigne(ligne: LigneDeModele): ModeleDePlan {
  */
 export async function etapesDeclareesPourLaStartup(
   ghid: string,
-): Promise<Record<TemplateKind, EtapesDeModeles>> {
+): Promise<Record<MomentSysteme, EtapesDeModeles>> {
   const lignes = await prisma.planTemplate.findMany({
-    where: { ownerKey: { in: [CLE_INCUBATEUR, ghid] } },
+    where: { ownerKey: { in: [CLE_INCUBATEUR, ghid] }, kind: { not: "CUSTOM" } },
     select: {
       ownerKey: true,
       kind: true,
@@ -136,12 +140,17 @@ export async function etapesDeclareesPourLaStartup(
     },
   });
 
-  const pour = (moment: TemplateKind): EtapesDeModeles =>
+  const pour = (moment: MomentSysteme): EtapesDeModeles =>
     etapesDepuisModeles({
       modeles: lignes.filter((ligne) => ligne.kind === moment).map(modeleDeLaLigne),
     });
 
   return { ONBOARDING: pour("ONBOARDING"), OFFBOARDING: pour("OFFBOARDING") };
+}
+
+/** Le modèle libre qu'un dossier applique, et les startups qu'il concerne. */
+export interface ModeleApplique extends Mouvement {
+  templateId: string;
 }
 
 const AUCUNE_ETAPE: EtapesDeModeles = { origines: [], ecartees: [] };
@@ -163,9 +172,10 @@ export async function etapesDeclarees(
   kind: PlanKind,
   maintenant: Date,
   profils: readonly string[] = [],
+  libre: ModeleApplique | null = null,
 ): Promise<EtapesDeModeles> {
   const moment = modeleDuPlan(kind);
-  if (moment === null) {
+  if (moment === null || (moment === "CUSTOM" && !libre)) {
     return AUCUNE_ETAPE;
   }
 
@@ -184,19 +194,26 @@ export async function etapesDeclarees(
     return AUCUNE_ETAPE;
   }
 
+  const actuelles = startupsEffectives(personne.startups, personne.startupAssignments, maintenant);
+  const complements = [
+    ...profils.map(proprietaireDeProfil),
+    ...(libre ? startupsDuMouvement(libre, actuelles) : actuelles),
+  ];
+
   const lignes = await prisma.planTemplate.findMany({
-    where: {
-      ownerKey: {
-        in: [
-          CLE_INCUBATEUR,
-          ...profils.map(proprietaireDeProfil),
-          ...startupsEffectives(personne.startups, personne.startupAssignments, maintenant),
-        ],
-      },
-      kind: moment,
-    },
+    where: libre
+      ? {
+          OR: [
+            { id: libre.templateId },
+            { extendsId: libre.templateId, ownerKey: { in: complements } },
+          ],
+        }
+      : { ownerKey: { in: [CLE_INCUBATEUR, ...complements] }, kind: moment },
     select: { ownerKey: true, startupsMayExtend: true, steps: { select: SELECTION_ETAPE } },
   });
 
-  return etapesDepuisModeles({ modeles: lignes.map(modeleDeLaLigne) });
+  return etapesDepuisModeles({
+    modeles: lignes.map(modeleDeLaLigne),
+    ...(libre && { mouvement: libre }),
+  });
 }

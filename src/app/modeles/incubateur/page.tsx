@@ -3,7 +3,7 @@ import { Breadcrumb } from "@codegouvfr/react-dsfr/Breadcrumb";
 import type { Metadata } from "next";
 
 import { CLE_INCUBATEUR } from "@/core/modele-plan";
-import type { TemplateKind } from "@/generated/prisma/enums";
+import type { MomentSysteme } from "@/lib/modele-plan";
 import { requireOperateur } from "@/lib/session";
 
 import { BasculeAutorisation, Editeur } from "../Editeur";
@@ -27,9 +27,9 @@ export default async function ModeleDeLIncubateurPage() {
     responsablesEmployes(),
   ]);
 
-  const ouvert = (moment: TemplateKind) =>
+  const ouvert = (moment: MomentSysteme) =>
     modeles.find((modele) => modele.moment === moment)?.startupsPeuventCompleter ?? false;
-  const autorise: Record<TemplateKind, boolean> = {
+  const autorise: Record<MomentSysteme, boolean> = {
     ONBOARDING: ouvert("ONBOARDING"),
     OFFBOARDING: ouvert("OFFBOARDING"),
   };
@@ -62,14 +62,14 @@ export default async function ModeleDeLIncubateurPage() {
             <p>{quoi}</p>
 
             <BasculeAutorisation
-              moment={moment}
+              modele={moment}
               autorise={autorise[moment]}
               neutralisees={neutralisees[moment]}
             />
 
             <Editeur
               proprietaire={CLE_INCUBATEUR}
-              moment={moment}
+              modele={moment}
               etapes={modele?.etapes ?? []}
               responsables={responsables}
             />

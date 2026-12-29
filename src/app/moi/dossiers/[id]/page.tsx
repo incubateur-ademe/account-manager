@@ -16,7 +16,7 @@ import {
   planPointable,
   type Verdict,
 } from "@/core/dossier";
-import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
+import { LIBELLE_DOSSIER, nomDuDossier } from "@/core/libelle-dossier";
 import { origineFigeeSchema } from "@/core/modele-plan";
 import { etapesAControlerPar, etapesVisiblesPour } from "@/core/participation";
 import { sensDUneEtape } from "@/core/sens-etape";
@@ -132,6 +132,7 @@ export default async function DossierDuParticipantPage({
     select: {
       id: true,
       kind: true,
+      templateLabel: true,
       state: true,
       person: { select: { id: true, fullname: true } },
       plans: {
@@ -217,7 +218,7 @@ export default async function DossierDuParticipantPage({
   return (
     <main className={fr.cx("fr-container", "fr-my-6w")}>
       <h1 className={fr.cx("fr-mb-1v")}>
-        {mots.nom} de {dossier.person.fullname}
+        {nomDuDossier(dossier.kind, dossier.templateLabel)} de {dossier.person.fullname}
       </h1>
       {/* Pas de fil d'Ariane ici : react-dsfr nomme « Accueil » le lien de tête, quand la barre de
           navigation appelle la même destination « Mon espace ». Deux noms pour un endroit, sur le

@@ -5,10 +5,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ComplementsDesModelesLibres } from "@/app/modeles/ComplementsDesModelesLibres";
 import { Editeur } from "@/app/modeles/Editeur";
 import { EtapeDeclaree } from "@/app/modeles/EtapeDeclaree";
 import {
   autorisationsDeLIncubateur,
+  complementsDuProprietaire,
   etapesNeutralisees,
   MOMENTS,
   modelesDuProprietaire,
@@ -58,16 +60,18 @@ export default async function ModeleDeStartupPage({ params }: Props) {
     notFound();
   }
 
-  const [startup, modeles, incubateur, autorise, declarees, responsables] = await Promise.all([
-    prisma.startup.findUnique({ where: { ghid }, select: SELECTION_EN_TETE }),
-    modelesDuProprietaire(ghid),
-    modelesDuProprietaire(CLE_INCUBATEUR),
-    autorisationsDeLIncubateur(),
-    etapesDeclareesPourLaStartup(ghid),
-    responsablesEmployes(),
-  ]);
+  const [startup, modeles, complements, incubateur, autorise, declarees, responsables] =
+    await Promise.all([
+      prisma.startup.findUnique({ where: { ghid }, select: SELECTION_EN_TETE }),
+      modelesDuProprietaire(ghid),
+      complementsDuProprietaire(ghid),
+      modelesDuProprietaire(CLE_INCUBATEUR),
+      autorisationsDeLIncubateur(),
+      etapesDeclareesPourLaStartup(ghid),
+      responsablesEmployes(),
+    ]);
 
-  const declare = modeles.some((modele) => modele.existe);
+  const declare = [...modeles, ...complements].some(({ existe }) => existe);
 
   // Une startup inconnue qui ne porte aucun modèle n'a rien à éditer. Celle qui en
   // porte un garde sa page : c'est là qu'on répare un modèle posé sur un identifiant
@@ -200,13 +204,20 @@ export default async function ModeleDeStartupPage({ params }: Props) {
             ))}
             <Editeur
               proprietaire={ghid}
-              moment={moment}
+              modele={moment}
               etapes={modele?.etapes ?? []}
               responsables={responsables}
             />
           </section>
         );
       })}
+
+      <ComplementsDesModelesLibres
+        proprietaire={ghid}
+        complements={complements}
+        responsables={responsables}
+        soumisALAutorisation
+      />
     </main>
   );
 }

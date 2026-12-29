@@ -4,7 +4,7 @@ import { Table } from "@codegouvfr/react-dsfr/Table";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { LIBELLE_DOSSIER, LIBELLE_ETAT_DOSSIER, PLAN_A_CONFIRMER } from "@/core/libelle-dossier";
+import { LIBELLE_ETAT_DOSSIER, nomDuDossier, PLAN_A_CONFIRMER } from "@/core/libelle-dossier";
 import { chargerMesComptes } from "@/lib/espace-perso";
 import { dossiersOuvertsPour } from "@/lib/participation";
 import { policy } from "@/lib/policy";
@@ -55,14 +55,14 @@ export default async function MonEspacePage() {
         </p>
       ) : (
         <Table
-          headers={["Personne concernée", "Arrivée ou départ", "État", "Accès jusqu'au"]}
+          headers={["Personne concernée", "Dossier", "État", "Accès jusqu'au"]}
           data={dossiers.map((dossier) => [
             // Vers la route du participant et non vers celle du dossier, qui le
             // renverrait ici : ce ne sont pas deux vues du même écran.
             <Link key={dossier.id} href={`/moi/dossiers/${dossier.id}`}>
               {dossier.porteur}
             </Link>,
-            LIBELLE_DOSSIER[dossier.sens].nom,
+            nomDuDossier(dossier.sens, dossier.modele),
             dossier.planAConfirmer
               ? `${LIBELLE_ETAT_DOSSIER[dossier.etat]}, ${PLAN_A_CONFIRMER}`
               : LIBELLE_ETAT_DOSSIER[dossier.etat],

@@ -14,8 +14,8 @@ import {
 } from "@/core/dossier";
 import {
   attendSaConfirmation,
-  LIBELLE_DOSSIER,
   LIBELLE_ETAT_DOSSIER,
+  nomDuDossier,
   PLAN_A_CONFIRMER,
 } from "@/core/libelle-dossier";
 import { prisma } from "@/lib/db";
@@ -43,6 +43,7 @@ export default async function DossiersPage() {
     select: {
       id: true,
       kind: true,
+      templateLabel: true,
       state: true,
       firstSignalAt: true,
       person: { select: { username: true, fullname: true } },
@@ -59,7 +60,7 @@ export default async function DossiersPage() {
     const etapes = dernier?.steps ?? [];
     return {
       id: dossier.id,
-      sens: dossier.kind,
+      nom: nomDuDossier(dossier.kind, dossier.templateLabel),
       state: dossier.state,
       firstSignalAt: dossier.firstSignalAt,
       person: dossier.person,
@@ -84,14 +85,14 @@ export default async function DossiersPage() {
 
   const tableau = (rangs: typeof lignes) => (
     <Table
-      headers={["Personne", "Sens", "État", "Ouvert le", "Étapes"]}
+      headers={["Personne", "Dossier", "État", "Ouvert le", "Étapes"]}
       data={rangs.map((ligne) => [
         <span key="p">
           <Link href={`/dossiers/${ligne.id}`}>{ligne.person.fullname}</Link>
           <br />
           <span className={fr.cx("fr-text--sm")}>{ligne.person.username}</span>
         </span>,
-        LIBELLE_DOSSIER[ligne.sens].nom,
+        ligne.nom,
         <span key="e">
           <Badge severity={SEVERITE[ligne.state]} small noIcon>
             {LIBELLE_ETAT_DOSSIER[ligne.state]}

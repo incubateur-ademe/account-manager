@@ -182,7 +182,10 @@ async function inventaireDe(
         where: { personId },
         select: { id: true, kind: true, dedupKey: true },
       }),
-      prisma.accessCase.findMany({ where: { personId }, select: { id: true, state: true } }),
+      prisma.accessCase.findMany({
+        where: { personId },
+        select: { id: true, state: true, kind: true, templateId: true },
+      }),
       // Révoquées comprises : une participation morte trace ce que quelqu'un a décidé,
       // et la cascade de la suppression finale ne fait pas ce tri.
       prisma.caseParticipation.findMany({
@@ -211,6 +214,8 @@ async function inventaireDe(
     constats,
     dossiers: dossiers.map((dossier) => ({
       id: dossier.id,
+      sens: dossier.kind,
+      templateId: dossier.templateId,
       vivant: dossierVivant(dossier.state),
     })),
     participations,

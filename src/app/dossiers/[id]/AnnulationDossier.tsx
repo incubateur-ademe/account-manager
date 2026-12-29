@@ -3,7 +3,7 @@
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { useActionState } from "react";
-import type { SensDossier } from "@/core/dossier";
+import type { GenreDossier } from "@/core/dossier";
 import { LIBELLE_DOSSIER } from "@/core/libelle-dossier";
 import { useFermetureApresSucces } from "@/ui/modale";
 import { messageObligatoire } from "@/ui/validation";
@@ -22,7 +22,7 @@ export function AnnulationDossier({
   onSucces,
 }: {
   dossierId: string;
-  sens: SensDossier;
+  sens: GenreDossier;
   /**
    * Monté même quand il ne se montre pas : c'est son effet de fermeture qui referme
    * la modale, et il doit survivre à la revalidation qui suit l'annulation.

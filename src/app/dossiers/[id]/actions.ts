@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { jourSaisi } from "@/core/derogation";
-import type { Acteur, EtatEtape, EtatValidation, SensDossier } from "@/core/dossier";
+import type { Acteur, EtatEtape, EtatValidation } from "@/core/dossier";
 import {
   dossierVivant,
   ETATS_POINTABLES,
@@ -25,9 +25,12 @@ import {
 } from "@/core/dossier";
 import { ancrageLu, intentionDUnGeste } from "@/core/geste";
 import {
+  CONSTAT_DU_SENS,
   LIBELLE_DOSSIER,
   REFUS_CONSTAT_SUR_UN_NEUTRE,
   REFUS_DATE_D_ARRIVEE,
+  REFUS_MODELE_SUPPRIME,
+  REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
 } from "@/core/libelle-dossier";
 import { lireSaisieFigee } from "@/core/modele-plan";
 import { peremptionDuPlan } from "@/core/plan";
@@ -42,6 +45,8 @@ import {
   enregistrerPlan,
   lecturesConfirmees,
   messageDeRefus,
+  modeleDuDossier,
+  modeleSupprime,
   type PlanCalcule,
   reposerLEtatDuPlan,
 } from "@/lib/dossier";
@@ -49,9 +54,11 @@ import { executerPlan, type ResultatDExecution } from "@/lib/execution";
 import {
   calculerGeste,
   conditionDAncrage,
+  conditionDeConfirmation,
   departOuvertSur,
   REFUS_DEPART_OUVERT,
   REFUS_INTENTION_ILLISIBLE,
+  REFUS_MODELE_PENDANT_UN_DEPART,
 } from "@/lib/geste";
 import { droitDeParticiper } from "@/lib/participation";
 import { requireOperateur, requireUtilisateur, type Utilisateur } from "@/lib/session";
@@ -74,17 +81,6 @@ const POINTAGES: Record<string, EtatEtape> = {
   "deja-present": "ALREADY_PRESENT",
   ignoree: "SKIPPED",
   echec: "FAILED",
-};
-
-/**
- * Le constat qu'un autre est passé avant, et il n'y en a qu'un par sens. Le refus
- * n'est pas cosmétique : consigner « déjà absent » sous une étape d'octroi ferait
- * dire au journal l'inverse de ce qui a été constaté, et l'écran le relirait ainsi
- * dans deux ans.
- */
-const CONSTAT_DU_SENS: Record<SensDossier, EtatEtape> = {
-  ONBOARDING: "ALREADY_PRESENT",
-  OFFBOARDING: "ALREADY_ABSENT",
 };
 
 const VERDICTS: Record<string, "ACCEPTED" | "REFUSED"> = {
@@ -195,6 +191,9 @@ async function planDuDossier(planId: string) {
           kind: true,
           state: true,
           profileKeys: true,
+          templateId: true,
+          leftStartup: true,
+          joinedStartup: true,
           person: { select: { id: true, username: true } },
         },
       },
@@ -243,12 +242,19 @@ export async function confirmerPlan(
   let actuel: PlanCalcule;
 
   if (ancrage.sorte === "dossier") {
+    if (modeleSupprime(ancrage.dossier)) {
+      return { erreur: REFUS_MODELE_SUPPRIME };
+    }
+
     actuel = await calculerPlan(
       ancrage.dossier.kind,
       ancrage.dossier.person.id,
       ancrage.dossier.person.username,
       maintenant,
       profilsDeLaPolitique(ancrage.dossier.profileKeys),
+      undefined,
+      undefined,
+      modeleDuDossier(ancrage.dossier),
     );
   } else {
     // Lue avant le calcul et non dedans : `parse` y levait, et la lecture d'une colonne
@@ -275,6 +281,9 @@ export async function confirmerPlan(
   if (ancrage.sorte === "dossier") {
     if (!dossierVivant(ancrage.dossier.state)) {
       return { erreur: "Ce dossier n'est plus ouvert." };
+    }
+    if (ancrage.dossier.kind === "CUSTOM" && (await departOuvertSur(ancrage.dossier.person.id))) {
+      return { erreur: REFUS_MODELE_PENDANT_UN_DEPART };
     }
   } else if (await departOuvertSur(ancrage.sujet.id)) {
     return { erreur: REFUS_DEPART_OUVERT };
@@ -316,7 +325,7 @@ export async function confirmerPlan(
           where: {
             id: plan.id,
             state: "DRAFT",
-            ...conditionDAncrage(plan.accessCaseId),
+            ...conditionDeConfirmation(plan.accessCaseId),
           },
           data: {
             // Déduit et non posé : un brouillon issu d'une reprise peut arriver entièrement
@@ -466,8 +475,8 @@ export async function pointerEtape(
     if (sens === null) {
       return { erreur: REFUS_CONSTAT_SUR_UN_NEUTRE };
     }
-    if (nouvelEtat !== CONSTAT_DU_SENS[sens]) {
-      return { erreur: LIBELLE_DOSSIER[sens].constat.refus };
+    if (nouvelEtat !== POINTAGES[CONSTAT_DU_SENS[sens].valeur]) {
+      return { erreur: CONSTAT_DU_SENS[sens].refus };
     }
   }
 
@@ -1113,11 +1122,28 @@ export async function recalculerPlan(
   const maintenant = new Date();
   const { person } = plan.accessCase;
   const profils = profilsDeLaPolitique(plan.accessCase.profileKeys);
-  const actuel = await calculerPlan(sens, person.id, person.username, maintenant, profils);
 
   if (!dossierVivant(plan.accessCase.state)) {
     return { erreur: "Ce dossier n'est plus ouvert." };
   }
+  if (modeleSupprime(plan.accessCase)) {
+    return {
+      erreur:
+        plan.confirmedAt === null ? REFUS_MODELE_SUPPRIME : REFUS_MODELE_SUPPRIME_PLAN_CONFIRME,
+    };
+  }
+
+  const modele = modeleDuDossier(plan.accessCase);
+  const actuel = await calculerPlan(
+    sens,
+    person.id,
+    person.username,
+    maintenant,
+    profils,
+    undefined,
+    undefined,
+    modele,
+  );
 
   // Le recalcul est le seul chemin qui réécrive un plan : un profil devenu invalide
   // depuis l'ouverture s'y dit ici, sous le formulaire, plutôt qu'au milieu de la
@@ -1139,6 +1165,7 @@ export async function recalculerPlan(
           profils,
           plan.confirmedAt,
           lecturesConfirmees(plan.confirmedReads),
+          modele,
         );
 
   const peremption = peremptionDuPlan(plan, temoin.empreinte, maintenant);

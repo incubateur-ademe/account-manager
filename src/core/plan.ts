@@ -298,7 +298,7 @@ export function exigerDesCombinaisonsValides(etapes: readonly PlannedStep[]): vo
  */
 const TIERS_EXECUTES: readonly Tier[] = ["auto"];
 
-export function estExecutable(etape: PlannedStep): boolean {
+export function estExecutable(etape: Pick<PlannedStep, "tier">): boolean {
   return TIERS_EXECUTES.includes(etape.tier);
 }
 
@@ -327,7 +327,7 @@ export interface Masse {
  * vague n'en est pas une : celle-là est une propriété de la règle, vraie quel que soit
  * le parc, donc elle reste dans le noyau ; celle-ci se règle comme `maxScopeDrop`.
  */
-export function masseDuPlan(etapes: readonly PlannedStep[], seuil: number): Masse {
+export function masseDuPlan(etapes: readonly Pick<PlannedStep, "tier">[], seuil: number): Masse {
   const executables = etapes.filter(estExecutable).length;
   return { executables, seuil, depasse: executables > seuil };
 }

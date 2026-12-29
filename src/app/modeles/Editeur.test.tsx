@@ -25,7 +25,7 @@ const { Editeur } = await import("@/app/modeles/Editeur");
 afterEach(cleanup);
 
 function monterLeFormulaireDAjout() {
-  render(<Editeur proprietaire="incubateur" moment="ONBOARDING" etapes={[]} />);
+  render(<Editeur proprietaire="incubateur" modele="ONBOARDING" etapes={[]} />);
 
   return {
     acteur: screen.getByLabelText(/Qui fait cette étape/) as HTMLSelectElement,
@@ -218,7 +218,7 @@ describe("L'éditeur d'un modèle de plan", () => {
 
     // Given le modèle de départ : une étape y retire un accès tant que personne ne dit
     // autre chose.
-    render(<Editeur proprietaire="incubateur" moment="OFFBOARDING" etapes={[]} />);
+    render(<Editeur proprietaire="incubateur" modele="OFFBOARDING" etapes={[]} />);
     expect(sens().value).toBe("EXIT");
     cleanup();
 
@@ -269,7 +269,7 @@ describe("L'éditeur d'un modèle de plan", () => {
     render(
       <Editeur
         proprietaire="incubateur"
-        moment="ONBOARDING"
+        modele="ONBOARDING"
         etapes={[
           {
             id: "etp-1",

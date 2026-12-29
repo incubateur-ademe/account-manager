@@ -32,4 +32,5 @@ export function sensDUneEtape(capability: string): SensDossier | null {
 export const SENS_DU_MODELE: Record<TemplateKind, StepDirection> = {
   ONBOARDING: "ENTRY",
   OFFBOARDING: "EXIT",
+  CUSTOM: "NEUTRAL",
 };

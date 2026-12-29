@@ -16,6 +16,12 @@ export type EtatDossier = "WATCH" | "CANDIDATE" | "CONFIRMED" | "CANCELLED" | "D
 export type SensDossier = "ONBOARDING" | "OFFBOARDING";
 
 /**
+ * Le genre d'un dossier. Un dossier `CUSTOM` applique un modèle libre et ne porte aucun
+ * sens : ses étapes portent chacune le leur.
+ */
+export type GenreDossier = SensDossier | "CUSTOM";
+
+/**
  * Le mouvement qui défait celui-ci. Un dictionnaire exhaustif plutôt qu'un ternaire :
  * le jour où un troisième sens existe, le typecheck tombe ici au lieu de rendre
  * silencieusement le mauvais opposé.
@@ -479,12 +485,13 @@ export function dossierSoldable(etatPlan: EtatPlan): boolean {
  * qui dit qu'on soupçonne un départ sans l'avoir tranché. Personne ne soupçonne une
  * arrivée : ou bien on la prépare, ou bien il n'y a pas de dossier.
  */
-const ADMIS: Record<SensDossier, readonly EtatDossier[]> = {
+const ADMIS: Record<GenreDossier, readonly EtatDossier[]> = {
   ONBOARDING: ["CONFIRMED", "CANCELLED", "DONE"],
   OFFBOARDING: ["WATCH", "CANDIDATE", "CONFIRMED", "CANCELLED", "DONE"],
+  CUSTOM: ["CONFIRMED", "CANCELLED", "DONE"],
 };
 
-export function etatsAdmis(sens: SensDossier): readonly EtatDossier[] {
+export function etatsAdmis(sens: GenreDossier): readonly EtatDossier[] {
   return ADMIS[sens];
 }
 
@@ -493,24 +500,26 @@ export function etatsAdmis(sens: SensDossier): readonly EtatDossier[] {
  * puisque l'ouvrir est déjà la décision. Un départ naît candidat : l'ouvrir dit
  * qu'on s'en occupe, le confirmer dit qu'on répond de la liste.
  */
-const NAISSANCE: Record<SensDossier, EtatDossier> = {
+const NAISSANCE: Record<GenreDossier, EtatDossier> = {
   ONBOARDING: "CONFIRMED",
   OFFBOARDING: "CANDIDATE",
+  CUSTOM: "CONFIRMED",
 };
 
-export function etatDeNaissance(sens: SensDossier): EtatDossier {
+export function etatDeNaissance(sens: GenreDossier): EtatDossier {
   return NAISSANCE[sens];
 }
 
-export function peutOuvrir(sens: SensDossier, etat: EtatDossier): Verdict {
+const ETAT_IMPOSSIBLE: Record<GenreDossier, string> = {
+  ONBOARDING:
+    "Une arrivée ne se met ni en veille ni en soupçon. Elle se prépare ou elle n'existe pas.",
+  OFFBOARDING: "Cet état n'existe pas pour un départ.",
+  CUSTOM: "Un modèle appliqué ne se met ni en veille ni en soupçon.",
+};
+
+export function peutOuvrir(sens: GenreDossier, etat: EtatDossier): Verdict {
   if (!etatsAdmis(sens).includes(etat)) {
-    return {
-      possible: false,
-      raison:
-        sens === "ONBOARDING"
-          ? "Une arrivée ne se met ni en veille ni en soupçon. Elle se prépare ou elle n'existe pas."
-          : "Cet état n'existe pas pour un départ.",
-    };
+    return { possible: false, raison: ETAT_IMPOSSIBLE[sens] };
   }
   if (!dossierVivant(etat)) {
     return { possible: false, raison: "Un dossier ne s'ouvre pas déjà clos." };
@@ -596,13 +605,14 @@ export function peutAnnuler(
  * l'action, dont celui qui parlait d'accès restés ouverts sur un dossier annulé, où
  * il n'y en avait aucun.
  */
-const ETAPES_NON_SOLDEES: Record<SensDossier, string> = {
+const ETAPES_NON_SOLDEES: Record<GenreDossier, string> = {
+  CUSTOM: "Toutes les étapes ne sont pas soldées.",
   ONBOARDING: "Toutes les étapes ne sont pas soldées. Des accès n'ont pas été donnés.",
   OFFBOARDING: "Toutes les étapes ne sont pas soldées. Des accès restent ouverts.",
 };
 
 export function peutClore(
-  sens: SensDossier,
+  sens: GenreDossier,
   dossier: EtatDossier,
   plan: EtatPlan | null,
   etapes: number,

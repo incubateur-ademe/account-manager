@@ -141,11 +141,14 @@ vi.mock("@/lib/dossier", () => ({
       refus: [],
     }),
   lecturesConfirmees: () => undefined,
+  modeleDuDossier: () => undefined,
+  modeleSupprime: () => false,
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
     accessCase: {
+      findMany: () => Promise.resolve([]),
       findUnique: ({ where }: { where: { id: string } }) =>
         Promise.resolve(
           where.id === "dossier-du-depart"
@@ -157,6 +160,10 @@ vi.mock("@/lib/db", () => ({
                 effectiveDate: base.dateDEffet,
                 firstSignalAt: new Date("2026-03-02T08:30:00Z"),
                 profileKeys: [],
+                templateId: null,
+                templateLabel: null,
+                leftStartup: null,
+                joinedStartup: null,
                 person: {
                   id: "personne-camille",
                   username: PORTEUR,

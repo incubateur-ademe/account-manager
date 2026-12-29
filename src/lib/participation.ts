@@ -1,4 +1,4 @@
-import type { EtatDossier, EtatPlan, SensDossier } from "@/core/dossier";
+import type { EtatDossier, EtatPlan, GenreDossier } from "@/core/dossier";
 import { attendSaConfirmation } from "@/core/libelle-dossier";
 import { participationVivante } from "@/core/participation";
 import { prisma } from "@/lib/db";
@@ -51,7 +51,9 @@ export async function aUnDroitVivant(personId: string): Promise<boolean> {
 
 export interface DossierParticipe {
   id: string;
-  sens: SensDossier;
+  sens: GenreDossier;
+  /** Le nom du modèle libre appliqué, nul pour une arrivée ou un départ. */
+  modele: string | null;
   etat: EtatDossier;
   porteur: string;
   expiresAt: Date;
@@ -76,6 +78,7 @@ export async function dossiersOuvertsPour(personId: string | null): Promise<Doss
         select: {
           id: true,
           kind: true,
+          templateLabel: true,
           state: true,
           person: { select: { fullname: true } },
           plans: {
@@ -93,6 +96,7 @@ export async function dossiersOuvertsPour(personId: string | null): Promise<Doss
     .map((droit) => ({
       id: droit.accessCase.id,
       sens: droit.accessCase.kind,
+      modele: droit.accessCase.templateLabel,
       etat: droit.accessCase.state,
       porteur: droit.accessCase.person.fullname,
       expiresAt: droit.expiresAt,

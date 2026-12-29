@@ -85,7 +85,8 @@ startup.
 
 Le complément d'un modèle libre désigne le modèle qu'il complète, par un champ `extendsId`. Un
 propriétaire a au plus un complément par modèle libre. Supprimer le modèle supprime ses compléments, et
-l'écran les compte avant de confirmer.
+l'écran les compte avant de confirmer. La suppression se refuse tant qu'un dossier repris attend la
+confirmation de son nouveau plan, faute de quoi ce dossier ne pourrait ni se confirmer ni s'annuler.
 
 `startupsMayExtend` se règle sur chaque modèle, fermé par défaut.
 

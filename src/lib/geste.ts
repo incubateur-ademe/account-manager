@@ -69,6 +69,10 @@ export async function calculerGeste(
 export const REFUS_DEPART_OUVERT =
   "Un départ est ouvert sur cette personne. Ouvrir un accès maintenant déplacerait l'empreinte de son plan, et un plan de départ déjà confirmé n'a plus de recalcul pour rattraper cet écart. Soldez ce départ, ou annulez-le, puis reprenez ce geste.";
 
+/** Le même refus pour un dossier qui applique un modèle libre, sur les trois gestes. */
+export const REFUS_MODELE_PENDANT_UN_DEPART =
+  "Un départ est ouvert sur cette personne. Terminez ce départ ou annulez-le, puis recommencez.";
+
 /**
  * Le message d'une intention gelée qu'on ne sait plus relire.
  *
@@ -111,6 +115,35 @@ export function conditionDAncrage(accessCaseId: string | null): Prisma.PlanWhere
         },
       }
     : { accessCase: { state: { in: [...ETATS_VIVANTS] } } };
+}
+
+/**
+ * Ce qu'exige en plus la confirmation d'un plan de dossier.
+ *
+ * Un dossier libre ne se confirme pas pendant un départ. Son pointage à la main reste
+ * permis, et c'est pourquoi cette condition ne vit pas dans `conditionDAncrage`, que le
+ * pointage et la validation partagent.
+ */
+export function conditionDeConfirmation(accessCaseId: string | null): Prisma.PlanWhereInput {
+  if (accessCaseId === null) {
+    return conditionDAncrage(null);
+  }
+
+  return {
+    accessCase: {
+      state: { in: [...ETATS_VIVANTS] },
+      OR: [
+        { kind: { not: "CUSTOM" } },
+        {
+          person: {
+            accessCases: {
+              none: { kind: "OFFBOARDING", state: { in: [...ETATS_VIVANTS] } },
+            },
+          },
+        },
+      ],
+    },
+  };
 }
 
 /**
