@@ -1,11 +1,12 @@
 import { CONNECTEURS } from "@/connectors";
+import { accesRetireLu } from "@/core/acces-retire";
 import {
   arriveeMassive,
   chuteExcessive,
   FOURNISSEUR_PERIMETRE,
   REFUS_DE_VAGUE,
 } from "@/core/collecte";
-import { designe } from "@/core/connector";
+import { designe, type RessourceNommee } from "@/core/connector";
 import {
   type AccesAccorde,
   type ActionDeclaree,
@@ -490,11 +491,11 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
       identities: {
         select: {
           provider: true,
+          externalId: true,
           vanishedAt: true,
           grants: {
             select: {
               vanishedAt: true,
-              firstSeenAt: true,
               role: true,
               resource: { select: { externalId: true, label: true } },
             },
@@ -559,13 +560,13 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
     { plan, systemKey }: (typeof etapes)[number],
     sens: SensDossier,
     { username, identities }: (typeof etapes)[number]["plan"]["subject"] & {},
-    visee: { ressource: string } | null,
+    cible: CibleDUnRetrait | null,
   ): Date | null => {
     const quittee =
-      visee &&
+      cible &&
       identities
         .flatMap(({ provider, grants }) => (provider === systemKey ? grants : []))
-        .find(({ resource }) => resource.externalId === visee.ressource)?.resource;
+        .find(({ resource }) => designe(cible.ressource, resource))?.resource;
 
     return etapes
       .filter((autre) => {
@@ -579,7 +580,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
         ) {
           return false;
         }
-        const ouvert = visee && accesOuvertPar(autre);
+        const ouvert = cible && accesOuvertPar(autre);
         return !ouvert || (quittee != null && designe(ouvert.ressource, quittee));
       })
       .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
@@ -596,7 +597,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
 
     const declareeLe = etape.executedAt;
     const personne = ancrage.sorte === "dossier" ? ancrage.dossier.person : ancrage.sujet;
-    const visee = sens === "OFFBOARDING" ? accesVise(etape.params) : null;
+    const cible = sens === "OFFBOARDING" ? cibleDuRetrait(etape) : null;
 
     declarees.push({
       label: etape.label,
@@ -614,25 +615,23 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
           executions[sensOppose(sens)].get(personne.username),
           etape.plan.accessCaseId,
         ),
-        inverseeParUnModele(etape, sens, personne, visee),
+        inverseeParUnModele(etape, sens, personne, cible),
       ),
       compteToujoursLa: personne.identities.some(
         (identite) =>
           identite.provider === etape.systemKey &&
           identite.vanishedAt === null &&
-          (visee === null
+          (cible === null
             ? tientUnAcces(
                 identite.provider,
                 identite.grants.some(({ vanishedAt }) => vanishedAt === null),
                 relevants,
               )
             : identite.grants.some(
-                ({ vanishedAt, firstSeenAt, role, resource }) =>
+                ({ vanishedAt, role, resource }) =>
                   vanishedAt === null &&
-                  resource.externalId === visee.ressource &&
-                  // Un rôle apparu après le geste est l'accès visé, seulement rétrogradé. Un
-                  // autre rôle déjà là au moment du geste a été gardé par choix.
-                  (role === visee.role || firstSeenAt > declareeLe),
+                  designe(cible.ressource, resource) &&
+                  (cible.acces === null || dementLeRetrait(cible.acces, identite.externalId, role)),
               )),
       ),
       relueLe: relectures.get(etape.systemKey) ?? null,
@@ -804,7 +803,6 @@ async function systemesQuiRelevent(): Promise<ReadonlySet<string>> {
   return new Set(lus.map(({ provider }) => provider));
 }
 
-/** L'accès précis qu'un retrait vise, tel que `retraitsDuModele` l'écrit. */
 function parametresLus(params: unknown): Record<string, unknown> {
   return typeof params === "object" && params !== null ? (params as Record<string, unknown>) : {};
 }
@@ -820,14 +818,40 @@ function laPlusRecente(une: Date | null, autre: Date | null): Date | null {
   return une === null || (autre !== null && une < autre) ? autre : une;
 }
 
-function accesVise(params: unknown): { ressource: string; role: string } | null {
-  if (typeof params !== "object" || params === null) {
-    return null;
+interface CibleDUnRetrait {
+  ressource: RessourceNommee;
+  /** L'accès précis, quand le retrait n'en vise qu'un. Un départ coupe tous ceux de la ressource. */
+  acces: { compte: string; role: string; gardes: readonly string[] } | null;
+}
+
+/** La ressource qu'un retrait vise. Nulle, il porte sur tout le système. */
+function cibleDuRetrait(etape: {
+  systemKey: string;
+  action: string;
+  params: unknown;
+}): CibleDUnRetrait | null {
+  const params = parametresLus(etape.params);
+  const vise = accesRetireLu(params);
+  if (vise) {
+    const { ressource, ...acces } = vise;
+    return { ressource: { externalId: ressource }, acces };
   }
-  const { ressource, roleRetire } = params as Record<string, unknown>;
-  return typeof ressource === "string" && typeof roleRetire === "string"
-    ? { ressource, role: roleRetire }
-    : null;
+  const ressource = CONNECTEURS.find(
+    ({ contract }) => contract.key === etape.systemKey,
+  )?.ressourceDuRetrait?.({ action: etape.action, params });
+  return ressource ? { ressource, acces: null } : null;
+}
+
+/**
+ * Un rôle que le compte ne tenait pas au calcul du retrait est l'accès visé, seulement
+ * rétrogradé. Un rôle qu'il tenait déjà a été gardé par choix.
+ */
+function dementLeRetrait(
+  { compte, role: retire, gardes }: NonNullable<CibleDUnRetrait["acces"]>,
+  externalId: string,
+  role: string,
+): boolean {
+  return externalId === compte && (role === retire || !gardes.includes(role));
 }
 
 function tientUnAcces(

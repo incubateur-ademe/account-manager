@@ -680,6 +680,14 @@ export interface Connector {
    */
   accesDeLOctroi?: (step: Pick<PlannedStep, "action" | "params">) => AccesDUnOctroi | undefined;
 
+  /**
+   * La ressource qu'une étape de départ coupe à elle seule, quand le départ en compte une par
+   * ressource. Absente, ou `undefined` pour une étape, le retrait se juge sur tout le système.
+   */
+  ressourceDuRetrait?: (
+    step: Pick<PlannedStep, "action" | "params">,
+  ) => RessourceNommee | undefined;
+
   /** Séparé de execute pour que le socle traite ALREADY_ABSENT, ALREADY_PRESENT et STALE de façon uniforme, sans que chaque connecteur ait à le savoir. */
   precheck?: (step: PlannedStep, ctx: RunContext) => Promise<PrecheckResult>;
 

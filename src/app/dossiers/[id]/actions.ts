@@ -290,6 +290,10 @@ export async function confirmerPlan(
     return { erreur: REFUS_DEPART_OUVERT };
   }
 
+  if (actuel.refus.length > 0) {
+    return { erreur: messageDeRefus(actuel.refus) };
+  }
+
   const verdict = peutConfirmer(
     plan.state,
     peremptionDuPlan(plan, actuel.empreinte, maintenant),

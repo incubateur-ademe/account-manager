@@ -490,6 +490,18 @@ async function completionRefusee(
   return incubateur?.startupsMayExtend === true ? null : refus(refusDeCompletion(vise));
 }
 
+const ENUMERATION = new Intl.ListFormat("fr", { type: "conjunction" });
+
+/** Ce que le plan ne reprend pas quand l'étape vient d'un connecteur. */
+const REGLAGES_SANS_EFFET_SUR_UN_ACCES: readonly [string, (etape: EtapeValidee) => boolean][] = [
+  ["la marche à suivre", ({ marcheASuivre }) => marcheASuivre !== null],
+  ["le lien", ({ lien }) => lien !== null],
+  ["la valeur à saisir", ({ saisie }) => saisie !== null],
+  ["le délai", ({ delai }) => delai !== null],
+  ["le responsable", ({ responsable }) => responsable !== null],
+  ["la nature", ({ nature }) => nature !== "ACTION"],
+];
+
 /**
  * Le refus opposé à l'accès d'une étape, ou rien. Le scope se vérifie ici pour que l'erreur
  * se lise sur l'écran qui l'a écrite, et de nouveau à chaque calcul de plan.
@@ -497,8 +509,10 @@ async function completionRefusee(
 function accesRefuse(
   proprietaire: string,
   vise: Vise,
-  { acces, sens, titre, cle, acteur, controleur }: EtapeValidee,
+  etape: EtapeValidee,
 ): ResultatDEcriture | null {
+  const { acces, sens, titre, cle, acteur, controleur } = etape;
+
   if (acces === null) {
     return null;
   }
@@ -517,6 +531,15 @@ function accesRefuse(
   if (acteur !== "OPERATOR" || controleur !== null) {
     return refus(
       "Une étape qui porte un accès revient à un opérateur, sans contrôleur. Changez l'acteur et retirez le contrôleur, ou retirez l'accès.",
+    );
+  }
+
+  const perdus = REGLAGES_SANS_EFFET_SUR_UN_ACCES.filter(([, porte]) => porte(etape)).map(
+    ([nom]) => nom,
+  );
+  if (perdus.length > 0) {
+    return refus(
+      `Le plan ne reprend pas ces réglages d'une étape qui porte un accès : ${ENUMERATION.format(perdus)}. Laissez-les à leur valeur par défaut, ou retirez l'accès.`,
     );
   }
 

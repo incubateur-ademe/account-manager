@@ -1,5 +1,6 @@
 import { CONNECTEURS } from "@/connectors";
 import { type EtapeAAcces, retraitCouvert } from "@/core/acces-modele";
+import { accesRetireEcrit } from "@/core/acces-retire";
 import { designe, type ObservedAccess, type PlannedStep, type SubjectRef } from "@/core/connector";
 import type { RefusDOctroi } from "@/core/octroi";
 import { autoriseUneRevocation } from "@/core/rapprochement";
@@ -38,6 +39,13 @@ function retraitSansVoie(
       doneWhen: `Le compte ${compte} n'a plus le rôle « ${acces.role} » sur ${ressource}.`,
     },
   };
+}
+
+function surLaMemeRessource<Acces extends { resource: { externalId: string } }>(
+  acces: readonly Acces[],
+  ressource: { externalId: string },
+): Acces[] {
+  return acces.filter(({ resource }) => resource.externalId === ressource.externalId);
 }
 
 interface AccesRetire {
@@ -92,6 +100,12 @@ export async function retraitsDuModele(
             externalId: true,
             handle: true,
             matchMethod: true,
+            grants: {
+              // Les seuls lus d'abord : un rôle apparu depuis la confirmation changerait
+              // l'empreinte, et bloquerait la suite du plan.
+              where: lus ? { id: { in: [...lus.acces] } } : { vanishedAt: null },
+              select: { id: true, role: true, resource: { select: { externalId: true } } },
+            },
           },
         },
       },
@@ -132,17 +146,34 @@ export async function retraitsDuModele(
               ),
             ];
 
-      // L'accès visé, dans les termes du relevé : la collecte démentira ce retrait en le
-      // cherchant, et ce qu'un connecteur nomme dans ses propres paramètres n'y suffit pas.
+      const rolesGardes = surLaMemeRessource(externalIdentity.grants, resource)
+        .map((autre) => autre.role)
+        .filter((autre) => autre !== role);
+
       return voulues.map((etape) => ({
         ...etape,
         idempotencyKey: `${etape.idempotencyKey}:${externalIdentity.externalId}`,
-        params: { ...etape.params, ressource: resource.externalId, roleRetire: role },
+        params: {
+          ...etape.params,
+          ...accesRetireEcrit({
+            ressource: resource.externalId,
+            compte: externalIdentity.externalId,
+            role,
+            gardes: rolesGardes,
+          }),
+        },
       }));
     }),
     lus: {
       identites: [...new Set(retenues.map(({ externalIdentity }) => externalIdentity.id))],
-      acces: retenues.map(({ id }) => id),
+      acces: [
+        ...new Set(
+          retenues.flatMap(({ id, resource, externalIdentity }) => [
+            id,
+            ...surLaMemeRessource(externalIdentity.grants, resource).map((autre) => autre.id),
+          ]),
+        ),
+      ],
     },
     vises: retenues.map(({ resource, externalIdentity }) => ({
       systeme: externalIdentity.provider,
@@ -166,9 +197,10 @@ export function ouverturesRetirees(
     const ouvert = CONNECTEURS.find(
       ({ contract }) => contract.key === etape.systemKey,
     )?.accesDeLOctroi?.(etape);
-    const retire =
-      ouvert &&
-      vises.find((vise) => vise.systeme === etape.systemKey && designe(ouvert.ressource, vise));
+    // Un connecteur qui ne nomme pas la ressource ouverte ne permet pas d'écarter la collision.
+    const retire = vises.find(
+      (vise) => vise.systeme === etape.systemKey && (!ouvert || designe(ouvert.ressource, vise)),
+    );
 
     return retire
       ? [

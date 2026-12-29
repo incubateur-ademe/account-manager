@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { accesRetireEcrit } from "@/core/acces-retire";
 import { FOURNISSEUR_PERIMETRE } from "@/core/collecte";
 import { MISE_EN_SERVICE_DES_ARRIVEES } from "@/core/constat";
 import type { Derogation } from "@/core/derogation";
@@ -33,7 +34,7 @@ interface FicheEnBase {
   /** Les systèmes où un compte de la personne est encore observé. */
   comptes: string[];
   /** Les accès encore vivants, quand le scénario les distingue. */
-  acces?: { provider: string; ressource: string; role: string; vuLe?: Date }[];
+  acces?: { provider: string; ressource: string; role: string; compte?: string }[];
 }
 
 interface EtapeEnBase {
@@ -56,6 +57,20 @@ interface EtapeEnBase {
   /** Par défaut, un seul dossier par type et par personne. */
   dossier?: string;
 }
+
+const COMPTE_PAR_DEFAUT = "compte-1";
+
+/** Une identité par compte nommé dans les accès, ou une seule quand aucun ne l'est. */
+const identitesDe = (fiche: FicheEnBase): { provider: string; externalId: string }[] =>
+  fiche.comptes.flatMap((provider) => {
+    const comptes = (fiche.acces ?? [])
+      .filter((acces) => acces.provider === provider)
+      .map(({ compte }) => compte ?? COMPTE_PAR_DEFAUT);
+    return [...new Set(comptes.length > 0 ? comptes : [COMPTE_PAR_DEFAUT])].map((externalId) => ({
+      provider,
+      externalId,
+    }));
+  });
 
 const capaciteDe = (etape: EtapeEnBase): string =>
   etape.capability ?? (etape.caseKind === "OFFBOARDING" ? "revoke" : "grant");
@@ -223,14 +238,18 @@ vi.mock("@/lib/db", async () => {
               const personne = {
                 username: fiche.username,
                 returnedAt: fiche.returnedAt,
-                identities: fiche.comptes.map((provider) => ({
+                identities: identitesDe(fiche).map(({ provider, externalId: compte }) => ({
                   provider,
+                  externalId: compte,
                   vanishedAt: null,
                   grants: (fiche.acces ?? [])
-                    .filter((acces) => acces.provider === provider)
-                    .map(({ ressource: externalId, role, vuLe }) => ({
+                    .filter(
+                      (acces) =>
+                        acces.provider === provider &&
+                        (acces.compte ?? COMPTE_PAR_DEFAUT) === compte,
+                    )
+                    .map(({ ressource: externalId, role }) => ({
                       vanishedAt: null,
-                      firstSeenAt: vuLe ?? fiche.firstSeenAt,
                       role,
                       resource: { externalId, label: `${externalId}, osc-fr1` },
                     })),
@@ -843,7 +862,15 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
       caseState: "CONFIRMED",
       username: "camille.rivet",
       capability: "revoke",
-      params: { application: "friches", ressource: "app-1", roleRetire: "owner" },
+      params: {
+        application: "friches",
+        ...accesRetireEcrit({
+          ressource: "app-1",
+          compte: COMPTE_PAR_DEFAUT,
+          role: "owner",
+          gardes: ["viewer"],
+        }),
+      },
     });
     base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
     const dementis = () =>
@@ -854,15 +881,21 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
     expect(dementis()).toHaveLength(1);
 
     // When l'application transférée le compte encore comme collaborateur, then le constat reste
-    acces[0] = { ...quittee, role: "collaborator", vuLe: new Date("2026-08-28T01:00:00Z") };
+    acces[0] = { ...quittee, role: "collaborator" };
     await lancer(perimetre(), true);
     expect(dementis()).toHaveLength(1);
 
-    // When il ne lui reste sur elle qu'un rôle qu'il avait déjà avant le retrait, then le
-    // constat se referme, l'autre application restant à lui
-    acces[0] = { ...quittee, role: "collaborator" };
+    // When il ne lui reste sur elle qu'un rôle gardé au moment du retrait, et que son second
+    // compte y tient encore le rôle retiré au premier, then le constat se referme
+    acces[0] = { ...quittee, role: "viewer" };
+    acces.push({ ...quittee, compte: "compte-2" });
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
+
+    // When le premier compte y retrouve le rôle retiré, then le constat se rouvre
+    acces[0] = quittee;
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
   });
 
   it("cesse d'être démenti quand un modèle rouvre le même accès, et lui seul", async () => {
@@ -884,7 +917,15 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
       caseState: "CONFIRMED",
       username: "camille.rivet",
       capability: "revoke",
-      params: { application: "friches", ressource: "friches", roleRetire: "collaborator" },
+      params: {
+        application: "friches",
+        ...accesRetireEcrit({
+          ressource: "friches",
+          compte: COMPTE_PAR_DEFAUT,
+          role: "collaborator",
+          gardes: [],
+        }),
+      },
     };
     base.etapes.push(retrait);
     base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
@@ -908,6 +949,61 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
 
     // When un autre modèle rouvre la même application après, then il se referme
     base.etapes.push(rouvrir("friches", 3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+  });
+  it("tient le démenti d'un départ pour l'application qu'il coupe, réouverture ailleurs comprise", async () => {
+    // Given un départ qui coupe deux applications, dont une seule est encore observée
+    const restant = { provider: "scalingo", ressource: "friches", role: "limited-collaborator" };
+    base.fiches.push({
+      username: "camille.rivet",
+      firstSeenAt: PREMIERE_COLLECTE,
+      returnedAt: null,
+      comptes: ["scalingo"],
+      acces: [restant],
+    });
+    const couper = (application: string): EtapeEnBase => ({
+      label: `Retirer camille.rivet de ${application}`,
+      systemKey: "scalingo",
+      state: "SUCCEEDED",
+      validation: "NONE",
+      executedAt: RETRAIT_DAOUT,
+      caseKind: "OFFBOARDING",
+      caseState: "CONFIRMED",
+      username: "camille.rivet",
+      action: "retirer-des-collaborateurs",
+      params: { application, region: "osc-fr1" },
+    });
+    const rouvrir = (application: string): EtapeEnBase => ({
+      ...couper(application),
+      label: `Inviter camille.rivet sur ${application}`,
+      caseKind: "CUSTOM",
+      dossier: `reprise-${application}`,
+      executedAt: new Date(RETRAIT_DAOUT.getTime() + 3_600_000),
+      capability: "grant",
+      action: "inviter-comme-collaborateur",
+      params: { application, region: "osc-fr1", role: "collaborator" },
+    });
+    base.etapes.push(couper("friches"), couper("annuaire"));
+    base.relectures = [{ provider: "scalingo", startedAt: new Date("2026-08-28T01:00:00Z") }];
+    const dementis = () =>
+      base.constats
+        .filter(({ kind, closedAt }) => kind === "OVERDUE_MANUAL_ACTION" && !closedAt)
+        .map(({ dedupKey }) => dedupKey);
+
+    // When la collecte relit, then seul le retrait de l'application encore tenue est démenti
+    await lancer(perimetre(), true);
+    const [dementi, ...autres] = dementis();
+    expect(dementi).toBeDefined();
+    expect(autres).toEqual([]);
+
+    // When un modèle rouvre l'autre application, then le démenti tient
+    base.etapes.push(rouvrir("annuaire"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([dementi]);
+
+    // When un modèle rouvre celle-ci, then il se referme
+    base.etapes.push(rouvrir("friches"));
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
   });

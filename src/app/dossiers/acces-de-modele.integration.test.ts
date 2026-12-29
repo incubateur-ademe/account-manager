@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleDAccesDeProfil } from "@/core/acces-modele";
 import { CLE_INCUBATEUR } from "@/core/modele-plan";
 import { prisma } from "@/lib/db";
+import { executerPlan } from "@/lib/execution";
 import {
   ajouterEtape,
   basculerAutorisation,
@@ -123,7 +125,7 @@ const etape = (saisie: Partial<EtapeSaisie>): EtapeSaisie => ({
 });
 
 async function modeleLibre(...etapes: Partial<EtapeSaisie>[]): Promise<string> {
-  const cree = await creerModeleLibre("Changer d'équipe");
+  const cree = await creerModeleLibre(`Changer d'équipe ${randomUUID()}`);
   if (!cree.ok) {
     throw new Error(cree.erreur);
   }
@@ -196,6 +198,7 @@ describe("Les accès d'un modèle libre", () => {
       {},
     );
     const rattache = await semerAcces("friche-prod", { rattachee: true });
+    const garde = await semerAcces("friche-prod", { role: "owner" });
     await semerAcces("outil-commun");
     const devine = await semerAcces("friche-devinee", {
       matchMethod: "HEURISTIC",
@@ -221,12 +224,19 @@ describe("Les accès d'un modèle libre", () => {
     expect(retraits[0]).toMatchObject({
       capability: "revoke",
       action: "retirer-des-collaborateurs",
-      params: expect.objectContaining({ ressource: "friche-prod", roleRetire: "collaborator" }),
+      params: expect.objectContaining({
+        ressource: "friche-prod",
+        compteRetire: "us-EMAIL_EXACT",
+        roleRetire: "collaborator",
+        rolesGardes: '["owner"]',
+      }),
     });
     const { id: planId } = await planCourant(dossier);
     expect(await (confirmerPlan as Action)(null, formulaire({ planId }))).toEqual({});
-    expect((await planCourant(dossier)).confirmedReads).toMatchObject({ acces: [rattache] });
-    expect(await prisma.accessGrant.count({ where: { vanishedAt: null } })).toBe(3);
+    expect((await planCourant(dossier)).confirmedReads).toMatchObject({
+      acces: expect.arrayContaining([rattache, garde]),
+    });
+    expect(await prisma.accessGrant.count({ where: { vanishedAt: null } })).toBe(4);
   });
 
   it("retire deux comptes de la même application, et refuse de rouvrir ce qu'il retire", async () => {
@@ -245,6 +255,24 @@ describe("Les accès d'un modèle libre", () => {
     expect(await issueDe({ ...contraire, retrait: membre })).toMatch(
       /^refus: .*le même plan retire l'accès à incubateur-ademe/su,
     );
+
+    // Notion ne nomme pas ce qu'il ouvre : la collision se retient faute de pouvoir l'écarter.
+    const notion = await modeleLibre(
+      {
+        titre: "Ouvrir Notion",
+        sens: "ENTRY",
+        acces: { sens: "ENTRY", systeme: "notion", scope: {} },
+      },
+      {
+        titre: "Fermer Notion",
+        sens: "EXIT",
+        acces: { sens: "EXIT", systeme: "notion" },
+      },
+    );
+    const invite = await semerAcces("espace-de-travail", { provider: "notion" });
+    expect(await issueDe({ modele: notion, choisi: "1", retrait: invite })).toMatch(
+      /^refus: .*le même plan retire l'accès à espace-de-travail/su,
+    );
     expect(await prisma.accessCase.count()).toBe(0);
 
     const dossier = await appliquer({ ...contraire, retrait: comptes });
@@ -254,10 +282,19 @@ describe("Les accès d'un modèle libre", () => {
     expect(new Set(retraits.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(2);
 
     // Le dossier déjà ouvert ne prend pas de nouveaux choix, et il faut le dire.
-    expect(await issueDe({ modele, choisi: "1", retrait: comptes })).toMatch(
-      /^refus: .*déjà ouvert.*n'ont pas été enregistrés/su,
-    );
+    const perdu = /^refus: .*déjà ouvert.*n'ont pas été enregistrés/su;
+    expect(await issueDe({ modele, choisi: "1", retrait: comptes })).toMatch(perdu);
     expect(await prisma.accessCase.count()).toBe(1);
+
+    // Deux envois simultanés : un seul ouvre le dossier, l'autre apprend que ses choix sont perdus.
+    await prisma.accessCase.deleteMany();
+    const issues = await Promise.all(
+      comptes.map((retrait) => issueDe({ modele, choisi: "1", retrait })),
+    );
+    expect(issues.sort()).toEqual([
+      expect.stringMatching(/^\/dossiers\//),
+      expect.stringMatching(perdu),
+    ]);
   });
 
   it("nomme l'étape dont l'accès à risque élevé n'a pas d'échéance", async () => {
@@ -353,6 +390,21 @@ describe("Les accès d'un modèle libre", () => {
 
     const { id } = await planCourant(avec);
     expect(await (confirmerPlan as Action)(null, formulaire({ planId: id }))).toEqual({});
+
+    // Une ouverture devenue refusée ne change pas l'empreinte confirmée, et arrête l'exécution.
+    const sansScope = etape({
+      titre: "Ouvrir une autre organisation",
+      sens: "ENTRY",
+      acces: { sens: "ENTRY", systeme: "github", scope: null },
+    });
+    expect(await ajouterEtape(CLE_INCUBATEUR, { libre: modele }, sansScope)).toEqual({ ok: true });
+    expect(
+      await executerPlan(id, {
+        operateur: { username: "operatrice.exemple", voie: "ESPACE_MEMBRE" },
+        masseConfirmee: true,
+        maintenant: new Date(),
+      }),
+    ).toMatchObject({ refus: expect.stringContaining("aucun périmètre n'a été choisi") });
   });
 
   it("demande le scope laissé à l'application, et le refuse illisible ou vide", async () => {
@@ -381,13 +433,18 @@ describe("Les accès d'un modèle libre", () => {
     );
 
     // Une étape ajoutée depuis laisse son scope ouvert : le recalcul refuse, il ne l'omet pas.
-    await ajouterEtape(
-      CLE_INCUBATEUR,
-      { libre: modele },
-      etape({ sens: "ENTRY", acces: { sens: "ENTRY", systeme: "github", scope: null } }),
-    );
+    const sansScope = etape({
+      titre: "Ouvrir une autre organisation",
+      sens: "ENTRY",
+      acces: { sens: "ENTRY", systeme: "github", scope: null },
+    });
+    expect(await ajouterEtape(CLE_INCUBATEUR, { libre: modele }, sansScope)).toEqual({ ok: true });
     const { id: planId } = await planCourant(dossier);
     expect(await (recalculerPlan as Action)(null, formulaire({ planId }))).toEqual({
+      erreur: expect.stringContaining("aucun périmètre n'a été choisi"),
+    });
+    // L'étape refusée manque au plan sans changer son empreinte : rien d'autre ne l'arrêterait.
+    expect(await (confirmerPlan as Action)(null, formulaire({ planId }))).toEqual({
       erreur: expect.stringContaining("aucun périmètre n'a été choisi"),
     });
   });
@@ -406,6 +463,12 @@ describe("Les accès d'un modèle libre", () => {
       ajouterEtape(CLE_INCUBATEUR, libre, ouvrir("github", { ...MEMBRE, role: "roi" })),
       ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), acteur: "SUBJECT" }),
       ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), controleur: "OPERATOR" }),
+      ajouterEtape(CLE_INCUBATEUR, libre, {
+        ...ouvrir("github"),
+        marcheASuivre: "Écrire",
+        delai: 2,
+      }),
+      ajouterEtape(CLE_INCUBATEUR, libre, { ...ouvrir("github"), nature: "NOTIFICATION" }),
     ]);
     expect(refus.map((un) => (un.ok ? "accepté" : un.erreur))).toEqual([
       expect.stringContaining("Seule une étape de l'incubateur"),
@@ -415,6 +478,8 @@ describe("Les accès d'un modèle libre", () => {
       expect.stringContaining("ne peut pas être ouvert"),
       expect.stringContaining("sans contrôleur"),
       expect.stringContaining("sans contrôleur"),
+      expect.stringContaining("un accès : la marche à suivre et le délai."),
+      expect.stringContaining("un accès : la nature."),
     ]);
     expect(await prisma.planTemplateStep.count()).toBe(0);
   });

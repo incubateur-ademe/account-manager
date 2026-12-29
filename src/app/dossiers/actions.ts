@@ -319,16 +319,16 @@ export async function appliquerModele(
     },
   });
 
-  if (dejaVivant > 0 && lire("choisi") !== "") {
-    return {
-      erreur: `Un dossier « ${modele.label} » est déjà ouvert pour cette personne, et vos choix n'ont pas été enregistrés. Ouvrez-le depuis sa fiche.`,
-    };
+  const choisi = lire("choisi") !== "";
+  const choixPerdus = `Un dossier « ${modele.label} » est déjà ouvert pour cette personne, et vos choix n'ont pas été enregistrés. Ouvrez-le depuis sa fiche.`;
+  if (dejaVivant > 0 && choisi) {
+    return { erreur: choixPerdus };
   }
 
   let choix = AUCUN_CHOIX;
   if (dejaVivant === 0) {
     const propositions = await propositionsDuModele(personne, demande, profils, maintenant);
-    if (lire("choisi") === "" && aChoisir(propositions)) {
+    if (!choisi && aChoisir(propositions)) {
       versLeChoixDesAcces(personne.username, demande, profils.cles);
     }
 
@@ -412,6 +412,12 @@ export async function appliquerModele(
       return { erreur: MODELE_DISPARU };
     }
     throw erreur;
+  }
+
+  // Deux envois simultanés passent tous les deux la première lecture. Le second retrouve
+  // le dossier du premier, rempli avec d'autres choix que les siens.
+  if (dejaOuvert && choisi) {
+    return { erreur: choixPerdus };
   }
 
   versLeDossier(dossierId, dejaOuvert);

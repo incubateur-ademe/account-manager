@@ -2217,6 +2217,14 @@ describe("ce qu'un jeton restreint ouvre, et ce qu'il n'ouvre jamais", () => {
         beneficiaire: "lou@compte.exemple.org",
       },
     });
+    // Le titre nomme le compte, une personne pouvant en tenir deux sur la même application.
+    expect(coupure?.label).toBe("Retirer lou@compte.exemple.org de service-annuaire, osc-fr1");
+    // La marche à suivre du départ couvre toutes les applications, celle-ci une seule.
+    expect(coupure?.manual?.runbook).toContain("et d'aucune autre");
+    expect(coupure?.manual?.doneWhen).toContain("service-annuaire");
+    expect(coupure && scalingo.ressourceDuRetrait?.(coupure)).toEqual({
+      label: "service-annuaire, osc-fr1",
+    });
 
     const { identityHandle: _handle, ...sansCompte } = acces;
     expect(planifierRetraitScalingo(sansCompte, personne, true)[0]).toMatchObject({

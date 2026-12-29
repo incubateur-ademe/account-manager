@@ -864,7 +864,8 @@ collecte dit le contraire. Le sens de l'étape décide de ce qui la dément : po
 sortie, le compte est toujours là quand le système a été relu ; pour une entrée, il n'y
 est toujours pas. Un retrait qui vise un seul accès se compare à la
 ressource et au rôle visés, le compte pouvant rester présent ailleurs. Un autre rôle apparu sur
-cette ressource après le geste le dément aussi, l'accès n'ayant été que rétrogradé. Une étape neutre n'est jamais démentie. Une case cochée vaut parole,
+cette ressource après le geste le dément aussi, l'accès n'ayant été que rétrogradé. Un départ dont
+chaque étape coupe une seule ressource se compare aussi à cette ressource. Une étape neutre n'est jamais démentie. Une case cochée vaut parole,
 pas preuve, et c'est la collecte qui tranche. C'est le seul constat qui naisse d'une déclaration humaine plutôt que d'un écart
 entre le collecté et le périmètre.
 

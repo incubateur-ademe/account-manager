@@ -42,6 +42,9 @@ const pageDesCollaborateurs = (region: string, application: string) =>
 const RUNBOOK =
   "Retirer la personne des collaborateurs de chaque application où elle figure, depuis la vue consolidée du tableau de bord Scalingo. Le propriétaire d'une application ne s'y retire pas, il faut d'abord lui transférer la propriété. Le retrait ne change ni les variables d'environnement ni les identifiants de base.";
 
+const RUNBOOK_RETRAIT_CIBLE =
+  "Retirer le compte nommé dans Paramètres > Collaborateurs de cette application, et d'aucune autre. Le retrait ne change ni les variables d'environnement ni les identifiants de base.";
+
 const RUNBOOK_OCTROI =
   "Inviter la personne dans Paramètres > Collaborateurs de l'application visée, sur son adresse professionnelle, puis poser son rôle, Scalingo invitant en rôle limité par défaut. Une invitation non acceptée figure déjà dans la liste, et vaut accès accordé.";
 
@@ -1675,10 +1678,26 @@ export function planifierRetraitScalingo(
   if (sujet.kind !== "person" || acces.resourceExternalId === undefined) {
     return [];
   }
+  if (acces.role === ROLE_PROPRIETAIRE) {
+    return [transfertDUneApplication(sujet.username, acces)];
+  }
+
+  // Une personne peut tenir deux comptes sur une même application : l'adresse les distingue.
+  const compte = acces.identityHandle ?? sujet.username;
+  const { application } = designer(acces);
+  const coupure = coupureDUneApplication(sujet.username, acces, acces.identityHandle, credential);
+  const titre = `Retirer ${compte} de ${application}`;
   return [
-    acces.role === ROLE_PROPRIETAIRE
-      ? transfertDUneApplication(sujet.username, acces)
-      : coupureDUneApplication(sujet.username, acces, acces.identityHandle, credential),
+    {
+      ...coupure,
+      label: titre,
+      manual: {
+        ...coupure.manual,
+        title: titre,
+        runbook: RUNBOOK_RETRAIT_CIBLE,
+        doneWhen: `${compte} n'apparaît plus dans les collaborateurs de ${application}, invitation en attente comprise.`,
+      },
+    },
   ];
 }
 
@@ -2219,6 +2238,13 @@ export const scalingo: Connector = {
           : [role];
     return { ressource: { label: `${application}, ${region}` }, roles: tenants };
   },
+
+  ressourceDuRetrait: ({ action, params: { application, region } }) =>
+    ["retirer-des-collaborateurs", "transferer-la-propriete"].includes(action) &&
+    typeof application === "string" &&
+    typeof region === "string"
+      ? { label: `${application}, ${region}` }
+      : undefined,
 };
 
 /**
