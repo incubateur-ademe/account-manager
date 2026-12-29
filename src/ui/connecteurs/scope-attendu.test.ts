@@ -75,6 +75,13 @@ describe("le scope attendu se lit sur le schéma qui validera la saisie, jamais 
         description: expect.stringContaining("admin"),
         exemple: "member",
       },
+      {
+        nom: "equipe",
+        requis: false,
+        attendu: "texte",
+        description: expect.stringContaining("Sans équipe"),
+        exemple: expect.any(String),
+      },
     ]);
 
     // Une clé inconnue dans un profil écrit à la main est une faute de frappe : l'écran

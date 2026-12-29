@@ -34,7 +34,7 @@ interface FicheEnBase {
   /** Les systèmes où un compte de la personne est encore observé. */
   comptes: string[];
   /** Les accès encore vivants, quand le scénario les distingue. */
-  acces?: { provider: string; ressource: string; role: string; compte?: string }[];
+  acces?: { provider: string; ressource: string; role: string; compte?: string; url?: string }[];
 }
 
 interface EtapeEnBase {
@@ -248,10 +248,10 @@ vi.mock("@/lib/db", async () => {
                         acces.provider === provider &&
                         (acces.compte ?? COMPTE_PAR_DEFAUT) === compte,
                     )
-                    .map(({ ressource: externalId, role }) => ({
+                    .map(({ ressource: externalId, role, url = null }) => ({
                       vanishedAt: null,
                       role,
-                      resource: { externalId, label: `${externalId}, osc-fr1` },
+                      resource: { externalId, label: `${externalId}, osc-fr1`, url },
                     })),
                 })),
               };
@@ -282,10 +282,11 @@ vi.mock("@/lib/db", async () => {
       findMany: () =>
         Promise.resolve(
           base.fiches.flatMap(({ acces = [] }) =>
-            acces.map(({ provider, ressource: externalId }) => ({
+            acces.map(({ provider, ressource: externalId, url = null }) => ({
               provider,
               externalId,
               label: `${externalId}, osc-fr1`,
+              url,
             })),
           ),
         ),
@@ -961,6 +962,65 @@ describe("un retrait qui nomme sa ressource se confronte à elle seule", () => {
 
     // When un autre modèle rouvre la même application après, then il se referme
     base.etapes.push(rouvrir("friches", 3_600_000));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // Given le même enchaînement sur une équipe, relevée sous son numéro et rouverte par son nom
+    const equipe = "https://github.com/orgs/incubateur-ademe/teams/coeur";
+    base.fiches[0]?.comptes.push("github");
+    base.fiches[0]?.acces?.push({
+      provider: "github",
+      ressource: "incubateur-ademe#77",
+      role: "member",
+      url: equipe,
+    });
+    base.relectures.push({ provider: "github", startedAt: new Date("2026-08-28T01:00:00Z") });
+    base.etapes.push({
+      ...retrait,
+      systemKey: "github",
+      dossier: "sortie-equipe",
+      params: accesRetireEcrit({
+        ressource: "incubateur-ademe#77",
+        compte: COMPTE_PAR_DEFAUT,
+        role: "member",
+        gardes: [],
+      }),
+    });
+    const rejoindre = (slug: string): EtapeEnBase => ({
+      ...rouvrir(slug, 3_600_000),
+      systemKey: "github",
+      action: "ajouter-a-l-equipe",
+      params: { organisation: "incubateur-ademe", equipe: slug, role: "member" },
+    });
+
+    // Then rejoindre une autre équipe ne le referme pas, rejoindre celle-là si
+    base.etapes.push(rejoindre("design"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toHaveLength(1);
+    base.etapes.push(rejoindre("coeur"));
+    await lancer(perimetre(), true);
+    expect(dementis()).toEqual([]);
+
+    // Given l'organisation entière quittée avant ces équipes, et retrouvée en les rejoignant
+    base.fiches[0]?.acces?.push({
+      provider: "github",
+      ressource: "incubateur-ademe",
+      role: "member",
+    });
+    const quitter = (ressource: string): EtapeEnBase => ({
+      ...retrait,
+      systemKey: "github",
+      dossier: `sortie-${ressource}`,
+      params: accesRetireEcrit({
+        ressource,
+        compte: COMPTE_PAR_DEFAUT,
+        role: "member",
+        gardes: [],
+      }),
+    });
+
+    // Then rejoindre une équipe referme aussi le retrait de son organisation
+    base.etapes.push(quitter("incubateur-ademe"));
     await lancer(perimetre(), true);
     expect(dementis()).toEqual([]);
   });

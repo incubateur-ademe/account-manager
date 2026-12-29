@@ -592,20 +592,21 @@ export interface Diagnosis {
   findings: readonly CollectError[];
 }
 
-/** Une ressource désignée comme la collecte la rend, par son identifiant ou par son libellé. */
-export type RessourceNommee = { externalId: string } | { label: string };
+/** Une ressource désignée comme la collecte la rend, par son identifiant, son libellé ou son adresse. */
+export type RessourceNommee = { externalId: string } | { label: string } | { url: string };
 
 export function designe(
   ressource: RessourceNommee,
-  lue: { externalId: string; label: string },
+  lue: { externalId: string; label: string; url: string | null },
 ): boolean {
-  return "externalId" in ressource
-    ? lue.externalId === ressource.externalId
-    : lue.label === ressource.label;
+  if ("externalId" in ressource) return lue.externalId === ressource.externalId;
+  return "label" in ressource ? lue.label === ressource.label : lue.url === ressource.url;
 }
 
 export interface AccesDUnOctroi {
   ressource: RessourceNommee;
+  /** La ressource dont le retrait emporte celle-ci : les deux ne vont pas dans un même plan. */
+  parent?: RessourceNommee;
   /** Les rôles relevés qui tiennent l'accès accordé. */
   roles: readonly string[];
 }

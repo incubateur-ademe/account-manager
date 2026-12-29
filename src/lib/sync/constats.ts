@@ -497,7 +497,7 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
             select: {
               vanishedAt: true,
               role: true,
-              resource: { select: { externalId: true, label: true } },
+              resource: { select: { externalId: true, label: true, url: true } },
             },
           },
         },
@@ -581,7 +581,12 @@ async function actionsDeclarees(executions: ExecutionsParSens): Promise<ActionDe
           return false;
         }
         const ouvert = cible && accesOuvertPar(autre);
-        return !ouvert || (quittee != null && designe(ouvert.ressource, quittee));
+        return (
+          !ouvert ||
+          (quittee != null &&
+            (designe(ouvert.ressource, quittee) ||
+              (ouvert.parent !== undefined && designe(ouvert.parent, quittee))))
+        );
       })
       .reduce<Date | null>((derniere, { executedAt }) => laPlusRecente(derniere, executedAt), null);
   };
@@ -692,7 +697,10 @@ async function accesAccordes(): Promise<AccesAccorde[]> {
           matchMethod: true,
           grants: {
             where: { vanishedAt: null },
-            select: { role: true, resource: { select: { externalId: true, label: true } } },
+            select: {
+              role: true,
+              resource: { select: { externalId: true, label: true, url: true } },
+            },
           },
         },
       },
@@ -764,7 +772,12 @@ async function accesAccordes(): Promise<AccesAccorde[]> {
     const vises = comptes
       .flatMap(({ grants }) => grants)
       .filter((grant) => roles === null || roles.includes(grant.role))
-      .filter((grant) => ressource === undefined || designe(ressource, grant.resource));
+      .filter((grant) =>
+        ressource === undefined
+          ? // Quitter l'équipe laisse la place dans l'organisation, sous le même rôle.
+            octroi?.parent === undefined || !designe(octroi.parent, grant.resource)
+          : designe(ressource, grant.resource),
+      );
 
     return [
       {
@@ -791,7 +804,9 @@ async function accesAccordes(): Promise<AccesAccorde[]> {
 
 async function ressourcesConnues(
   systemes: ReadonlySet<string>,
-): Promise<ReadonlyMap<string, readonly { externalId: string; label: string }[]>> {
+): Promise<
+  ReadonlyMap<string, readonly { externalId: string; label: string; url: string | null }[]>
+> {
   if (systemes.size === 0) {
     return new Map();
   }
@@ -800,9 +815,9 @@ async function ressourcesConnues(
   // accès disparus, et le constat s'y referme.
   const lues = await prisma.resource.findMany({
     where: { provider: { in: [...systemes] }, grants: { some: {} } },
-    select: { provider: true, externalId: true, label: true },
+    select: { provider: true, externalId: true, label: true, url: true },
   });
-  const parSysteme = new Map<string, { externalId: string; label: string }[]>();
+  const parSysteme = new Map<string, { externalId: string; label: string; url: string | null }[]>();
   for (const { provider, ...lue } of lues) {
     parSysteme.set(provider, [...(parSysteme.get(provider) ?? []), lue]);
   }

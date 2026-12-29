@@ -145,6 +145,7 @@ async function semerAcces(
     rattachee = false,
     role = "collaborator",
     provider = "scalingo",
+    url = null as string | null,
   } = {},
 ): Promise<string> {
   const identite = { provider, externalId: `us-${matchMethod}` };
@@ -162,7 +163,7 @@ async function semerAcces(
   const ressource = await prisma.resource.upsert({
     where: { provider_externalId: nommee },
     update: {},
-    create: { ...nommee, label: `${application}, osc-fr1` },
+    create: { ...nommee, label: `${application}, osc-fr1`, url },
   });
   if (rattachee) {
     await prisma.resourceAssignment.create({
@@ -295,6 +296,48 @@ describe("Les accès d'un modèle libre", () => {
       expect.stringMatching(/^\/dossiers\//),
       expect.stringMatching(perdu),
     ]);
+  });
+
+  it("refuse d'ouvrir une équipe que le même plan retire, ou dont il retire l'organisation", async () => {
+    // Given un modèle qui ouvre une équipe, et retire un accès GitHub au choix
+    const modele = await modeleLibre(
+      {
+        titre: "Rejoindre l'équipe",
+        sens: "ENTRY",
+        acces: { sens: "ENTRY", systeme: "github", scope: { ...MEMBRE, equipe: "coeur" } },
+      },
+      {
+        titre: "Quitter GitHub",
+        sens: "EXIT",
+        acces: { sens: "EXIT", systeme: "github" },
+      },
+    );
+
+    // Given trois accès relevés : l'équipe visée sous son numéro, une autre équipe, l'organisation
+    const github = { provider: "github", role: "member" };
+    const equipes = "https://github.com/orgs/incubateur-ademe/teams";
+    const visee = await semerAcces("incubateur-ademe#77", { ...github, url: `${equipes}/coeur` });
+    const autre = await semerAcces("incubateur-ademe#78", { ...github, url: `${equipes}/design` });
+    const organisation = await semerAcces("incubateur-ademe", github);
+
+    // Then l'équipe visée se reconnaît à son adresse, et l'organisation emporte ses équipes
+    for (const [retrait, nom] of [
+      [visee, "incubateur-ademe#77"],
+      [organisation, "incubateur-ademe"],
+    ] as const) {
+      expect(await issueDe({ modele, choisi: "1", retrait })).toMatch(
+        new RegExp(`^refus: .*le même plan retire l'accès à ${nom},`, "su"),
+      );
+    }
+    expect(await prisma.accessCase.count()).toBe(0);
+
+    // Then quitter une autre équipe s'applique
+    const dossier = await appliquer({ modele, retrait: autre });
+    const [entree, sortie] = (await planCourant(dossier)).steps.sort((a, b) =>
+      a.capability.localeCompare(b.capability),
+    );
+    expect(entree?.params).toMatchObject({ equipe: "coeur" });
+    expect(sortie?.params).toMatchObject({ equipe: "78" });
   });
 
   it("nomme l'étape dont l'accès à risque élevé n'a pas d'échéance", async () => {

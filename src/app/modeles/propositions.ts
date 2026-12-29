@@ -65,7 +65,7 @@ async function accesVivantsSurs(personId: string) {
     select: {
       id: true,
       role: true,
-      resource: { select: { id: true, parentId: true, externalId: true, label: true } },
+      resource: { select: { id: true, parentId: true, externalId: true, label: true, url: true } },
       externalIdentity: {
         select: { provider: true, externalId: true, handle: true, matchMethod: true },
       },

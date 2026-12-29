@@ -8,15 +8,19 @@ import {
   collecter,
   constaterAppartenance,
   constaterRetrait,
+  constaterRetraitDEquipe,
   creerGithub,
   type Ecriture,
+  examinerScopeGithub,
   executerOctroi,
   executerRetrait,
+  executerRetraitDEquipe,
   interpreterAppartenance,
   type Lecteur,
   lireOrganisation,
   planifierOctroiGithub,
   planifierRetraitGithub,
+  planifierRetraitPrecisGithub,
   type ReponseGithub,
   type ScopeGithub,
   type Sonde,
@@ -1322,5 +1326,207 @@ describe("le départ sur GitHub", () => {
         EXECUTION,
       ),
     ).toMatchObject({ state: "FAILED", retryable: true });
+  });
+});
+
+describe("une place dans une équipe GitHub", () => {
+  const EQUIPE: ScopeGithub = { ...MEMBRE, equipe: "coeur-produit" };
+  const PLACE = "/orgs/incubateur-ademe/teams/coeur-produit/memberships/camille-rivet";
+
+  it("se donne par le slug, avec le seul rôle membre, et une invitation en attente la vaut", async () => {
+    // Given un modèle qui vise une équipe d'une organisation déclarée
+    environnement.jetonAdmin = "jeton-d-administration";
+    const examiner = examinerScopeGithub(["incubateur-ademe"]);
+    const connecteur = creerGithub(() => ({ organisations: ["incubateur-ademe"] }));
+
+    // Then la cible est distincte de celle de l'organisation, et l'administration est refusée
+    expect(examiner(EQUIPE)).toMatchObject({
+      refus: [],
+      cible: "equipe:incubateur-ademe#coeur-produit",
+    });
+    expect(examiner({ ...EQUIPE, role: "admin" }).refus).toEqual([
+      expect.stringContaining("Retirez l'équipe"),
+    ]);
+    expect(examiner({ ...EQUIPE, organisation: "inconnue" }).refus).toHaveLength(1);
+
+    // When l'étape s'écrit
+    const etape = etapeUnique(connecteur.planifierOctroi?.(EQUIPE, SUJET) ?? []);
+
+    // Then elle est automatique, et sa clé ne se confond pas avec celle de l'organisation
+    expect(etape).toMatchObject({
+      tier: "auto",
+      reversibleForDays: 7,
+      params: { equipe: "coeur-produit", compte: CAMILLE_GITHUB },
+      idempotencyKey: "github:incubateur-ademe#coeur-produit:grant:camille.rivet",
+    });
+
+    // Then sans compte connu, elle se fait à la main sur la page de l'équipe
+    const manuelle = etapeUnique(planifierOctroiGithub(EQUIPE, SANS_COMPTE, true));
+    expect(manuelle.tier).toBe("manual");
+    expect(manuelle.manual?.deeplink).toBe(
+      "https://github.com/orgs/incubateur-ademe/teams/coeur-produit",
+    );
+
+    // Then l'accès se reconnaît par l'adresse de l'équipe, et tombe avec l'organisation
+    expect(connecteur.accesDeLOctroi?.(etape)).toEqual({
+      ressource: { url: "https://github.com/orgs/incubateur-ademe/teams/coeur-produit" },
+      parent: { externalId: "incubateur-ademe" },
+      roles: ["member", "maintainer"],
+    });
+
+    // When la place est relue, une personne responsable de l'équipe en est déjà membre
+    const responsable = sonde({ statut: 200, corps: { state: "active", role: "maintainer" } });
+    expect(await constaterAppartenance(responsable.sonder, etape)).toEqual({
+      state: "ALREADY_PRESENT",
+    });
+    expect(responsable.chemins).toEqual([PLACE]);
+
+    // When l'ajout part, pour quelqu'un hors de l'organisation puis pour un membre
+    const invitee = ecriture({ statut: 200, corps: { state: "pending", role: "member" } });
+    expect(await executerOctroi(invitee.ecrire, true, etape, EXECUTION)).toMatchObject({
+      state: "SUCCEEDED",
+      evidence: expect.stringContaining("Invitation envoyée"),
+    });
+    expect(invitee.appels).toEqual([{ chemin: PLACE, corps: { role: "member" } }]);
+    const membre = ecriture({ statut: 200, corps: { state: "active", role: "member" } });
+    expect(await executerOctroi(membre.ecrire, true, etape, EXECUTION)).toMatchObject({
+      evidence: "Membre de l'équipe coeur-produit.",
+    });
+
+    // Given une étape d'équipe qui a perdu son équipe
+    const { equipe: _, ...sansEquipe } = etape.params;
+    const perdue = ecriture({ statut: 200, corps: {} });
+
+    // Then rien ne part : l'écriture viserait sinon l'organisation entière
+    expect(
+      await executerOctroi(perdue.ecrire, true, { ...etape, params: sansEquipe }, EXECUTION),
+    ).toMatchObject({ state: "FAILED", retryable: false });
+    expect(perdue.appels).toEqual([]);
+  });
+
+  it("se retire par identifiants numériques, et une équipe invisible ne vaut jamais une absence", async () => {
+    // Given une place relevée dans une équipe, dont la personne a renommé son compte
+    const acces = {
+      ...siege("incubateur-ademe#77"),
+      resourceLabel: "Cœur produit",
+    };
+    const sujet = { kind: "person" as const, username: "camille.rivet" };
+    const planifier = (resourceExternalId: string, ecriturePossible = true) =>
+      planifierRetraitPrecisGithub(
+        ["incubateur-ademe"],
+        { ...acces, resourceExternalId },
+        sujet,
+        ecriturePossible,
+      );
+    const etape = etapeUnique(planifier("incubateur-ademe#77"));
+
+    // Then l'étape ne vise que l'équipe
+    expect(etape).toMatchObject({
+      tier: "auto",
+      capability: "revoke",
+      params: { organisation: "incubateur-ademe", equipe: "77", identifiant: "1" },
+      idempotencyKey: "github:incubateur-ademe#77:revoke:camille.rivet",
+    });
+    expect(etapeUnique(planifier("incubateur-ademe#77", false))).toMatchObject({
+      tier: "manual",
+      manual: { runbook: expect.stringContaining("github-token-admin") },
+    });
+
+    // Then l'organisation garde sa propre voie, un dépôt ou une organisation étrangère aucune
+    expect(etapeUnique(planifier("incubateur-ademe")).action).not.toBe(etape.action);
+    expect(planifier("incubateur-ademe/site")).toEqual([]);
+    expect(planifier("autre#77")).toEqual([]);
+
+    const compte = { "/user/1": { statut: 200, corps: { login: RENOMMEE } } };
+    const organisation = { "/orgs/incubateur-ademe": { statut: 200, corps: { id: 42 } } };
+    const equipe = { "/organizations/42/team/77": { statut: 200, corps: { id: 77 } } };
+    const place = `/organizations/42/team/77/memberships/${RENOMMEE}`;
+    const presente = { [place]: { statut: 200, corps: { state: "active", role: "member" } } };
+
+    // When la place est relue
+    // Then une personne en place reste à retirer, une absente est soldée
+    const vue = sondeParChemin({ ...compte, ...organisation, ...equipe, ...presente });
+    const absente = sondeParChemin({ ...compte, ...organisation, ...equipe });
+    expect(await constaterRetraitDEquipe(vue.sonder, etape)).toEqual({ state: "READY" });
+    expect(await constaterRetraitDEquipe(absente.sonder, etape)).toEqual({
+      state: "ALREADY_ABSENT",
+    });
+
+    // Then une équipe que le jeton ne voit pas interdit de conclure
+    const invisible = sondeParChemin({ ...compte, ...organisation });
+    await expect(constaterRetraitDEquipe(invisible.sonder, etape)).rejects.toThrow(
+      "l'équipe n'a pas pu être relue",
+    );
+    const horsPerimetre = sondeParChemin(compte);
+    await expect(constaterRetraitDEquipe(horsPerimetre.sonder, etape)).rejects.toThrow(
+      "l'organisation n'a pas pu être relue",
+    );
+
+    // When le retrait est demandé en simulation, puis sans jeton
+    const retrait = suppression({ statut: 204, corps: undefined });
+    await expect(
+      executerRetraitDEquipe(vue.sonder, retrait.supprimer, true, etape, CONTEXTE),
+    ).rejects.toThrow("ACTIONS_ENABLED");
+    expect(
+      await executerRetraitDEquipe(vue.sonder, retrait.supprimer, false, etape, EXECUTION),
+    ).toMatchObject({ state: "FAILED", retryable: false });
+
+    // When l'équipe est invisible, ou la personne déjà partie
+    expect(
+      await executerRetraitDEquipe(invisible.sonder, retrait.supprimer, true, etape, EXECUTION),
+    ).toMatchObject({ state: "FAILED", retryable: true });
+    expect(
+      await executerRetraitDEquipe(absente.sonder, retrait.supprimer, true, etape, EXECUTION),
+    ).toEqual({ state: "ALREADY_ABSENT" });
+
+    // Then rien n'est encore parti
+    expect(retrait.chemins).toEqual([]);
+
+    // When il part pour de vrai
+    const quittee: Sonde = (chemin) =>
+      (chemin === place && retrait.chemins.length > 0 ? absente : vue).sonder(chemin);
+    const issue = await executerRetraitDEquipe(quittee, retrait.supprimer, true, etape, EXECUTION);
+
+    // Then il vise la place dans l'équipe, sous le compte relu, et le dit
+    expect(retrait.chemins).toEqual([place]);
+    expect(issue).toMatchObject({
+      state: "SUCCEEDED",
+      evidence: expect.stringContaining("organisation reste"),
+    });
+
+    // Then une place tenue par une équipe enfant survit au retrait, et l'étape le dit
+    expect(
+      await executerRetraitDEquipe(
+        vue.sonder,
+        suppression({ statut: 204, corps: undefined }).supprimer,
+        true,
+        etape,
+        EXECUTION,
+      ),
+    ).toMatchObject({
+      state: "FAILED",
+      retryable: false,
+      error: expect.stringContaining("équipes enfants"),
+    });
+
+    // Then une place partie entre la relecture et l'appel est soldée, un refus de droit non
+    expect(
+      await executerRetraitDEquipe(
+        vue.sonder,
+        suppression({ statut: 404, corps: undefined }).supprimer,
+        true,
+        etape,
+        EXECUTION,
+      ),
+    ).toEqual({ state: "ALREADY_ABSENT" });
+    expect(
+      await executerRetraitDEquipe(
+        vue.sonder,
+        suppression({ statut: 403, corps: { message: "Forbidden" } }).supprimer,
+        true,
+        etape,
+        EXECUTION,
+      ),
+    ).toMatchObject({ state: "FAILED", retryable: false });
   });
 });
