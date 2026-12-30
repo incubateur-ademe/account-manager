@@ -55,8 +55,8 @@ function metadonnees(details: unknown): { libelle: string; valeur: string }[] {
  */
 function propositions(
   handle: string,
-  supposee: { username: string; fullname: string } | null,
-  personnes: readonly { username: string; fullname: string }[],
+  supposee: { id: string; username: string; fullname: string } | null,
+  personnes: readonly { id: string; username: string; fullname: string }[],
 ): readonly SuggestionRattachement[] {
   const devinees = suggererRattachements(handle, personnes);
   if (supposee === null) {
@@ -65,6 +65,7 @@ function propositions(
 
   return [
     {
+      id: supposee.id,
       username: supposee.username,
       fullname: supposee.fullname,
       niveau: "forte",
@@ -74,7 +75,7 @@ function propositions(
       // compte révocable : le titre ne doit pas donner l'assurance qui manque.
       motif: "Ressemblance relevée par la collecte",
     },
-    ...devinees.filter((devinee) => devinee.username !== supposee.username),
+    ...devinees.filter((devinee) => devinee.id !== supposee.id),
   ];
 }
 
@@ -91,7 +92,7 @@ export default async function ComptesIsolesPage() {
         handle: true,
         externalId: true,
         matchMethod: true,
-        person: { select: { username: true, fullname: true } },
+        person: { select: { id: true, username: true, fullname: true } },
         firstSeenAt: true,
         lastSeenAt: true,
         details: true,
@@ -107,7 +108,7 @@ export default async function ComptesIsolesPage() {
     prisma.person.findMany({
       where: { vanishedAt: null },
       orderBy: { username: "asc" },
-      select: { username: true, fullname: true },
+      select: { id: true, username: true, fullname: true },
     }),
     prisma.serviceAccount.findMany({ orderBy: { key: "asc" }, select: { key: true, label: true } }),
   ]);

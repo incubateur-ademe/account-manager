@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LigneCompteIsole } from "@/app/comptes-isoles/FileDesComptesIsoles";
+import type { EtatLotDeComptes } from "@/app/comptes-isoles/lot";
 import type { LigneConstat } from "@/app/constats/FileDesConstats";
 import { REVUE_PAR_DEFAUT } from "@/core/compte-de-service";
 import { LIBELLE_CONSTAT } from "@/core/libelle-constat";
@@ -189,12 +190,14 @@ const RESSEMBLANT: LigneCompteIsole = {
   ressemblance: true,
   propositions: [
     {
+      id: "id-solene-brunel",
       username: "solene.brunel",
       fullname: "Solène Brunel",
       niveau: "forte",
       motif: "Ressemblance relevée par la collecte",
     },
     {
+      id: "id-solene-brunet",
       username: "solene.brunet",
       fullname: "Solène Brunet",
       niveau: "faible",
@@ -317,21 +320,33 @@ describe("La file des comptes isolés", () => {
     expect(
       screen.getByText("2 comptes sans proposition unique, à traiter autrement."),
     ).toBeDefined();
-    doubles.confirmerEnLot.mockResolvedValue({
+    let repondre: (etat: EtatLotDeComptes) => void = () => {};
+    doubles.confirmerEnLot.mockReturnValue(
+      new Promise<EtatLotDeComptes>((resolve) => {
+        repondre = resolve;
+      }),
+    );
+    await utilisateur.click(screen.getByRole("button", { name: "Confirmer 1 compte" }));
+
+    // Then l'attente se lit tant que le serveur n'a pas répondu, et un second envoi est impossible.
+    const enCours = await screen.findByRole("button", { name: "Confirmation…" });
+    expect((enCours as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain("l'un après l'autre");
+    repondre({
       total: 1,
       traites: 0,
       echecs: [{ id: RESSEMBLANT.id, nom: "Notion, solene", detail: "Compte déjà tranché." }],
       lot: "lot-1",
     });
-    await utilisateur.click(screen.getByRole("button", { name: "Confirmer 1 compte" }));
 
     // Then seul le compte retenu part, avec la personne lue sur sa ligne.
     const confirme = doubles.confirmerEnLot.mock.calls[0]?.[1] as FormData;
     expect(confirme.getAll("id")).toEqual([RESSEMBLANT.id]);
-    expect(confirme.get(`cible-${RESSEMBLANT.id}`)).toBe("solene.brunel");
+    expect(confirme.get(`cible-${RESSEMBLANT.id}`)).toBe("id-solene-brunel");
 
     // And l'échec est nommé, avec le lien vers la trace du lot.
     expect(await screen.findByText("0 compte traité sur 1")).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(screen.getByText("Notion, solene : Compte déjà tranché.")).toBeDefined();
     expect(screen.getByRole("link", { name: "Voir ce lot au journal" }).getAttribute("href")).toBe(
       "/journal?execution=lot-1",

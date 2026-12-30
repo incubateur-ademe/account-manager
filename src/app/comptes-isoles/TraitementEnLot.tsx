@@ -130,6 +130,9 @@ export function TraitementEnLot({
     <section className={fr.cx("fr-mb-4w")}>
       {/* Hors de la condition qui suit : le lot qui vide la file doit encore rendre compte. */}
       {!pending && etat !== null && "lot" in etat ? <Recapitulatif resume={etat} /> : null}
+      <div role="status">
+        {pending ? <p className={fr.cx("fr-text--sm")}>{LOT_ISOLES.traitement}</p> : null}
+      </div>
 
       {nombre === 0 ? null : (
         <>
@@ -203,7 +206,7 @@ export function TraitementEnLot({
                       key={ligne.id}
                       type="hidden"
                       name={`cible-${ligne.id}`}
-                      value={propositionUnique(ligne)?.username ?? ""}
+                      value={propositionUnique(ligne)?.id ?? ""}
                     />
                   ))
                 : null}
@@ -292,7 +295,9 @@ export function TraitementEnLot({
                     setSoumis({ geste, saisie });
                   }}
                 >
-                  {LOT_ISOLES[geste].bouton(retenus.length)}
+                  {pending
+                    ? LOT_ISOLES[soumis?.geste ?? geste].enCours
+                    : LOT_ISOLES[geste].bouton(retenus.length)}
                 </Button>
               )}
             </form>

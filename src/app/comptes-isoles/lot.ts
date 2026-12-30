@@ -111,26 +111,23 @@ export async function confirmerPropositionsEnLot(
   }
 
   return traiterChacun(ids, async (identite, lot) => {
-    const cible = String(formData.get(`cible-${identite.id}`) ?? "").trim();
-    const personne = cible
-      ? await prisma.person.findUnique({ where: { username: cible }, select: SELECTION_PERSONNE })
+    const personneId = String(formData.get(`cible-${identite.id}`) ?? "").trim();
+    const personne = personneId
+      ? await prisma.person.findUnique({ where: { id: personneId }, select: SELECTION_PERSONNE })
       : null;
     if (!personne) {
       return { erreur: LOT_ISOLES.sansPersonne };
     }
 
-    if (sansPivot(personne)) {
-      const autres = await prisma.externalIdentity.count({
-        where: { personId: personne.id, vanishedAt: null, id: { not: identite.id } },
-      });
-      if (autres > 0) {
-        return { erreur: LOT_ISOLES.memePersonneSeul(personne.username) };
-      }
-    }
-
     return rattacherAuDetenteur(
       identite,
-      { cible: personne.username, vers: { personId: personne.id } },
+      {
+        cible: personne.username,
+        vers: { personId: personne.id },
+        ...(sansPivot(personne) && {
+          refusSiDejaPorteuse: LOT_ISOLES.memePersonneSeul(personne.username),
+        }),
+      },
       lot,
     );
   });
@@ -160,7 +157,8 @@ export async function rattacherEnLot(
   ]);
 
   if (personne) {
-    if (sansPivot(personne) && String(formData.get("confirme") ?? "") !== "oui") {
+    const aConfirmer = sansPivot(personne) && String(formData.get("confirme") ?? "") !== "oui";
+    if (aConfirmer) {
       const autres = await prisma.externalIdentity.count({
         where: { personId: personne.id, vanishedAt: null, id: { notIn: ids } },
       });
@@ -169,7 +167,15 @@ export async function rattacherEnLot(
       }
     }
     return traiterChacun(ids, (identite, lot) =>
-      rattacherAuDetenteur(identite, { cible, vers: { personId: personne.id } }, lot),
+      rattacherAuDetenteur(
+        identite,
+        {
+          cible,
+          vers: { personId: personne.id },
+          ...(aConfirmer && { refusSiDejaPorteuse: LOT_ISOLES.memePersonneSeul(cible) }),
+        },
+        lot,
+      ),
     );
   }
 

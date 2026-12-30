@@ -31,6 +31,8 @@ export const ENCORE_A_TRANCHER: Prisma.ExternalIdentityWhereInput = {
  */
 export class CompteDejaTranche extends Error {}
 
+class FicheDejaPorteuse extends Error {}
+
 const TRAITE_AILLEURS =
   "Ce compte vient d'être traité ailleurs. Rouvrez la file pour voir où il en est.";
 
@@ -246,13 +248,31 @@ export interface Detenteur {
   /** `username` d'une fiche ou clé d'un compte de service, tel que la trace le nomme. */
   cible: string;
   vers: { personId: string } | { serviceAccountId: string };
+  /** Refuse, avec ce message, une fiche qui porte déjà un autre compte. */
+  refusSiDejaPorteuse?: string;
+}
+
+async function porteUnAutreCompte(
+  client: Pick<Prisma.TransactionClient, "externalIdentity">,
+  personId: string,
+  identiteId: string,
+): Promise<boolean> {
+  const autres = await client.externalIdentity.count({
+    where: { personId, vanishedAt: null, id: { not: identiteId } },
+  });
+  return autres > 0;
 }
 
 export async function rattacherAuDetenteur(
   identite: IdentiteIsolee,
-  { cible, vers }: Detenteur,
+  { cible, vers, refusSiDejaPorteuse }: Detenteur,
   lot: string,
 ): Promise<Refus> {
+  const ficheAExclusivite = refusSiDejaPorteuse !== undefined && "personId" in vers;
+  if (ficheAExclusivite && (await porteUnAutreCompte(prisma, vers.personId, identite.id))) {
+    return { erreur: refusSiDejaPorteuse };
+  }
+
   try {
     await actionTracee({
       action: "identite.rattachement",
@@ -263,6 +283,15 @@ export async function rattacherAuDetenteur(
       revalider: ["/comptes-isoles", "/personnes", "/comptes-de-service", "/constats", "/"],
       ecrire: async (operateur) => {
         await prisma.$transaction(async (tx) => {
+          if (ficheAExclusivite) {
+            // Deux lots simultanés compteraient chacun zéro autre compte. Le compte se
+            // verrouille avant la fiche, dans l'ordre où un rattachement seul les prend.
+            await tx.$queryRaw`SELECT id FROM "ExternalIdentity" WHERE id = ${identite.id} FOR UPDATE`;
+            await tx.$queryRaw`SELECT id FROM "Person" WHERE id = ${vers.personId} FOR UPDATE`;
+            if (await porteUnAutreCompte(tx, vers.personId, identite.id)) {
+              throw new FicheDejaPorteuse();
+            }
+          }
           const rattachees = await tx.externalIdentity.updateMany({
             where: { id: identite.id, ...ENCORE_A_TRANCHER },
             data: {
@@ -282,6 +311,9 @@ export async function rattacherAuDetenteur(
   } catch (cause: unknown) {
     if (cause instanceof CompteDejaTranche) {
       return { erreur: TRAITE_AILLEURS };
+    }
+    if (cause instanceof FicheDejaPorteuse && refusSiDejaPorteuse !== undefined) {
+      return { erreur: refusSiDejaPorteuse };
     }
     throw cause;
   }

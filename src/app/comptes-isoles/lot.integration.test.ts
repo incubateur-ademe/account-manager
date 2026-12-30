@@ -88,12 +88,12 @@ describe("traiter les comptes isolés en lot", () => {
     const resultat = await confirmerPropositionsEnLot(
       null,
       saisie(ids, {
-        [`cible-${deClaire}`]: "claire.durand",
-        [`cible-${deNoe}`]: "noe.martin",
-        [`cible-${tranche}`]: "claire.durand",
-        [`cible-${premier}`]: "fiche.locale",
-        [`cible-${second}`]: "fiche.locale",
-        [`cible-${sansFiche}`]: "personne.partie",
+        [`cible-${deClaire}`]: claire.id,
+        [`cible-${deNoe}`]: noe.id,
+        [`cible-${tranche}`]: claire.id,
+        [`cible-${premier}`]: locale.id,
+        [`cible-${second}`]: locale.id,
+        [`cible-${sansFiche}`]: "fiche-supprimee",
       }),
     );
     if (resultat === null || !("lot" in resultat)) {
@@ -134,6 +134,35 @@ describe("traiter les comptes isolés en lot", () => {
     await expect
       .poll(() => audits(resultat.lot, "identite.rattachement"), { timeout: 5_000, interval: 25 })
       .toBe(3);
+  });
+
+  it("ne laisse entrer qu'un compte quand deux lots visent la même fiche locale en même temps", async () => {
+    // Given plusieurs fiches locales sans compte, visées chacune par deux comptes. Une
+    // seule paire pourrait passer à la suite l'une de l'autre et ne rien éprouver.
+    const paires = await Promise.all(
+      Array.from({ length: 6 }, async (_, rang) => {
+        const username = `fiche.${rang}`;
+        const fiche = await semerUnePersonne(username, "LOCAL");
+        const propose = await semerUnCompte("github", `propose-${rang}`);
+        const designe = await semerUnCompte("notion", `designe-${rang}`);
+        return { username, fiche, propose, designe };
+      }),
+    );
+
+    // When deux opérateurs partent ensemble, l'un par la proposition, l'autre par le nom.
+    const resultats = await Promise.all(
+      paires.flatMap(({ username, fiche, propose, designe }) => [
+        confirmerPropositionsEnLot(null, saisie([propose], { [`cible-${propose}`]: fiche.id })),
+        rattacherEnLot(null, saisie([designe], { cible: username })),
+      ]),
+    );
+
+    // Then chaque fiche ne porte qu'un compte, et l'autre lot demande de confirmer.
+    for (const [rang, { username, fiche }] of paires.entries()) {
+      expect(await prisma.externalIdentity.count({ where: { personId: fiche.id } })).toBe(1);
+      const refus = JSON.stringify(resultats.slice(rang * 2, rang * 2 + 2));
+      expect(refus).toContain(`« ${username} » n'est connue que par`);
+    }
   });
 
   it("rattache à un seul détenteur, après confirmation quand sa fiche ne tient qu'à ses comptes", async () => {

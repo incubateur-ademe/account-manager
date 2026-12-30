@@ -22,6 +22,7 @@ export const LOT_ISOLES = {
     ecartes: (nombre: number): string =>
       `${nombre} compte${pluriel(nombre)} sans proposition unique, à traiter autrement.`,
     bouton: (nombre: number): string => `Confirmer ${nombre} compte${pluriel(nombre)}`,
+    enCours: "Confirmation…",
   },
   rattacher: {
     libelle: "Rattacher au même détenteur",
@@ -29,6 +30,7 @@ export const LOT_ISOLES = {
     champ: "Détenteur",
     champAide: "Identifiant d'une personne suivie ou clé d'un compte de service.",
     bouton: (nombre: number): string => `Rattacher ${nombre} compte${pluriel(nombre)}`,
+    enCours: "Rattachement…",
   },
   declarer: {
     libelle: "Déclarer des comptes de service",
@@ -42,7 +44,9 @@ export const LOT_ISOLES = {
     revue: "Revue tous les",
     revueAide: "En jours.",
     bouton: (nombre: number): string => `Déclarer ${nombre} compte${pluriel(nombre)}`,
+    enCours: "Déclaration…",
   },
+  traitement: "Les comptes sont traités l'un après l'autre. Gardez cette page ouverte.",
   confirmation: "Oui, c'est la même personne",
 
   recapitulatif: (traites: number, total: number): string =>
