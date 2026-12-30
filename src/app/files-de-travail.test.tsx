@@ -20,6 +20,9 @@ const doubles = vi.hoisted(() => ({
   rattacher: vi.fn(),
   creer: vi.fn(),
   declarer: vi.fn(),
+  confirmerEnLot: vi.fn(),
+  rattacherEnLot: vi.fn(),
+  declarerEnLot: vi.fn(),
   clore: vi.fn(),
   tolerer: vi.fn(),
   lever: vi.fn(),
@@ -29,6 +32,11 @@ vi.mock("@/app/comptes-isoles/actions", () => ({ rattacherIdentite: doubles.ratt
 vi.mock("@/app/comptes-isoles/creer", () => ({
   creerFichePourCompte: doubles.creer,
   declarerCompteDeServicePourCompte: doubles.declarer,
+}));
+vi.mock("@/app/comptes-isoles/lot", () => ({
+  confirmerPropositionsEnLot: doubles.confirmerEnLot,
+  rattacherEnLot: doubles.rattacherEnLot,
+  declarerMachinesEnLot: doubles.declarerEnLot,
 }));
 vi.mock("@/app/constats/actions", () => ({
   cloreConstat: doubles.clore,
@@ -281,6 +289,97 @@ afterEach(() => {
 });
 
 describe("La file des comptes isolés", () => {
+  it("traite plusieurs comptes d'un coup, sans envoyer ceux que le geste ne concerne pas", async () => {
+    // Given un compte sans proposition, un compte à une seule proposition forte, et un
+    // compte où deux personnes sont également plausibles, qu'aucune déclaration n'accueille.
+    const utilisateur = userEvent.setup();
+    const ambigu: LigneCompteIsole = {
+      ...RESSEMBLANT,
+      id: "id-ambigu",
+      handle: "s-brunel",
+      systeme: ORPHELIN.systeme,
+      machine: null,
+      propositions: RESSEMBLANT.propositions.map((proposition) => ({
+        ...proposition,
+        niveau: "forte" as const,
+      })),
+    };
+    monterLaFileDesComptesIsoles([ORPHELIN, RESSEMBLANT, ambigu]);
+
+    // Then rien ne se décide avant qu'un compte soit coché.
+    expect(screen.queryByRole("radio", { name: /Confirmer la personne proposée/ })).toBeNull();
+
+    // When on coche tout et qu'on confirme les propositions.
+    await utilisateur.click(screen.getByRole("button", { name: "Tout cocher" }));
+    await utilisateur.click(screen.getByRole("radio", { name: /Confirmer la personne proposée/ }));
+
+    // Then les deux comptes sans proposition unique sont annoncés écartés.
+    expect(
+      screen.getByText("2 comptes sans proposition unique, à traiter autrement."),
+    ).toBeDefined();
+    doubles.confirmerEnLot.mockResolvedValue({
+      total: 1,
+      traites: 0,
+      echecs: [{ id: RESSEMBLANT.id, nom: "Notion, solene", detail: "Compte déjà tranché." }],
+      lot: "lot-1",
+    });
+    await utilisateur.click(screen.getByRole("button", { name: "Confirmer 1 compte" }));
+
+    // Then seul le compte retenu part, avec la personne lue sur sa ligne.
+    const confirme = doubles.confirmerEnLot.mock.calls[0]?.[1] as FormData;
+    expect(confirme.getAll("id")).toEqual([RESSEMBLANT.id]);
+    expect(confirme.get(`cible-${RESSEMBLANT.id}`)).toBe("solene.brunel");
+
+    // And l'échec est nommé, avec le lien vers la trace du lot.
+    expect(await screen.findByText("0 compte traité sur 1")).toBeDefined();
+    expect(screen.getByText("Notion, solene : Compte déjà tranché.")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Voir ce lot au journal" }).getAttribute("href")).toBe(
+      "/journal?execution=lot-1",
+    );
+
+    // When on rattache les trois au même détenteur, et que le serveur demande confirmation.
+    doubles.rattacherEnLot.mockResolvedValue({
+      erreur: "Confirmez pour continuer.",
+      confirmationRequise: true,
+    });
+    await utilisateur.click(screen.getByRole("radio", { name: /Rattacher au même détenteur/ }));
+    await utilisateur.type(screen.getByLabelText(/^Détenteur/), "solene.brunel");
+    await utilisateur.click(screen.getByRole("button", { name: "Rattacher 3 comptes" }));
+
+    // Then la saisie survit au refus, et la confirmation accompagne l'envoi suivant.
+    const confirmation = await screen.findByLabelText("Oui, c'est la même personne");
+    expect((screen.getByLabelText(/^Détenteur/) as HTMLInputElement).value).toBe("solene.brunel");
+    await utilisateur.click(confirmation);
+    await utilisateur.click(screen.getByRole("button", { name: "Rattacher 3 comptes" }));
+    const rattache = doubles.rattacherEnLot.mock.calls[1]?.[1] as FormData;
+    expect(rattache.getAll("id")).toEqual([ORPHELIN.id, RESSEMBLANT.id, ambigu.id]);
+    expect(rattache.get("cible")).toBe("solene.brunel");
+    expect(rattache.get("confirme")).toBe("oui");
+
+    // When on change de détenteur, la confirmation donnée pour l'autre disparaît.
+    await screen.findByLabelText("Oui, c'est la même personne");
+    await utilisateur.type(screen.getByLabelText(/^Détenteur/), "x");
+    expect(screen.queryByLabelText("Oui, c'est la même personne")).toBeNull();
+
+    // When on filtre sur un système, la sélection repart de zéro, et on déclare ce qui est affiché.
+    await utilisateur.selectOptions(screen.getByLabelText("Système"), "GitHub");
+    expect(screen.queryByText(RESSEMBLANT.handle)).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    await utilisateur.click(screen.getByRole("button", { name: "Tout cocher" }));
+    await utilisateur.click(screen.getByRole("radio", { name: /Déclarer des comptes de service/ }));
+    await utilisateur.type(screen.getByLabelText(/^Usage/), "Déploie les applications");
+    doubles.declarerEnLot.mockResolvedValue({ total: 1, traites: 1, echecs: [], lot: "lot-2" });
+    await utilisateur.click(screen.getByRole("button", { name: "Déclarer 1 compte" }));
+
+    // Then ni le compte filtré, ni celui qui ne se déclare pas ne partent.
+    const declare = doubles.declarerEnLot.mock.calls[0]?.[1] as FormData;
+    expect(declare.getAll("id")).toEqual([ORPHELIN.id]);
+    expect(declare.get("purpose")).toBe("Déploie les applications");
+    expect(declare.get("ownerUsername")).toBe("operatrice.exemple");
+    expect(declare.get("reviewEveryDays")).toBe(String(REVUE_PAR_DEFAUT));
+    expect(await screen.findByText("1 compte traité sur 1")).toBeDefined();
+  });
+
   it("nomme le risque en ligne comme en modale, porte le refus du serveur, et repart vierge à la réouverture", async () => {
     // Given deux comptes sans détenteur connu : un que la collecte a rapproché sur une
     // simple ressemblance, un dont personne n'a rien supposé.

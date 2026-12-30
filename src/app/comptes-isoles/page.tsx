@@ -163,17 +163,7 @@ export default async function ComptesIsolesPage() {
         la fiche manquante.
       </p>
 
-      {lignes.length === 0 ? (
-        <p>Aucun compte isolé.</p>
-      ) : (
-        <>
-          <p className={fr.cx("fr-text--sm")}>
-            {lignes.length} compte{lignes.length > 1 ? "s" : ""} sans détenteur connu.
-          </p>
-
-          <FileDesComptesIsoles lignes={lignes} cibles={cibles} />
-        </>
-      )}
+      <FileDesComptesIsoles lignes={lignes} cibles={cibles} />
     </main>
   );
 }
