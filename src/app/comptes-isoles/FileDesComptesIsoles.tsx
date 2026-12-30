@@ -4,7 +4,7 @@ import { fr } from "@codegouvfr/react-dsfr";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { PropositionDeMachine } from "@/core/compte-de-service";
 import type { SuggestionRattachement } from "@/core/suggestion-rattachement";
@@ -13,6 +13,8 @@ import { useCleDOuverture } from "@/ui/modale";
 import { TableCustom } from "@/ui/TableCustom";
 
 import { Rattacher } from "./Rattacher";
+import { LOT_ISOLES } from "./redaction-lot";
+import { propositionUnique, TraitementEnLot } from "./TraitementEnLot";
 
 export interface LigneCompteIsole {
   id: string;
@@ -33,6 +35,19 @@ export interface LigneCompteIsole {
   machine: PropositionDeMachine | null;
   vuDepuis: string;
   vuEncore: string;
+}
+
+/** La personne que la confirmation en lot retiendrait : elle se lit avant de cocher. */
+function Proposition({ ligne }: { ligne: LigneCompteIsole }) {
+  const proposition = propositionUnique(ligne);
+  return proposition === null ? null : (
+    <>
+      <br />
+      <span className={fr.cx("fr-text--sm")}>
+        {LOT_ISOLES.proposition(proposition.fullname, proposition.username)}
+      </span>
+    </>
+  );
 }
 
 const modale = createModal({ id: "traiter-compte-isole", isOpenedByDefault: false });
@@ -56,85 +71,152 @@ export function FileDesComptesIsoles({
 }) {
   const [choisi, setChoisi] = useState<LigneCompteIsole | null>(null);
   const ouverture = useCleDOuverture(modale);
+  const idCase = useId();
+
+  const [systeme, setSysteme] = useState("");
+  const [cochees, setCochees] = useState<ReadonlySet<string>>(new Set());
+
+  const systemes = [...new Set(lignes.map((ligne) => ligne.systeme))];
+  // Le dernier compte d'un système traité fait disparaître ce système de la liste : le
+  // filtre retombe alors sur tous, faute de quoi la file paraîtrait vide.
+  const filtre = systemes.includes(systeme) ? systeme : "";
+  const visibles = filtre === "" ? lignes : lignes.filter((ligne) => ligne.systeme === filtre);
+  // Recoupée avec les lignes affichées : un compte traité quitte la file, et sa case avec.
+  const selection = visibles.filter((ligne) => cochees.has(ligne.id));
+
+  const basculer = (id: string) => {
+    setCochees((avant) => {
+      const apres = new Set(avant);
+      if (!apres.delete(id)) {
+        apres.add(id);
+      }
+      return apres;
+    });
+  };
 
   return (
     <>
-      <TableCustom
-        header={[
-          { children: "Système" },
-          { children: "Compte" },
-          { children: "Accès constatés" },
-          { children: "Vu" },
-          { children: "" },
-        ]}
-        body={lignes.map((ligne) => ({
-          key: ligne.id,
-          row: [
-            { children: ligne.systeme },
-            {
-              children: (
-                <div>
-                  <strong>{ligne.handle}</strong>
-                  {ligne.ressemblance ? (
-                    <>
-                      <br />
-                      <Badge severity="warning" small noIcon>
-                        Ressemblance non confirmée
-                      </Badge>
-                    </>
-                  ) : null}
-                  {ligne.tolere === null ? null : (
-                    <>
-                      <br />
-                      <Badge severity="info" small noIcon>
-                        {ligne.tolere}
-                      </Badge>
-                    </>
-                  )}
-                </div>
-              ),
-            },
-            {
-              children: (
-                <span className={fr.cx("fr-text--sm")}>
-                  {ligne.acces.length === 0
-                    ? "aucun"
-                    : ligne.acces.length === 1
-                      ? ligne.acces[0]
-                      : `${ligne.acces[0]}, et ${ligne.acces.length - 1} autre${
-                          ligne.acces.length > 2 ? "s" : ""
-                        }`}
-                </span>
-              ),
-            },
-            {
-              children: (
-                <span className={fr.cx("fr-text--sm")}>
-                  depuis le {ligne.vuDepuis}
-                  <br />
-                  encore le {ligne.vuEncore}
-                </span>
-              ),
-            },
-            {
-              children: (
-                <Button
-                  priority="secondary"
-                  size="small"
-                  nativeButtonProps={{
-                    ...modale.buttonProps,
-                    onClick: () => {
-                      setChoisi(ligne);
-                    },
-                  }}
-                >
-                  Traiter
-                </Button>
-              ),
-            },
-          ],
-        }))}
+      <TraitementEnLot
+        nombre={lignes.length}
+        systemes={systemes}
+        systeme={filtre}
+        onSysteme={(choix) => {
+          setSysteme(choix);
+          setCochees(new Set());
+        }}
+        selection={selection}
+        cibles={cibles}
+        onToutCocher={() => {
+          setCochees(new Set(visibles.map((ligne) => ligne.id)));
+        }}
+        onToutDecocher={() => {
+          setCochees(new Set());
+        }}
       />
+
+      {lignes.length === 0 ? (
+        <p>Aucun compte isolé.</p>
+      ) : (
+        <TableCustom
+          header={[
+            {
+              children: <span className={fr.cx("fr-sr-only")}>{LOT_ISOLES.colonneSelection}</span>,
+            },
+            { children: "Système" },
+            { children: "Compte" },
+            { children: "Accès constatés" },
+            { children: "Vu" },
+            { children: "" },
+          ]}
+          body={visibles.map((ligne) => ({
+            key: ligne.id,
+            row: [
+              {
+                children: (
+                  <div className={fr.cx("fr-checkbox-group", "fr-checkbox-group--sm")}>
+                    <input
+                      type="checkbox"
+                      id={`${idCase}-${ligne.id}`}
+                      checked={cochees.has(ligne.id)}
+                      onChange={() => {
+                        basculer(ligne.id);
+                      }}
+                    />
+                    <label className={fr.cx("fr-label")} htmlFor={`${idCase}-${ligne.id}`}>
+                      <span className={fr.cx("fr-sr-only")}>
+                        Sélectionner {ligne.handle}, {ligne.systeme}
+                      </span>
+                    </label>
+                  </div>
+                ),
+              },
+              { children: ligne.systeme },
+              {
+                children: (
+                  <div>
+                    <strong>{ligne.handle}</strong>
+                    {ligne.ressemblance ? (
+                      <>
+                        <br />
+                        <Badge severity="warning" small noIcon>
+                          Ressemblance non confirmée
+                        </Badge>
+                      </>
+                    ) : null}
+                    <Proposition ligne={ligne} />
+                    {ligne.tolere === null ? null : (
+                      <>
+                        <br />
+                        <Badge severity="info" small noIcon>
+                          {ligne.tolere}
+                        </Badge>
+                      </>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                children: (
+                  <span className={fr.cx("fr-text--sm")}>
+                    {ligne.acces.length === 0
+                      ? "aucun"
+                      : ligne.acces.length === 1
+                        ? ligne.acces[0]
+                        : `${ligne.acces[0]}, et ${ligne.acces.length - 1} autre${
+                            ligne.acces.length > 2 ? "s" : ""
+                          }`}
+                  </span>
+                ),
+              },
+              {
+                children: (
+                  <span className={fr.cx("fr-text--sm")}>
+                    depuis le {ligne.vuDepuis}
+                    <br />
+                    encore le {ligne.vuEncore}
+                  </span>
+                ),
+              },
+              {
+                children: (
+                  <Button
+                    priority="secondary"
+                    size="small"
+                    nativeButtonProps={{
+                      ...modale.buttonProps,
+                      onClick: () => {
+                        setChoisi(ligne);
+                      },
+                    }}
+                  >
+                    Traiter
+                  </Button>
+                ),
+              },
+            ],
+          }))}
+        />
+      )}
 
       <modale.Component titleAs="h2" title="À qui appartient ce compte" size="large">
         {choisi === null ? null : (

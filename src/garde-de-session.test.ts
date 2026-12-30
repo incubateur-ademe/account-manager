@@ -208,6 +208,17 @@ const CHARGES: Readonly<Record<string, readonly unknown[]>> = {
     null,
     champs({ username: PERSONNE, startup: STARTUP, raison: "startup arrêtée" }),
   ],
+  confirmerPropositionsEnLot: [null, champs({ id: IDENTITE, [`cible-${IDENTITE}`]: PERSONNE })],
+  rattacherEnLot: [null, champs({ id: IDENTITE, cible: PERSONNE })],
+  declarerMachinesEnLot: [
+    null,
+    champs({
+      id: IDENTITE,
+      purpose: "déploie les applications",
+      ownerUsername: PERSONNE,
+      reviewEveryDays: "180",
+    }),
+  ],
 };
 
 interface Jeu {

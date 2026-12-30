@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { type PersonneProposable, suggererRattachements } from "./suggestion-rattachement";
 
 const ANNUAIRE: PersonneProposable[] = [
-  { username: "camille.rivet", fullname: "Camille Rivet" },
-  { username: "jean.francois.leduc", fullname: "Jean-François Leduc" },
-  { username: "lea.roy", fullname: "Léa Roy" },
-  { username: "samir.benali", fullname: "Samir Benali" },
+  { id: "camille.rivet", username: "camille.rivet", fullname: "Camille Rivet" },
+  { id: "jean.francois.leduc", username: "jean.francois.leduc", fullname: "Jean-François Leduc" },
+  { id: "lea.roy", username: "lea.roy", fullname: "Léa Roy" },
+  { id: "samir.benali", username: "samir.benali", fullname: "Samir Benali" },
 ];
 
 function usernames(suggestions: readonly { username: string }[]): string[] {
@@ -79,7 +79,9 @@ describe("suggestion de rattachement d'un compte isolé", () => {
     // Un nom qui tient en un seul fragment est couvert par le premier compte qui le
     // porte : le proposer comme une certitude ferait de tous les homonymes de prénom
     // autant de rattachements sûrs. Il reste proposé, mais sans cette assurance.
-    const mononyme: PersonneProposable[] = [{ username: "camille", fullname: "Camille" }];
+    const mononyme: PersonneProposable[] = [
+      { id: "camille", username: "camille", fullname: "Camille" },
+    ];
     expect(suggererRattachements("camille@exemple.org", mononyme)).toMatchObject([
       { username: "camille", niveau: "faible" },
     ]);
@@ -89,8 +91,8 @@ describe("suggestion de rattachement d'un compte isolé", () => {
     // Choisir ici reviendrait à rattacher un compte à la mauvaise personne une fois
     // sur deux, en silence. Les deux ressortent, l'opérateur tranche.
     const jumelles: PersonneProposable[] = [
-      { username: "camille.rivet", fullname: "Camille Rivet" },
-      { username: "c.rivet", fullname: "Camille Rivet" },
+      { id: "camille.rivet", username: "camille.rivet", fullname: "Camille Rivet" },
+      { id: "c.rivet", username: "c.rivet", fullname: "Camille Rivet" },
     ];
 
     const suggestions = suggererRattachements("camille.rivet@exemple.org", jumelles);
@@ -109,8 +111,8 @@ describe("suggestion de rattachement d'un compte isolé", () => {
     // Le dernier segment du domaine se retrouve sur tout le parc : s'il comptait,
     // chaque compte de l'incubateur proposerait les mêmes personnes.
     const domaineHomonyme: PersonneProposable[] = [
-      { username: "chris.org", fullname: "Chris Org" },
-      { username: "alix.exemple", fullname: "Alix Exemple" },
+      { id: "chris.org", username: "chris.org", fullname: "Chris Org" },
+      { id: "alix.exemple", username: "alix.exemple", fullname: "Alix Exemple" },
     ];
     expect(usernames(suggererRattachements("contact@exemple.org", domaineHomonyme))).toEqual([
       "alix.exemple",
@@ -144,9 +146,9 @@ describe("suggestion de rattachement d'un compte isolé", () => {
     // L'opérateur lit de haut en bas et clique le premier nom qui lui parle : l'ordre
     // décide de ce qui sera rattaché.
     const parents: PersonneProposable[] = [
-      { username: "zoe.benali", fullname: "Zoé Benali" },
-      { username: "samir.benali", fullname: "Samir Benali" },
-      { username: "alex.benali", fullname: "Alex Benali" },
+      { id: "zoe.benali", username: "zoe.benali", fullname: "Zoé Benali" },
+      { id: "samir.benali", username: "samir.benali", fullname: "Samir Benali" },
+      { id: "alex.benali", username: "alex.benali", fullname: "Alex Benali" },
     ];
 
     const suggestions = suggererRattachements("samir.benali@exemple.org", parents);
@@ -165,10 +167,10 @@ describe("suggestion de rattachement d'un compte isolé", () => {
     // identiques, et l'opérateur lirait le même titre deux fois sans comprendre ce qui
     // les distingue.
     const melange: PersonneProposable[] = [
-      { username: "camille.rivet", fullname: "Camille Rivet" },
-      { username: "rivet.exemple", fullname: "Alix Bonnet" },
-      { username: "camille.exemple", fullname: "Camille Exemple" },
-      { username: "noa.rivet", fullname: "Noa Rivet" },
+      { id: "camille.rivet", username: "camille.rivet", fullname: "Camille Rivet" },
+      { id: "rivet.exemple", username: "rivet.exemple", fullname: "Alix Bonnet" },
+      { id: "camille.exemple", username: "camille.exemple", fullname: "Camille Exemple" },
+      { id: "noa.rivet", username: "noa.rivet", fullname: "Noa Rivet" },
     ];
 
     const suggestions = suggererRattachements("camille.rivet@exemple.org", melange);

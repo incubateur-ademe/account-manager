@@ -3,6 +3,7 @@ import { normaliserIdentifiant } from "./fiche-manuelle";
 export type NiveauSuggestion = "forte" | "faible";
 
 export interface SuggestionRattachement {
+  id: string;
   username: string;
   fullname: string;
   niveau: NiveauSuggestion;
@@ -22,6 +23,7 @@ const MOTIF = {
 } as const;
 
 export interface PersonneProposable {
+  id: string;
   username: string;
   fullname: string;
 }
@@ -156,7 +158,7 @@ export function suggererRattachements(
   for (const personne of personnes) {
     const duNom = fragments(personne.fullname);
     const deIdentifiant = fragments(personne.username);
-    const commun = { username: personne.username, fullname: personne.fullname };
+    const commun = { id: personne.id, username: personne.username, fullname: personne.fullname };
 
     // Le nom est là dans les deux cas, découpé comme ici ou d'un seul tenant : le
     // motif dit ce qui a été reconnu, pas la façon dont le compte l'avait écrit.
